@@ -1,0 +1,79 @@
+﻿# Draw the specks once, then move whole depth planes on the WPF compositor.
+function New-DustPlane([int]$Depth, [bool]$WelcomeOnly) {
+    $rng=[Random]::new(191+$Depth+100*[int]$WelcomeOnly)
+    $art=[Windows.Media.DrawingGroup]::new()
+    $dc=$art.Open()
+    $dc.DrawRectangle([Windows.Media.Brushes]::Transparent,$null,[Windows.Rect]::new(0,0,1000,620))
+    $glow=[Windows.Media.RadialGradientBrush]::new(
+        [Windows.Media.Color]::FromArgb(51,255,181,78),
+        [Windows.Media.Color]::FromArgb(0,255,157,49))
+    $count=if ($WelcomeOnly) { @(35,15,7)[$Depth] } else { @(64,28,12)[$Depth] }
+    for ($i=0;$i -lt $count;$i++) {
+        if ($WelcomeOnly) {
+            # A soft falloff from the portrait toward the empty conversation area.
+            $t=$rng.NextDouble()
+            $x=580-270*$t*$t
+            $y=120+325*$rng.NextDouble()
+            if ($x -lt 375 -and $y -gt 295 -and $y -lt 412) {continue}
+        } elseif ($i%3 -eq 0) {
+            $x=607+41*$rng.NextDouble()
+            $y=102+343*$rng.NextDouble()
+        } elseif ($i%3 -eq 1) {
+            $x=950+44*$rng.NextDouble()
+            $y=110+350*$rng.NextDouble()
+        } else {
+            $a=$rng.NextDouble()*[Math]::PI
+            $r=151+54*$rng.NextDouble()
+            $x=802+$r*[Math]::Cos($a)
+            $y=235-$r*[Math]::Sin($a)
+            if ($y -lt 85) {continue}
+        }
+        $point=[Windows.Point]::new($x,$y)
+        $size=@(0.65,1.0,1.55)[$Depth]*(0.7+0.6*$rng.NextDouble())
+        $alpha=@(98,153,208)[$Depth]*(0.62+0.38*$rng.NextDouble())
+        $ink=[Windows.Media.SolidColorBrush]::new([Windows.Media.Color]::FromArgb([byte]$alpha,255,$rng.Next(166,224),128))
+        if ($Depth -gt 0) {$dc.DrawEllipse($glow,$null,$point,4.5*$size,4.5*$size)}
+        $dc.DrawEllipse($ink,$null,$point,$size,$size)
+    }
+    $dc.Close()
+    $art.Freeze()
+    $plane=[Windows.Controls.Image]::new()
+    $plane.Source=[Windows.Media.DrawingImage]::new($art)
+    $plane.RenderTransform=[Windows.Media.TranslateTransform]::new()
+    $plane.Tag=$Depth
+    return $plane
+}
+
+$dustState=@{Moving=$false}
+foreach ($name in 'Dust','WelcomeDust') {
+    foreach ($depth in 0..2) {
+        [void](Get-DeskPart $name).Children.Add((New-DustPlane $depth ($name -eq 'WelcomeDust')))
+    }
+}
+function Sync-Dust {
+    $moving=$book.Open -and !$bg.Stopped -and !$state.Deadline -and
+        $window.WindowState -ne 'Minimized' -and (Test-MotionAllowed)
+    if ($dustState.Moving -eq $moving) {return}
+    $dustState.Moving=$moving
+    foreach ($name in 'Dust','WelcomeDust') {
+        foreach ($plane in (Get-DeskPart $name).Children) {
+            $depth=$plane.Tag
+            foreach ($axis in 'X','Y') {
+                $prop=if ($axis -eq 'X') {[Windows.Media.TranslateTransform]::XProperty} else {[Windows.Media.TranslateTransform]::YProperty}
+                $anim=$null
+                if ($moving) {
+                    $anim=[Windows.Media.Animation.DoubleAnimation]::new()
+                    $anim.To=if ($axis -eq 'X') {@(4,-6,7)[$depth]} else {@(-7,-11,-17)[$depth]}
+                    $anim.Duration=[TimeSpan]::FromSeconds($(if ($axis -eq 'X') {11-$depth} else {9-$depth}))
+                    $anim.AutoReverse=$true
+                    $anim.RepeatBehavior=[Windows.Media.Animation.RepeatBehavior]::Forever
+                    $anim.EasingFunction=[Windows.Media.Animation.SineEase]::new()
+                    $anim.EasingFunction.EasingMode='EaseInOut'
+                    [Windows.Media.Animation.Timeline]::SetDesiredFrameRate($anim,20)
+                }
+                $plane.RenderTransform.BeginAnimation($prop,$anim)
+            }
+        }
+    }
+}
+$window.Add_StateChanged({Sync-Dust})

@@ -38,6 +38,8 @@
 
  <Grid.RowDefinitions><RowDefinition Height="64"/><RowDefinition/><RowDefinition Height="42"/></Grid.RowDefinitions>
  <Rectangle Grid.RowSpan="3" Name="Grain" IsHitTestVisible="False" Opacity=".038"/>
+ <Grid Grid.RowSpan="3" Name="Dust" IsHitTestVisible="False"/>
+ <Grid Grid.RowSpan="3" Name="WelcomeDust" IsHitTestVisible="False" Visibility="{Binding Visibility, ElementName=Welcome}"/>
  <Border Grid.RowSpan="3" BorderBrush="#534033" BorderThickness="1" IsHitTestVisible="False"/>
  <Grid Name="LoungeHandle" Background="Transparent" Cursor="SizeAll">
   <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="30,0,0,0">

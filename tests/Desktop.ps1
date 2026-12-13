@@ -43,6 +43,8 @@ function Press-Chat($Key) {
     $window.UpdateLayout()
 }
 Wait-Ui 1050
+if (!(Get-DeskPart WelcomeDust).IsVisible -or (Get-DeskPart Dust).IsHitTestVisible) {throw 'Dust layer placement'}
+if ((Get-DeskPart Dust).Children[0].RenderTransform.HasAnimatedProperties -ne (Test-MotionAllowed)) {throw 'Motion preference'}
 Save-Preview 'lounge'
 if ($Preview) {
     $plate=[Windows.Media.DrawingVisual]::new()
@@ -62,6 +64,7 @@ if ($state.Text -ne $state.Persona.study) {throw 'Study reply'}
 $draft.Text='我有点累了，想休息一会儿。'
 Press-Chat Post
 Wait-Ui 150
+if ((Get-DeskPart WelcomeDust).IsVisible) {throw 'Dust behind conversation'}
 Save-Preview 'chat'
 if ($book.Items[0].Turns.Count -ne 4) {throw 'Conversation turns'}
 Press-Chat New
@@ -86,6 +89,7 @@ Press-Chat Post
 Press-Chat TimerAction
 Press-Chat TimerAction
 if ($null -eq $ui.Paused) {throw 'Lounge pause'}
+if ($dustState.Moving) {throw 'Dust still moving while focusing'}
 Press-Chat Change
 if (!$window.FindName('Robot').IsVisible) {throw 'Robot missing in lounge'}
 Press-Chat Change

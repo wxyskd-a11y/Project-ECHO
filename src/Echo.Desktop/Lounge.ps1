@@ -23,6 +23,7 @@ $brush.Viewport=[Windows.Rect]::new(0,0,128,128)
 $brush.TileMode='Tile'
 $brush.Freeze()
 (Get-DeskPart Grain).Fill=$brush
+. "$PSScriptRoot\Dust.ps1"
 
 function Resize-Lounge([bool]$Large) {
     $right=$window.Left+$window.Width
@@ -38,6 +39,7 @@ function Resize-Lounge([bool]$Large) {
     $window.Height=620*$scale
 }
 function Sync-Lounge {
+    Sync-Dust
     $p=$state.Persona
     (Get-DeskPart Speaker).Text=$p.name
     (Get-DeskPart Signature).Text=$p.name
