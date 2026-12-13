@@ -4,7 +4,7 @@
     "name": "Claude",
     "view": "portrait",
     "image": "claude.png",
-    "welcome": "我是 Claude。今天想先完成哪件小事？输入「专注 25」，我来帮你看时间。",
+    "welcome": "今天想先完成哪件小事？选好时间，剩下的交给我。",
     "greeting": "你好，我是 Claude。要不要一起把今天最难的事拆成几个小步骤？",
     "rest": "先把手里的事情放一放，喝口水，看看窗外吧。",
     "study": "拿一组小数据，先猜第三轮循环后 i 和 sum 各是多少，再逐行验证。",

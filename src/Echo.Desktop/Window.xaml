@@ -1,21 +1,70 @@
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="Project ECHO" Width="350" Height="570" WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize" Topmost="True" FontFamily="Microsoft YaHei UI" Foreground="#233F42" UseLayoutRounding="True">
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="PROJECT ECHO" Width="684" Height="488" ResizeMode="NoResize" WindowStyle="None" Topmost="True"
+ Background="#121315" FontFamily="Microsoft YaHei UI" Foreground="#FFF5E1" UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal">
 <Window.Resources>
-<Style TargetType="Button">
- <Setter Property="Background" Value="#E2EFE9"/><Setter Property="Foreground" Value="#236154"/><Setter Property="Padding" Value="12,7"/><Setter Property="Cursor" Value="Hand"/>
- <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
- <Border Name="Shell" Background="{TemplateBinding Background}" CornerRadius="11" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
- <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Shell" Property="Opacity" Value="0.72"/></Trigger></ControlTemplate.Triggers>
- </ControlTemplate></Setter.Value></Setter>
-</Style></Window.Resources>
-<Border Margin="7" Background="#F6FAF7" CornerRadius="24" BorderBrush="#B7D6CC" BorderThickness="1">
-<Grid Margin="16,12">
-<Grid.RowDefinitions><RowDefinition Height="36"/><RowDefinition Height="272"/><RowDefinition Height="32"/><RowDefinition Height="*"/><RowDefinition Height="46"/><RowDefinition Height="48"/></Grid.RowDefinitions>
-<DockPanel Name="Handle" Background="Transparent" Cursor="SizeAll">
-<Button Name="CloseApp" DockPanel.Dock="Right" Content="×" ToolTip="退出并停止计时" FontSize="18" Padding="10,2" Background="Transparent"/>
-<Button Name="Minimize" DockPanel.Dock="Right" Content="—" ToolTip="最小化" Padding="10,2" Background="Transparent"/>
-<Button Name="SwitchRole" DockPanel.Dock="Right" Content="切换角色" Padding="8,3" Margin="0,4"/><TextBlock VerticalAlignment="Center" FontSize="17" FontWeight="Bold"><Run Name="RoleName">Claude</Run> <Run FontSize="11" Foreground="#568477" FontWeight="Normal"> / Project ECHO</Run></TextBlock></DockPanel>
-<Border Grid.Row="1" CornerRadius="18"><Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#CDEEE2" Offset="0"/><GradientStop Color="#E9E7FF" Offset="1"/></LinearGradientBrush></Border.Background>
-<Grid><Canvas Name="Robot" Width="280" Height="170">
+ <SolidColorBrush x:Key="Ink" Color="#151518"/>
+ <SolidColorBrush x:Key="Cream" Color="#FFF4DD"/>
+ <SolidColorBrush x:Key="Amber" Color="#FFB641"/>
+ <SolidColorBrush x:Key="Muted" Color="#C7C2B9"/>
+ <SolidColorBrush x:Key="Line" Color="#48474A"/>
+ <Thickness x:Key="Gutter">20,0</Thickness>
+ <Thickness x:Key="Inset">12,0</Thickness>
+ <!-- All major diagonals use a 1:3 slope. -->
+ <PathGeometry x:Key="Finder" Figures="M95,61 L379,61 297,307 13,307 Z"/>
+ <PathGeometry x:Key="Panel" Figures="M404,42 L684,42 684,348 302,348 Z"/>
+ <PathGeometry x:Key="Primary" Figures="M15,0 H244 L229,45 H0 Z"/>
+ <PathGeometry x:Key="Channel" Figures="M0,0 H155 L132,69 H0 Z"/>
+ <Style TargetType="Button">
+  <Setter Property="Foreground" Value="{StaticResource Cream}"/><Setter Property="Cursor" Value="Hand"/>
+  <Setter Property="Background" Value="Transparent"/><Setter Property="FontSize" Value="13"/>
+  <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+  <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+   <Grid Background="{TemplateBinding Background}">
+    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    <Border Name="Over" Background="#21FFFFFF" Opacity="0"/>
+    <Border Name="Key" BorderBrush="{StaticResource Cream}" BorderThickness="2" Margin="1" Opacity="0"/>
+   </Grid>
+   <ControlTemplate.Triggers>
+    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Over" Property="Opacity" Value="1"/></Trigger>
+    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Key" Property="Opacity" Value="1"/></Trigger>
+    <Trigger Property="IsPressed" Value="True"><Setter TargetName="Over" Property="Background" Value="#48000000"/></Trigger>
+    <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".45"/></Trigger>
+   </ControlTemplate.Triggers>
+  </ControlTemplate></Setter.Value></Setter>
+ </Style>
+ <Style x:Key="Mono" TargetType="TextBlock"><Setter Property="FontFamily" Value="Consolas"/><Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="{StaticResource Muted}"/></Style>
+ <Style x:Key="State" TargetType="Border">
+  <Setter Property="Background" Value="#38383B"/><Setter Property="Padding" Value="9,3"/>
+  <Style.Triggers>
+   <Trigger Property="Tag" Value="running"><Setter Property="Background" Value="#61421C"/><Setter Property="TextElement.Foreground" Value="{StaticResource Amber}"/></Trigger>
+   <Trigger Property="Tag" Value="paused"><Setter Property="Background" Value="#394855"/></Trigger>
+  </Style.Triggers>
+ </Style>
+ <Style x:Key="LineIcon" TargetType="Path"><Setter Property="Stroke" Value="{StaticResource Cream}"/><Setter Property="StrokeThickness" Value="1.5"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
+ <Style x:Key="Tool" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Width" Value="36"/><Setter Property="Height" Value="36"/></Style>
+</Window.Resources>
+<Viewbox Stretch="Uniform">
+<Grid Width="684" Height="488" Background="{StaticResource Ink}" ClipToBounds="True">
+ <Grid Height="348" VerticalAlignment="Top" ClipToBounds="True">
+  <Rectangle Width="420" HorizontalAlignment="Left">
+   <Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#A0663A"/><GradientStop Color="#4A3028" Offset=".5"/><GradientStop Color="#201D20" Offset="1"/></LinearGradientBrush></Rectangle.Fill>
+  </Rectangle>
+  <Path Fill="#28191617" Data="M0 42H170L68 348H0Z M250 42H272L170 348H148Z"/>
+  <Path Fill="#22FFE0A1" Data="M6 42H144L42 348H0V60Z M334 42H380L278 348H232Z"/>
+  <Grid Name="VideoPanel" Visibility="Collapsed" Width="492" Margin="-88,42,0,0" HorizontalAlignment="Left">
+   <Image Name="Poster" Stretch="UniformToFill"/>
+   <MediaElement Name="FieldVideo" LoadedBehavior="Manual" UnloadedBehavior="Close" IsMuted="True" Volume="0" Stretch="UniformToFill" ScrubbingEnabled="True"/>
+   <Rectangle Name="Shade" Fill="#A00E1015"/>
+  </Grid>
+  <Path Data="{StaticResource Panel}" Fill="{StaticResource Ink}"/>
+  <Path Fill="#DF0B0B0C" Data="M390 42H404L302 348H288Z"/>
+  <Path Fill="{StaticResource Cream}" Data="M386 42H390L288 348H284Z"/>
+  <Path Fill="{StaticResource Amber}" Data="M380 42H385L354 135H349Z"/>
+  <Path Data="{StaticResource Finder}" Stroke="#B3FFF4DD" StrokeThickness="1"/>
+  <Path Stroke="{StaticResource Cream}" StrokeThickness="3" Data="M88 82L95 61H117 M354 61H379L372 82 M274 307H297L304 286 M20 286L13 307H35"/>
+  <Path Name="Signal" Data="{StaticResource Finder}" Stroke="{StaticResource Amber}" StrokeThickness="4" Opacity="0"/>
+  <Grid HorizontalAlignment="Left" VerticalAlignment="Top" Width="300" Height="302" Margin="38,44,0,0">
+   <Canvas Name="Robot" Width="280" Height="170">
 <Ellipse Canvas.Left="73" Canvas.Top="143" Width="134" Height="13" Fill="#21346860"/>
 <Path Fill="#FFFBE0" Data="M45 38 L48 48 58 51 48 54 45 64 42 54 32 51 42 48Z M228 80l4 13 12 4-12 3-4 13-4-13-12-3 12-4Z"/>
 <Canvas Name="Buddy"><Canvas.RenderTransform><TranslateTransform/></Canvas.RenderTransform>
@@ -28,19 +77,103 @@
 <Path Name="Smile" Stroke="#ACFFE1" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M134 96 Q140 103 146 96"/>
 <Path Name="Expression" Stroke="#AEFFE2" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
 </Canvas></Canvas>
-<Border Name="PortraitPanel" CornerRadius="18">
-<Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#FFF2D9" Offset="0"/><GradientStop Color="#F6D3C8" Offset="1"/></LinearGradientBrush></Border.Background>
-<Grid><Ellipse Width="125" Height="12" VerticalAlignment="Bottom" Margin="0,0,0,9" Fill="#267B462F"/>
-<Path Fill="#FFFEF5" Data="M53 35l3 11 10 3-10 3-3 11-3-11-10-3 10-3Z M243 97l4 13 12 4-12 3-4 13-4-13-12-3 12-4Z"/>
-<Image Name="PortraitImage" Stretch="Uniform" Margin="6,10,6,12" RenderOptions.BitmapScalingMode="HighQuality"/>
-</Grid></Border></Grid></Border>
-<StackPanel Grid.Row="2" HorizontalAlignment="Center" Orientation="Horizontal">
-<Ellipse Height="7" Width="7" Fill="#23A77C" Margin="0,0,7,0"/><TextBlock VerticalAlignment="Center" Name="Status" Foreground="#328066" FontWeight="SemiBold"/></StackPanel>
-<Border Grid.Row="3" Background="White" CornerRadius="14" Padding="13,6"><TextBlock Name="Reply" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="14" LineHeight="22"/></Border>
-<StackPanel Grid.Row="4" Orientation="Horizontal" VerticalAlignment="Center">
-<Button Name="FocusBtn" Content="专注 25 分钟"/><Button Name="CancelBtn" Content="取消计时" Margin="7,0"/><Button Name="HelpBtn" Content="指令"/></StackPanel>
-<Grid Grid.Row="5" Margin="0,4"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="66"/></Grid.ColumnDefinitions>
-<Border Background="White" CornerRadius="11" BorderBrush="#C9DCD6" BorderThickness="1" Padding="9,0">
-<TextBox Name="MessageBox" MaxLength="300" FontSize="14" BorderThickness="0" VerticalContentAlignment="Center" Background="Transparent" ToolTip="试试输入：专注 5"/></Border>
-<Button Name="Send" Grid.Column="1" Margin="6,0,0,0" Background="#177C68" Foreground="White" Content="发送" IsDefault="True"/></Grid>
-</Grid></Border></Window>
+
+
+   <Grid Name="PortraitPanel">
+    <Image Name="PortraitImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality">
+     <Image.Effect><DropShadowEffect Color="#151315" BlurRadius="11" Direction="300" ShadowDepth="5" Opacity="0.5"/></Image.Effect>
+    </Image>
+   </Grid>
+  </Grid>
+  <Grid Width="244" Height="251" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,72,34,0">
+   <Grid.RowDefinitions><RowDefinition Height="27"/><RowDefinition Height="90"/><RowDefinition Height="19"/><RowDefinition Height="45"/><RowDefinition Height="21"/><RowDefinition/></Grid.RowDefinitions>
+   <TextBlock Name="FocusLabel" VerticalAlignment="Center" FontSize="17" FontWeight="Bold">专注计时</TextBlock>
+   <Border Name="Badge" Style="{StaticResource State}" HorizontalAlignment="Right" VerticalAlignment="Center"><TextBlock Name="Mode" FontSize="12"/></Border>
+   <Viewbox Grid.Row="1" MaxHeight="90" Margin="0,1,0,0"><TextBlock Name="Status" FontFamily="Consolas" FontWeight="Bold" FontSize="80" Foreground="{StaticResource Cream}" Text="25:00"/></Viewbox>
+   <Grid Grid.Row="2" VerticalAlignment="Top" Background="{StaticResource Line}" Height="2"><Border Name="Progress" Width="0" HorizontalAlignment="Left" Background="{StaticResource Amber}"/></Grid>
+   <Grid Grid.Row="3">
+    <Button Name="FocusBtn" AutomationProperties.Name="开始专注" Foreground="{StaticResource Ink}">
+     <Grid Width="244" Height="45"><Path Data="{StaticResource Primary}" Fill="{StaticResource Amber}"/>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+       <Path Fill="{StaticResource Ink}" Data="M0 0L12 8L0 16Z" VerticalAlignment="Center" Margin="0,0,12,0"/>
+       <TextBlock FontSize="16" FontWeight="Bold">开始专注</TextBlock>
+      </StackPanel>
+     </Grid>
+    </Button>
+    <Grid Name="ActiveActions" Visibility="Collapsed">
+     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="75"/></Grid.ColumnDefinitions>
+     <Button Name="PauseBtn" Background="#353538" FontSize="15" FontWeight="Bold" Content="暂停"/>
+     <Button Name="CancelBtn" Grid.Column="1" Background="#242427" Margin="4,0,0,0" Content="结束"/>
+    </Grid>
+   </Grid>
+   <Grid Grid.Row="5" Height="37">
+    <StackPanel Orientation="Horizontal" Name="Duration" HorizontalAlignment="Left">
+     <Button Name="Less" ToolTip="减少 5 分钟" Width="34" Background="#2C2C30" FontSize="20" Content="−"/>
+     <Button Name="More" ToolTip="增加 5 分钟" Width="34" Background="#2C2C30" Margin="2,0,0,0" FontSize="20" Content="+"/>
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+     <Button Name="SwitchRole" Width="96"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource LineIcon}" Data="M0 4H14L10 0M14 10H0L4 14"/><TextBlock Margin="7,0,0,0">切换角色</TextBlock></StackPanel></Button>
+     <Border Background="{StaticResource Line}" Width="1" Height="15"/>
+     <Button Name="HelpBtn" Width="71" ToolTip="指令帮助"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource LineIcon}" Data="M0 1L6 7L0 13M7 13H14"/><TextBlock Margin="5,0,0,0">指令</TextBlock></StackPanel></Button>
+    </StackPanel>
+   </Grid>
+  </Grid>
+ </Grid>
+ <Grid VerticalAlignment="Top" Background="#101012" Height="42">
+  <Grid Name="Handle" Background="Transparent" Cursor="SizeAll">
+   <StackPanel Orientation="Horizontal" Margin="{StaticResource Gutter}">
+    <Canvas Width="28" Height="28" VerticalAlignment="Center"><Ellipse Width="3.8" Height="9" Fill="{StaticResource Amber}" Canvas.Left="12.1" Canvas.Top="0" RenderTransformOrigin="0.5,1.55556"><Ellipse.RenderTransform><RotateTransform Angle="0"/></Ellipse.RenderTransform></Ellipse>
+<Ellipse Width="3.8" Height="9" Fill="{StaticResource Amber}" Canvas.Left="12.1" Canvas.Top="0" RenderTransformOrigin="0.5,1.55556"><Ellipse.RenderTransform><RotateTransform Angle="25.714285714285715"/></Ellipse.RenderTransform></Ellipse>
+<Ellipse Width="3.8" Height="9" Fill="{StaticResource Amber}" Canvas.Left="12.1" Canvas.Top="0" RenderTransformOrigin="0.5,1.55556"><Ellipse.RenderTransform><RotateTransform Angle="51.42857142857143"/></Ellipse.RenderTransform></Ellipse>
+<Ellipse Width="3.8" Height="9" Fill="{StaticResource Amber}" Canvas.Left="12.1" Canvas.Top="0" RenderTransformOrigin="0.5,1.55556"><Ellipse.RenderTransform><RotateTransform Angle="77.14285714285714"/></Ellipse.RenderTransform></Ellipse>
+<Ellipse Width="3.8" Height="9" Fill="{StaticResource Amber}" Canvas.Left="12.1" Canvas.Top="0" RenderTransformOrigin="0.5,1.55556"><Ellipse.RenderTransform><RotateTransform Angle="102.85714285714286"/></Ellipse.RenderTransform></Ellipse>
+<Ellipse Width="3.8" Height="9" Fill="{StaticResource Amber}" Canvas.Left="12.1" Canvas.Top="0" RenderTransformOrigin="0.5,1.55556"><Ellipse.RenderTransform><RotateTransform Angle="128.57142857142858"/></Ellipse.RenderTransform></Ellipse>
+<Ellipse Width="3.8" Height="9" Fill="{StaticResource Amber}" Canvas.Left="12.1" Canvas.Top="0" RenderTransformOrigin="0.5,1.55556"><Ellipse.RenderTransform><RotateTransform Angle="154.28571428571428"/></Ellipse.RenderTransform></Ellipse>
+<Ellipse Width="3.8" Height="9" Fill="{StaticResource Amber}" Canvas.Left="12.1" Canvas.Top="0" RenderTransformOrigin="0.5,1.55556"><Ellipse.RenderTransform><RotateTransform Angle="180"/></Ellipse.RenderTransform></Ellipse>
+<Ellipse Width="3.8" Height="9" Fill="{StaticResource Amber}" Canvas.Left="12.1" Canvas.Top="0" RenderTransformOrigin="0.5,1.55556"><Ellipse.RenderTransform><RotateTransform Angle="205.71428571428572"/></Ellipse.RenderTransform></Ellipse>
+<Ellipse Width="3.8" Height="9" Fill="{StaticResource Amber}" Canvas.Left="12.1" Canvas.Top="0" RenderTransformOrigin="0.5,1.55556"><Ellipse.RenderTransform><RotateTransform Angle="231.42857142857142"/></Ellipse.RenderTransform></Ellipse>
+<Ellipse Width="3.8" Height="9" Fill="{StaticResource Amber}" Canvas.Left="12.1" Canvas.Top="0" RenderTransformOrigin="0.5,1.55556"><Ellipse.RenderTransform><RotateTransform Angle="257.14285714285717"/></Ellipse.RenderTransform></Ellipse>
+<Ellipse Width="3.8" Height="9" Fill="{StaticResource Amber}" Canvas.Left="12.1" Canvas.Top="0" RenderTransformOrigin="0.5,1.55556"><Ellipse.RenderTransform><RotateTransform Angle="282.85714285714283"/></Ellipse.RenderTransform></Ellipse>
+<Ellipse Width="3.8" Height="9" Fill="{StaticResource Amber}" Canvas.Left="12.1" Canvas.Top="0" RenderTransformOrigin="0.5,1.55556"><Ellipse.RenderTransform><RotateTransform Angle="308.57142857142856"/></Ellipse.RenderTransform></Ellipse>
+<Ellipse Width="3.8" Height="9" Fill="{StaticResource Amber}" Canvas.Left="12.1" Canvas.Top="0" RenderTransformOrigin="0.5,1.55556"><Ellipse.RenderTransform><RotateTransform Angle="334.2857142857143"/></Ellipse.RenderTransform></Ellipse>
+     <Ellipse Fill="{StaticResource Ink}" Stroke="{StaticResource Amber}" StrokeThickness="1" Width="10" Height="10" Canvas.Left="9" Canvas.Top="9"/>
+    </Canvas>
+    <TextBlock FontFamily="Segoe UI" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Margin="{StaticResource Inset}">PROJECT <Run Foreground="{StaticResource Amber}">ECHO</Run></TextBlock>
+    <Path Data="M0 18L6 0" Stroke="#927F67" VerticalAlignment="Center"/>
+    <TextBlock Name="Station" Margin="{StaticResource Inset}" FontSize="13" VerticalAlignment="Center"/>
+   </StackPanel>
+  </Grid>
+  <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,5,0">
+   <TextBlock Style="{StaticResource Mono}" Name="Clock" VerticalAlignment="Center" Margin="0,0,10,0"/>
+   <Button Name="Wallpaper" Style="{StaticResource Tool}" ToolTip="选择背景"><Path Style="{StaticResource LineIcon}" Data="M0 0H16V13H0Z M1 11L6 6L10 10L13 7L16 10 M11 3H13V5H11Z"/></Button>
+   <Button Name="Motion" Style="{StaticResource Tool}" ToolTip="暂停背景" Visibility="Collapsed"><Path Name="MovieIcon" Fill="{StaticResource Cream}" Data="M0 0H4V13H0ZM8 0H12V13H8Z"/></Button>
+   <Button Name="Compact" Style="{StaticResource Tool}" ToolTip="放大窗口"><Path Style="{StaticResource LineIcon}" Data="M0 6V0H6M8 14H14V8M0 0L5 5M14 14L9 9"/></Button>
+   <Button Name="Minimize" Style="{StaticResource Tool}" ToolTip="最小化"><Path Style="{StaticResource LineIcon}" Data="M0 0H13"/></Button>
+   <Button Name="CloseApp" Style="{StaticResource Tool}" ToolTip="退出并停止计时"><Path Style="{StaticResource LineIcon}" Data="M0 0L12 12M12 0L0 12"/></Button>
+  </StackPanel>
+ </Grid>
+ <Grid VerticalAlignment="Bottom" Height="140" Background="#FFF4DD" TextElement.Foreground="{StaticResource Ink}">
+  <Grid.RowDefinitions><RowDefinition Height="74"/><RowDefinition Height="47"/><RowDefinition/></Grid.RowDefinitions>
+  <Path Data="{StaticResource Channel}" Fill="#242326"/>
+  <Path Data="M161 0H165L142 69H138Z" Fill="#D98617"/>
+  <StackPanel VerticalAlignment="Center" Margin="{StaticResource Gutter}" HorizontalAlignment="Left">
+   <TextBlock Name="RoleName" FontFamily="Segoe UI, Microsoft YaHei UI" Foreground="{StaticResource Cream}" FontSize="24" FontWeight="Bold"/>
+   <TextBlock Name="PersonaNumber" Style="{StaticResource Mono}" Foreground="{StaticResource Amber}" FontSize="11"/>
+  </StackPanel>
+  <ScrollViewer Name="Dialogue" Margin="180,5,20,5" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+   <TextBlock Name="Reply" TextWrapping="Wrap" VerticalAlignment="Center" MinHeight="24" FontSize="15" LineHeight="21" TextBlock.Foreground="{StaticResource Ink}"/>
+  </ScrollViewer>
+  <Grid Grid.Row="1" Margin="{StaticResource Gutter}">
+   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="99"/></Grid.ColumnDefinitions>
+   <Border Background="#FFFDF7" Padding="{StaticResource Inset}">
+    <Border.Style><Style TargetType="Border"><Setter Property="BorderThickness" Value="1"/><Setter Property="BorderBrush" Value="#C9BB9F"/><Style.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="#342513"/><Setter Property="BorderThickness" Value="2"/></Trigger></Style.Triggers></Style></Border.Style>
+    <Grid>
+     <Path Data="M0 0L6 6L0 12M8 12H15" Stroke="#826739" StrokeThickness="1.6" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+     <TextBlock Name="Hint" Margin="29,0,0,0" VerticalAlignment="Center" Foreground="#786B58" IsHitTestVisible="False" FontSize="14"/>
+     <TextBox Name="MessageBox" Foreground="#151518" MaxLength="300" FontSize="14" Margin="27,0,0,0" Background="Transparent" BorderThickness="0" VerticalContentAlignment="Center"/>
+    </Grid>
+   </Border>
+   <Button Name="Send" Grid.Column="1" IsDefault="True" Background="#262528"><StackPanel Orientation="Horizontal"><TextBlock FontWeight="Bold" FontSize="14">发送</TextBlock><Path Margin="10,0,0,0" Style="{StaticResource LineIcon}" Data="M0 6H16M10 0L16 6L10 12"/></StackPanel></Button>
+  </Grid>
+ </Grid>
+</Grid></Viewbox></Window>

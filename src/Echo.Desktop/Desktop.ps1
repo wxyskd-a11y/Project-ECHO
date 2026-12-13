@@ -1,4 +1,4 @@
-﻿param([switch]$TestUI,[string]$Preview)
+﻿param([switch]$TestUI,[string]$Preview,[switch]$ReducedMotion)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName PresentationFramework
 . "$PSScriptRoot\..\Echo.Persona\Persona.ps1"
@@ -12,13 +12,58 @@ $window.Left=[Math]::Max($area.Left,$area.Right-$window.Width-18)
 $window.Top=[Math]::Max($area.Top,$area.Bottom-$window.Height-18)
 $inputBox=$window.FindName('MessageBox')
 $portraits=@{}
+$ui=@{Minutes=25; Total=0; Large=$false; Paused=$null; Running=$false; LastRole=''; Signals=0}
+function Test-MotionAllowed {return !$ReducedMotion -and [Windows.SystemParameters]::ClientAreaAnimation}
+. "$PSScriptRoot\Backdrop.ps1"
+
+function Update-Clock {
+    $window.FindName('Clock').Text=(Get-Date).ToString('HH:mm')
+    if ($state.Deadline) {
+        $left=if ($null -ne $ui.Paused) {$ui.Paused} else {($state.Deadline-(Get-Date)).TotalSeconds}
+        $s=[Math]::Max(0.0,[Math]::Ceiling($left))
+        $window.FindName('Status').Text='{0:00}:{1:00}' -f [Math]::Floor($s/60),($s%60)
+        $window.FindName('Progress').Width=244*[Math]::Max(0.0,[Math]::Min(1.0,1-$left/[Math]::Max(1.0,$ui.Total)))
+    } else {
+        $window.FindName('Status').Text=('{0:00}:00' -f $ui.Minutes)
+        $window.FindName('Progress').Width=0
+    }
+}
+
+function Set-DisplaySize([bool]$Large) {
+    $right=$window.Left+$window.Width
+    $bottom=$window.Top+$window.Height
+    $ui.Large=$Large
+    $scale=if($Large){[Math]::Min(1.5,[Math]::Min($area.Width/684,$area.Height/488))}else{1.0}
+    $window.Width=684*$scale
+    $window.Height=488*$scale
+    if (!$TestUI) { $window.Left=[Math]::Max($area.Left,$right-$window.Width) }
+    $window.Top=[Math]::Max($area.Top,$bottom-$window.Height)
+    $window.FindName('Compact').ToolTip=if($Large){'恢复大小'}else{'放大窗口'}
+}
+function Show-Signal([bool]$Active) {
+    $ui.Signals++
+    $edge=$window.FindName('Signal')
+    $edge.BeginAnimation([Windows.UIElement]::OpacityProperty,$null)
+    $edge.Opacity=if ($Active) {0.44} else {0.0}
+    if (!(Test-MotionAllowed)) {return}
+    $flash=[Windows.Media.Animation.DoubleAnimation]::new()
+    $flash.From=1.0
+    $flash.To=$edge.Opacity
+    $flash.Duration=[TimeSpan]::FromMilliseconds(620)
+    $flash.FillBehavior='Stop'
+    $edge.BeginAnimation([Windows.UIElement]::OpacityProperty,$flash)
+}
 function Update-CompanionView {
     $p=$state.Persona
     $isPortrait=$p.view -eq 'portrait'
-    $window.Title="Project ECHO · $($p.name)"
+    $window.Title="PROJECT ECHO / $($p.name) 信号站"
+    $window.FindName('Station').Text="$($p.name) 信号站"
     $window.FindName('RoleName').Text=$p.name
     $window.FindName('Robot').Visibility=if ($isPortrait) {'Collapsed'} else {'Visible'}
-    $window.FindName('PortraitPanel').Visibility=if ($isPortrait) {'Visible'} else {'Collapsed'}
+    if ($ui.LastRole -ne $p.id) {
+        $ui.LastRole=$p.id
+        Update-Backdrop
+    }
     if ($isPortrait) {
         if (!$portraits.ContainsKey($p.id)) {
             $bitmap=[Windows.Media.Imaging.BitmapImage]::new()
@@ -33,7 +78,24 @@ function Update-CompanionView {
         $window.FindName('PortraitImage').Source=$portraits[$p.id]
     }
     $window.FindName('Reply').Text=$state.Text
-    $window.FindName('Status').Text=Get-RemainingTime $state
+    $window.FindName('PersonaNumber').Text='PERSONA / {0:00}' -f ([array]::IndexOf($state.Personas,$p)+1)
+    $window.FindName('Hint').Text="给 $($p.name) 发送消息…"
+    $active=$null -ne $state.Deadline
+    $window.FindName('Dialogue').ScrollToTop()
+    if (!$active) {$ui.Paused=$null}
+    $paused=$null -ne $ui.Paused
+    $window.FindName('Badge').Tag=if($paused){'paused'}elseif($active){'running'}else{'idle'}
+    $window.FindName('Mode').Text=if($paused){'已暂停'}elseif($active){'专注中'}else{'待机'}
+    $window.FindName('FocusLabel').Text=if($active){'剩余时间'}else{'专注计时'}
+    $window.FindName('PauseBtn').Content=if($paused){'恢复计时'}else{'暂停计时'}
+    $window.FindName('FocusBtn').Visibility=if($active){'Collapsed'}else{'Visible'}
+    $window.FindName('Duration').Visibility=$window.FindName('FocusBtn').Visibility
+    $window.FindName('ActiveActions').Visibility=if($active){'Visible'}else{'Collapsed'}
+    if ($active -ne $ui.Running) {
+        $ui.Running=$active
+        Show-Signal $active
+    }
+    Update-Clock
     $window.FindName('Eyes').Visibility=if ($state.Mood -eq 'ready') {'Visible'} else {'Hidden'}
     $window.FindName('Expression').Data=switch ($state.Mood) {
         'happy' {'M106 88 Q114 72 122 88 M158 88 Q166 72 174 88'}
@@ -46,8 +108,13 @@ function Update-CompanionView {
     }
 }
 function Submit-Message([string]$Text) {
+    if (!$Text.Trim()) {return}
     $previous=$state.Persona.id
+    $before=$state.Deadline
     Invoke-CompanionEvent $state message $Text
+    if (!$before -and $state.Deadline) {
+        $ui.Total=[Math]::Round(($state.Deadline-(Get-Date)).TotalSeconds)
+    }
     if (!$TestUI -and $previous -ne $state.Persona.id) {
         if (!(Save-EchoPreference $preferencePath $state.Persona.id)) {
             $state.Text='已切换，本次未能保存角色偏好。'
@@ -55,56 +122,51 @@ function Submit-Message([string]$Text) {
     }
     Update-CompanionView
 }
+
+$window.FindName('Compact').Add_Click({Set-DisplaySize (!$ui.Large)})
+$window.FindName('Less').Add_Click({$ui.Minutes=[Math]::Max(5,$ui.Minutes-5); Update-Clock})
+$window.FindName('More').Add_Click({$ui.Minutes=[Math]::Min(180,$ui.Minutes+5); Update-Clock})
+$inputBox.Add_TextChanged({
+    $window.FindName('Hint').Visibility=if($inputBox.Text.Length){'Collapsed'}else{'Visible'}
+})
+$window.FindName('PauseBtn').Add_Click({
+    if (!$state.Deadline) { return }
+    $now=Get-Date
+    if ($null -eq $ui.Paused) {
+        $ui.Paused=($state.Deadline-$now).TotalSeconds
+        if ($ui.Paused -le 0) {
+            Invoke-CompanionEvent $state tick -Now $now
+        } else { $state.Text='计时已暂停。准备好了就按「恢复计时」。' }
+    } else {
+        $state.Deadline=$now.AddSeconds($ui.Paused)
+        $ui.Paused=$null
+        $state.Text='继续刚才的专注。'
+    }
+    Update-CompanionView
+})
 $window.FindName('SwitchRole').Add_Click({Submit-Message '切换角色'})
 $window.FindName('Send').Add_Click({Submit-Message $inputBox.Text; $inputBox.Clear()})
 $window.FindName('Handle').Add_MouseLeftButtonDown({$window.DragMove()})
-$window.FindName('FocusBtn').Add_Click({Submit-Message '专注 25'})
+$window.FindName('FocusBtn').Add_Click({Submit-Message "专注 $($ui.Minutes)"})
 $window.FindName('CancelBtn').Add_Click({Submit-Message '取消'})
 $window.FindName('HelpBtn').Add_Click({Submit-Message '帮助'})
 $window.FindName('Minimize').Add_Click({$window.WindowState='Minimized'})
 $window.FindName('CloseApp').Add_Click({$window.Close()})
 Invoke-CompanionEvent $state start
 Update-CompanionView
-if ($TestUI) {
-    $window.ShowInTaskbar=$false; $window.Left=-5000; $window.Show(); $window.UpdateLayout()
-    $surface=$window.Content
-    if ($window.FindName("Send").ActualWidth -lt 10) {throw "Button layout failed"}
-    if ($Preview) {
-        $img=[Windows.Media.Imaging.RenderTargetBitmap]::new(350,570,96,96,[Windows.Media.PixelFormats]::Pbgra32)
-        $img.Render($surface)
-        $encoder=[Windows.Media.Imaging.PngBitmapEncoder]::new()
-        $encoder.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($img))
-        $stream=[IO.File]::Create($Preview)
-        try {$encoder.Save($stream)} finally {$stream.Dispose()}
+
+$timer=[Windows.Threading.DispatcherTimer]::new()
+$timer.Interval=[TimeSpan]::FromMilliseconds(250)
+$timer.Add_Tick({
+    if ($null -eq $ui.Paused) {
+        Invoke-CompanionEvent $state tick
+        if ($state.Notify) {Update-CompanionView}
     }
-    if ($window.FindName('PortraitImage').Source.PixelHeight -lt 1 -or $window.FindName('PortraitImage').ActualHeight -lt 100) {throw 'Missing portrait'}
-    Submit-Message '你好'
-    if (!$window.FindName('Reply').Text.Contains('Claude')) {throw 'Role greeting failed'}
-    $inputBox.Text='专注 5'
-    $window.FindName('Send').RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
-    if ($state.Mood -ne 'focus') { throw 'Send failed' }
-    $window.FindName('SwitchRole').RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
-    if ($window.FindName('Robot').Visibility -ne 'Visible' -or !$state.Deadline) {throw 'Switch failed'}
-    Invoke-CompanionEvent $state tick -Now $state.Deadline
-    Update-CompanionView
-    if ($state.Mood -ne 'happy') { throw 'Timer failed' }
-    $window.Close()
-    'UI OK'
+    Update-Clock
+})
+if ($TestUI) {
+    . "$PSScriptRoot\..\..\tests\Desktop.ps1"
     return
 }
-$timer=[Windows.Threading.DispatcherTimer]::new()
-$timer.Interval=[TimeSpan]::FromSeconds(1)
-$timer.Add_Tick({
-    Invoke-CompanionEvent $state tick
-    if ($state.Notify) {Update-CompanionView}
-    else {$window.FindName('Status').Text=Get-RemainingTime $state}
-})
 $timer.Start()
-$float=[Windows.Media.Animation.DoubleAnimation]::new()
-$float.From=0; $float.To=-5; $float.Duration=[TimeSpan]::FromSeconds(1.7)
-$float.AutoReverse=$true; $float.RepeatBehavior=[Windows.Media.Animation.RepeatBehavior]::Forever
-$window.FindName('Buddy').RenderTransform=[Windows.Media.TranslateTransform]::new()
-$window.FindName('Buddy').RenderTransform.BeginAnimation([Windows.Media.TranslateTransform]::YProperty,$float)
-$window.FindName('PortraitImage').RenderTransform=[Windows.Media.TranslateTransform]::new()
-$window.FindName('PortraitImage').RenderTransform.BeginAnimation([Windows.Media.TranslateTransform]::YProperty,$float)
 try { [void]$window.ShowDialog() } finally { $timer.Stop() }
