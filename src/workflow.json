@@ -1,0 +1,11 @@
+{
+  "routes": [
+    {"event":"start","actions":["welcome"]},
+    {"event":"message","pattern":"^(?:开始)?专注\\s*(?<minutes>\\d{1,4})?\\s*(?:分钟)?$","actions":["focus"]},
+    {"event":"message","pattern":"^(取消|停止|结束)(专注|计时)?$","actions":["cancel"]},
+    {"event":"message","pattern":"^(现在)?几点(了)?[？?]?$","actions":["clock"]},
+    {"event":"message","pattern":"^(帮助|指令|help)$","actions":["help"]},
+    {"event":"message","actions":["chat"]},
+    {"event":"due","actions":["finish","notify"]}
+  ]
+}

@@ -1,0 +1,9 @@
+runtime/
+.env*
+*.log
+*.local.*
+*.user
+*.png
+*.zip
+.vscode/
+.idea/
