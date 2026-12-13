@@ -5,6 +5,7 @@
     {"event":"message","pattern":"^(取消|停止|结束)(专注|计时)?$","actions":["cancel"]},
     {"event":"message","pattern":"^(现在)?几点(了)?[？?]?$","actions":["clock"]},
     {"event":"message","pattern":"^(帮助|指令|help)$","actions":["help"]},
+    {"event":"message","pattern":"^切换角色$","actions":["switch"]},
     {"event":"message","actions":["chat"]},
     {"event":"due","actions":["finish","notify"]}
   ]

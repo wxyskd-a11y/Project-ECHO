@@ -8,3 +8,4 @@ runtime/
 .vscode/
 .idea/
 !assets/claude.png
+!docs/desktop.png

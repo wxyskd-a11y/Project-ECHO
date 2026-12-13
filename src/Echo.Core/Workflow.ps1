@@ -1,9 +1,15 @@
 ﻿Set-StrictMode -Version Latest
-. "$PSScriptRoot\Providers.ps1"
+. "$PSScriptRoot\LocalChat.ps1"
 
 function New-Companion {
+    param([Parameter(Mandatory)][object[]]$Personas, [string]$PreferredId='')
+    $selected=$Personas[0]
+    foreach ($p in $Personas) {
+        if ($p.id -eq $PreferredId) { $selected=$p }
+    }
     $flow = Get-Content -LiteralPath "$PSScriptRoot\workflow.json" -Raw -Encoding UTF8 | ConvertFrom-Json
     return [pscustomobject]@{
+        Personas=$Personas; Persona=$selected
         Routes=$flow.routes; Deadline=$null; Mood='ready'; Text=''; Notify=$false
     }
 }
@@ -27,23 +33,30 @@ function Invoke-CompanionEvent {
         }
         foreach ($action in $route.actions) {
             switch ($action) {
-                'welcome' { $State.Text='今天一起完成一件小事吧。告诉我「专注 25」，时间到了我会提醒你。' }
-                'help' { $State.Text='输入「专注 1」到「专注 180」开始计时，输入「取消」停止。也可以问我「几点了」。' }
+                'welcome' { $State.Text=$State.Persona.welcome }
+                'switch' {
+                    $index=[array]::IndexOf($State.Personas,$State.Persona)
+                    $State.Persona=$State.Personas[($index+1) % $State.Personas.Count]
+                    $State.Text=if ($State.Deadline) {
+                        "我是$($State.Persona.name)，专注计时还在继续。"
+                    } else { $State.Persona.greeting }
+                }
+                'help' { $State.Text='输入「专注 5」计时（1～180 分钟），「取消」停止。「切换角色」更换搭档，「几点了」查时间。' }
                 'clock' { $State.Text='现在是 '+$Now.ToString('HH:mm')+'。' }
-                'chat' { $State.Text=Get-CompanionReply $Message }
+                'chat' { $State.Text=Get-CompanionReply $Message $State.Persona }
                 'focus' {
                     if ($minutes -lt 1 -or $minutes -gt 180) { $State.Text='请设置 1 到 180 分钟。' }
                     elseif ($State.Deadline) { $State.Text='已经在计时了。想换个时长，可以先取消。' }
                     else {
                         $State.Deadline=$Now.AddMinutes($minutes)
-                        $State.Text="专注 $minutes 分钟。先关掉无关的窗口，我们开始吧。"
+                        $State.Text=$State.Persona.focus.Replace('{minutes}',[string]$minutes)
                     }
                 }
                 'cancel' {
                     $State.Text=if ($State.Deadline) {'计时已取消。'} else {'当前没有正在进行的计时。'}
                     $State.Deadline=$null
                 }
-                'finish' { $State.Deadline=$null; $State.Text='时间到啦！站起来活动一下，看看远处。' }
+                'finish' { $State.Deadline=$null; $State.Text=$State.Persona.finish }
                 'notify' { $State.Notify=$true }
                 default { throw "未知动作 $action" }
             }
@@ -58,4 +71,3 @@ function Get-RemainingTime($State,[datetime]$Now=(Get-Date)) {
     $s=[Math]::Max(0.0,[Math]::Ceiling(($State.Deadline-$Now).TotalSeconds))
     return ('{0:00}:{1:00}' -f [Math]::Floor($s/60),($s%60))
 }
-

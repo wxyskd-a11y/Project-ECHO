@@ -1,4 +1,4 @@
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="星芽 · 桌面助手" Width="350" Height="570" WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize" Topmost="True" FontFamily="Microsoft YaHei UI" Foreground="#233F42" UseLayoutRounding="True">
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="Project ECHO" Width="350" Height="570" WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize" Topmost="True" FontFamily="Microsoft YaHei UI" Foreground="#233F42" UseLayoutRounding="True">
 <Window.Resources>
 <Style TargetType="Button">
  <Setter Property="Background" Value="#E2EFE9"/><Setter Property="Foreground" Value="#236154"/><Setter Property="Padding" Value="12,7"/><Setter Property="Cursor" Value="Hand"/>
@@ -13,7 +13,7 @@
 <DockPanel Name="Handle" Background="Transparent" Cursor="SizeAll">
 <Button Name="CloseApp" DockPanel.Dock="Right" Content="×" ToolTip="退出并停止计时" FontSize="18" Padding="10,2" Background="Transparent"/>
 <Button Name="Minimize" DockPanel.Dock="Right" Content="—" ToolTip="最小化" Padding="10,2" Background="Transparent"/>
-<Button Name="SwitchRole" DockPanel.Dock="Right" Content="切换角色" Padding="8,3" Margin="0,4"/><TextBlock VerticalAlignment="Center" FontSize="17" FontWeight="Bold"><Run Name="RoleName">Claude</Run> <Run FontSize="11" Foreground="#568477" FontWeight="Normal"> /  本地模式</Run></TextBlock></DockPanel>
+<Button Name="SwitchRole" DockPanel.Dock="Right" Content="切换角色" Padding="8,3" Margin="0,4"/><TextBlock VerticalAlignment="Center" FontSize="17" FontWeight="Bold"><Run Name="RoleName">Claude</Run> <Run FontSize="11" Foreground="#568477" FontWeight="Normal"> / Project ECHO</Run></TextBlock></DockPanel>
 <Border Grid.Row="1" CornerRadius="18"><Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#CDEEE2" Offset="0"/><GradientStop Color="#E9E7FF" Offset="1"/></LinearGradientBrush></Border.Background>
 <Grid><Canvas Name="Robot" Width="280" Height="170">
 <Ellipse Canvas.Left="73" Canvas.Top="143" Width="134" Height="13" Fill="#21346860"/>
@@ -28,11 +28,11 @@
 <Path Name="Smile" Stroke="#ACFFE1" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M134 96 Q140 103 146 96"/>
 <Path Name="Expression" Stroke="#AEFFE2" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
 </Canvas></Canvas>
-<Border Name="ClaudePanel" CornerRadius="18">
+<Border Name="PortraitPanel" CornerRadius="18">
 <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#FFF2D9" Offset="0"/><GradientStop Color="#F6D3C8" Offset="1"/></LinearGradientBrush></Border.Background>
 <Grid><Ellipse Width="125" Height="12" VerticalAlignment="Bottom" Margin="0,0,0,9" Fill="#267B462F"/>
 <Path Fill="#FFFEF5" Data="M53 35l3 11 10 3-10 3-3 11-3-11-10-3 10-3Z M243 97l4 13 12 4-12 3-4 13-4-13-12-3 12-4Z"/>
-<Image Name="ClaudeImage" Stretch="Uniform" Margin="6,10,6,12" RenderOptions.BitmapScalingMode="HighQuality"/>
+<Image Name="PortraitImage" Stretch="Uniform" Margin="6,10,6,12" RenderOptions.BitmapScalingMode="HighQuality"/>
 </Grid></Border></Grid></Border>
 <StackPanel Grid.Row="2" HorizontalAlignment="Center" Orientation="Horizontal">
 <Ellipse Height="7" Width="7" Fill="#23A77C" Margin="0,0,7,0"/><TextBlock VerticalAlignment="Center" Name="Status" Foreground="#328066" FontWeight="SemiBold"/></StackPanel>
@@ -44,4 +44,3 @@
 <TextBox Name="MessageBox" MaxLength="300" FontSize="14" BorderThickness="0" VerticalContentAlignment="Center" Background="Transparent" ToolTip="试试输入：专注 5"/></Border>
 <Button Name="Send" Grid.Column="1" Margin="6,0,0,0" Background="#177C68" Foreground="White" Content="发送" IsDefault="True"/></Grid>
 </Grid></Border></Window>
-

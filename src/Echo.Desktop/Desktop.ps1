@@ -1,32 +1,38 @@
 ﻿param([switch]$TestUI,[string]$Preview)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName PresentationFramework
-. "$PSScriptRoot\Workflow.ps1"
-$state=New-Companion
+. "$PSScriptRoot\..\Echo.Persona\Persona.ps1"
+. "$PSScriptRoot\..\Echo.Core\Workflow.ps1"
+$preferencePath=Join-Path $env:LOCALAPPDATA 'EchoDesktop\persona.txt'
+$preferred=if ($TestUI) { '' } else { Read-EchoPreference $preferencePath }
+$state=New-Companion -Personas @(Get-EchoPersonas) -PreferredId $preferred
 $window=[Windows.Markup.XamlReader]::Parse((Get-Content "$PSScriptRoot\Window.xaml" -Raw -Encoding UTF8))
 $area=[Windows.SystemParameters]::WorkArea
 $window.Left=[Math]::Max($area.Left,$area.Right-$window.Width-18)
 $window.Top=[Math]::Max($area.Top,$area.Bottom-$window.Height-18)
 $inputBox=$window.FindName('MessageBox')
-$portrait=[Windows.Media.Imaging.BitmapImage]::new()
-$portrait.BeginInit()
-$portrait.CacheOption='OnLoad'
-$portrait.DecodePixelHeight=750
-$portrait.UriSource=[uri](Resolve-Path "$PSScriptRoot\..\assets\claude.png").Path
-$portrait.EndInit()
-$window.FindName('ClaudeImage').Source=$portrait
-function Set-Role([bool]$Claude) {
-    $role=if($Claude){'Claude'}else{'星芽'}
-    $window.Title="$role · 桌面助手"
-    $window.FindName('RoleName').Text=$role
-    $window.FindName('Robot').Visibility=if($Claude){'Collapsed'}else{'Visible'}
-    $window.FindName('ClaudePanel').Visibility=if($Claude){'Visible'}else{'Collapsed'}
-    $window.FindName('Reply').Text=$state.Text.Replace('我是星芽',"我是$role")
-}
-$window.FindName('SwitchRole').Add_Click({Set-Role ($window.FindName('Robot').Visibility -eq 'Visible')})
-Set-Role $true
+$portraits=@{}
 function Update-CompanionView {
-    Set-Role ($window.FindName('ClaudePanel').Visibility -eq 'Visible')
+    $p=$state.Persona
+    $isPortrait=$p.view -eq 'portrait'
+    $window.Title="Project ECHO · $($p.name)"
+    $window.FindName('RoleName').Text=$p.name
+    $window.FindName('Robot').Visibility=if ($isPortrait) {'Collapsed'} else {'Visible'}
+    $window.FindName('PortraitPanel').Visibility=if ($isPortrait) {'Visible'} else {'Collapsed'}
+    if ($isPortrait) {
+        if (!$portraits.ContainsKey($p.id)) {
+            $bitmap=[Windows.Media.Imaging.BitmapImage]::new()
+            $bitmap.BeginInit()
+            $bitmap.CacheOption='OnLoad'
+            $bitmap.DecodePixelHeight=750
+            $bitmap.UriSource=[uri]$p.ImagePath
+            $bitmap.EndInit()
+            $bitmap.Freeze()
+            $portraits[$p.id]=$bitmap
+        }
+        $window.FindName('PortraitImage').Source=$portraits[$p.id]
+    }
+    $window.FindName('Reply').Text=$state.Text
     $window.FindName('Status').Text=Get-RemainingTime $state
     $window.FindName('Eyes').Visibility=if ($state.Mood -eq 'ready') {'Visible'} else {'Hidden'}
     $window.FindName('Expression').Data=switch ($state.Mood) {
@@ -36,13 +42,20 @@ function Update-CompanionView {
     }
     if ($state.Notify -and !$TestUI) {
         $window.WindowState='Normal'
-        Send-LocalReminder
+        [System.Media.SystemSounds]::Asterisk.Play()
     }
 }
 function Submit-Message([string]$Text) {
+    $previous=$state.Persona.id
     Invoke-CompanionEvent $state message $Text
+    if (!$TestUI -and $previous -ne $state.Persona.id) {
+        if (!(Save-EchoPreference $preferencePath $state.Persona.id)) {
+            $state.Text='已切换，本次未能保存角色偏好。'
+        }
+    }
     Update-CompanionView
 }
+$window.FindName('SwitchRole').Add_Click({Submit-Message '切换角色'})
 $window.FindName('Send').Add_Click({Submit-Message $inputBox.Text; $inputBox.Clear()})
 $window.FindName('Handle').Add_MouseLeftButtonDown({$window.DragMove()})
 $window.FindName('FocusBtn').Add_Click({Submit-Message '专注 25'})
@@ -64,7 +77,7 @@ if ($TestUI) {
         $stream=[IO.File]::Create($Preview)
         try {$encoder.Save($stream)} finally {$stream.Dispose()}
     }
-    if ($portrait.PixelHeight -lt 1 -or $window.FindName('ClaudeImage').ActualHeight -lt 100) {throw 'Missing portrait'}
+    if ($window.FindName('PortraitImage').Source.PixelHeight -lt 1 -or $window.FindName('PortraitImage').ActualHeight -lt 100) {throw 'Missing portrait'}
     Submit-Message '你好'
     if (!$window.FindName('Reply').Text.Contains('Claude')) {throw 'Role greeting failed'}
     $inputBox.Text='专注 5'
@@ -92,9 +105,6 @@ $float.From=0; $float.To=-5; $float.Duration=[TimeSpan]::FromSeconds(1.7)
 $float.AutoReverse=$true; $float.RepeatBehavior=[Windows.Media.Animation.RepeatBehavior]::Forever
 $window.FindName('Buddy').RenderTransform=[Windows.Media.TranslateTransform]::new()
 $window.FindName('Buddy').RenderTransform.BeginAnimation([Windows.Media.TranslateTransform]::YProperty,$float)
-$window.FindName('ClaudeImage').RenderTransform=[Windows.Media.TranslateTransform]::new()
-$window.FindName('ClaudeImage').RenderTransform.BeginAnimation([Windows.Media.TranslateTransform]::YProperty,$float)
+$window.FindName('PortraitImage').RenderTransform=[Windows.Media.TranslateTransform]::new()
+$window.FindName('PortraitImage').RenderTransform.BeginAnimation([Windows.Media.TranslateTransform]::YProperty,$float)
 try { [void]$window.ShowDialog() } finally { $timer.Stop() }
-
-
-
