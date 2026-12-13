@@ -9,3 +9,5 @@
 ## 开发
 
 在仓库根目录执行 `powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File tests\Run.ps1`。推送和拉取请求会触发 Windows 自动测试，也可手动触发。详细结构见 [工作流说明](docs/spec.md)。
+
+默认角色为 Q 版 Claude，点击标题栏「切换角色」可切回星芽，专注计时保持不变。Claude 使用透明立绘和轻微浮动效果，沿用本地规则回复，不连接 Claude API。
