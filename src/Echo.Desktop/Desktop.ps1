@@ -16,6 +16,9 @@ $ui=@{Minutes=25; Total=0; Large=$false; Paused=$null; Running=$false; LastRole=
 function Test-MotionAllowed {return !$ReducedMotion -and [Windows.SystemParameters]::ClientAreaAnimation}
 . "$PSScriptRoot\Backdrop.ps1"
 . "$PSScriptRoot\Lounge.ps1"
+. "$PSScriptRoot\..\Echo.Core\ChatApi.ps1"
+. "$PSScriptRoot\ModelSettings.ps1"
+. "$PSScriptRoot\ModelReplies.ps1"
 
 function Update-Clock {
     $window.FindName('Clock').Text=(Get-Date).ToString('HH:mm')
@@ -99,6 +102,7 @@ function Update-CompanionView {
     }
     Update-Clock
     Sync-Lounge
+    Sync-ModelStatus
     if ($state.Notify) {Add-ConversationTurn $state.Text $false}
     if ($state.Notify -and !$TestUI) {
         $window.WindowState='Normal'
@@ -106,10 +110,15 @@ function Update-CompanionView {
     }
 }
 function Submit-Message([string]$Text) {
+    $api.Blocked=$false
     if (!$Text.Trim()) {return}
     $previous=$state.Persona.id
     $before=$state.Deadline
-    Invoke-CompanionEvent $state message $Text
+    Invoke-CompanionEvent $state message $Text -UseModel:$api.Profile.Enabled
+    if ($state.RemoteRequested) {
+        Start-ModelReply $Text
+        return
+    }
     if (!$before -and $state.Deadline) {
         $ui.Total=[Math]::Round(($state.Deadline-(Get-Date)).TotalSeconds)
     }
@@ -147,7 +156,7 @@ function Toggle-FocusPause {
 }
 $window.FindName('PauseBtn').Add_Click({Toggle-FocusPause})
 $window.FindName('SwitchRole').Add_Click({Submit-Message '切换角色'})
-$window.FindName('Send').Add_Click({Submit-Message $inputBox.Text; $inputBox.Clear()})
+$window.FindName('Send').Add_Click({Submit-Message $inputBox.Text; if (!$api.Blocked) {$inputBox.Clear()}})
 $window.FindName('Handle').Add_MouseLeftButtonDown({$window.DragMove()})
 $window.FindName('FocusBtn').Add_Click({Submit-Message "专注 $($ui.Minutes)"})
 $window.FindName('CancelBtn').Add_Click({Submit-Message '取消'})
@@ -161,6 +170,7 @@ Set-Lounge $true
 $timer=[Windows.Threading.DispatcherTimer]::new()
 $timer.Interval=[TimeSpan]::FromMilliseconds(250)
 $timer.Add_Tick({
+    Receive-ModelReplies
     if ($null -eq $ui.Paused) {
         Invoke-CompanionEvent $state tick
         if ($state.Notify) {Update-CompanionView}

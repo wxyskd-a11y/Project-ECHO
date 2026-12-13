@@ -1,0 +1,61 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Project ECHO · 对话模型" Width="516" Height="564" ResizeMode="NoResize" WindowStyle="None" ShowInTaskbar="False"
+ WindowStartupLocation="CenterOwner" Background="#191612" FontFamily="Microsoft YaHei UI" Foreground="#F8EAD6" FontSize="14">
+ <Window.Resources>
+  <SolidColorBrush x:Key="Accent" Color="#EDAE72"/>
+  <Style TargetType="Button">
+   <Setter Property="Foreground" Value="#F9E9D5"/><Setter Property="Background" Value="#372C23"/>
+   <Setter Property="Cursor" Value="Hand"/><Setter Property="Padding" Value="17,10"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Border Name="Face" CornerRadius="7" BorderBrush="Transparent" BorderThickness="1" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}">
+     <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+    </Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Opacity" Value=".8"/></Trigger>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="BorderBrush" Value="White"/></Trigger>
+     <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Face" Property="Opacity" Value=".55"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="Field" TargetType="Border">
+   <Setter Property="CornerRadius" Value="7"/><Setter Property="Background" Value="#28221C"/>
+   <Setter Property="BorderThickness" Value="1"/><Setter Property="BorderBrush" Value="#584735"/><Setter Property="Height" Value="39"/>
+   <Setter Property="Margin" Value="0,6,0,13"/><Setter Property="Padding" Value="12,0"/>
+   <Style.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="{StaticResource Accent}"/></Trigger></Style.Triggers>
+  </Style>
+  <Style TargetType="TextBox"><Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="#FFF2E3"/>
+   <Setter Property="CaretBrush" Value="White"/><Setter Property="BorderThickness" Value="0"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+  <Style x:Key="Note" TargetType="TextBlock"><Setter Property="Foreground" Value="#C4AF96"/><Setter Property="FontSize" Value="12"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+ </Window.Resources>
+ <Border BorderBrush="#73573D" BorderThickness="1" Padding="26,17">
+  <Grid>
+   <Grid.RowDefinitions><RowDefinition Height="45"/><RowDefinition Height="47"/><RowDefinition/><RowDefinition Height="50"/><RowDefinition Height="46"/></Grid.RowDefinitions>
+   <Grid>
+    <StackPanel Name="Grip" Orientation="Horizontal" Background="Transparent" Cursor="SizeAll">
+     <Image Name="SettingsMark" Height="35" Width="35"/><TextBlock Margin="10,0,0,0" FontSize="21" FontFamily="Georgia, Noto Serif SC, SimSun" VerticalAlignment="Center">对话模型</TextBlock>
+    </StackPanel>
+    <Button HorizontalAlignment="Right" Name="Dismiss" Padding="10,1" Background="Transparent" Content="×" FontSize="22" ToolTip="关闭，不保存"/>
+   </Grid>
+   <StackPanel Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Center">
+    <RadioButton Name="Offline" Content="本地规则" Foreground="#F0D9BF" VerticalContentAlignment="Center" Margin="1,0,22,0"/>
+    <RadioButton Name="Online" Content="自定义 API" Foreground="#F0D9BF" VerticalContentAlignment="Center"/>
+    <TextBlock Text="Chat Completions" Margin="16,0,0,0" Style="{StaticResource Note}" FontFamily="Consolas" VerticalAlignment="Center"/>
+   </StackPanel>
+   <StackPanel Grid.Row="2" Margin="0,7,0,0">
+    <TextBlock>API 地址</TextBlock>
+    <Border Style="{StaticResource Field}"><TextBox Name="Address" AutomationProperties.Name="API 地址" MaxLength="1024"/></Border>
+    <TextBlock Name="Resolved" Style="{StaticResource Note}" Margin="0,-7,0,14" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+    <Grid><TextBlock>API 密钥</TextBlock><TextBlock Name="KeyHint" Style="{StaticResource Note}" HorizontalAlignment="Right" VerticalAlignment="Center"/></Grid>
+    <Border Style="{StaticResource Field}"><PasswordBox Name="Secret" MaxLength="4096" Foreground="White" CaretBrush="White" Background="Transparent" BorderThickness="0" VerticalContentAlignment="Center" AutomationProperties.Name="API 密钥"/></Border>
+    <Grid><TextBlock>模型 ID</TextBlock><TextBlock Text="按服务商提供的名称填写" Style="{StaticResource Note}" HorizontalAlignment="Right" VerticalAlignment="Center"/></Grid>
+    <Border Style="{StaticResource Field}"><TextBox Name="Model" AutomationProperties.Name="模型 ID" MaxLength="160"/></Border>
+    <TextBlock Style="{StaticResource Note}" LineHeight="20">地址和模型保存在本机。手填密钥仅本次运行有效。启用 API 后，普通消息和本会话最近 6 轮模型问答将发往上方地址。测试会发送一句简短请求，可能产生费用。</TextBlock>
+   </StackPanel>
+   <TextBlock Grid.Row="3" Name="Feedback" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource Accent}" FontSize="13"/>
+   <Grid Grid.Row="4">
+    <Button Name="Probe" HorizontalAlignment="Left" Content="测试连接"/>
+    <Button Name="Apply" Background="{StaticResource Accent}" Foreground="#25190F" HorizontalAlignment="Right" Content="保存并应用"/>
+   </Grid>
+  </Grid>
+ </Border>
+</Window>

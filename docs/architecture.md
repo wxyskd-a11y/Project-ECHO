@@ -26,7 +26,7 @@ sequenceDiagram
 
 [Workflow.ps1](../src/Echo.Core/Workflow.ps1) 管理会话状态。外部事件只有 start、message 和 tick。到期由核心内部转成 due。界面不直接改写截止时间或拼接角色回复。核心不依赖 WPF、窗口控件或角色文件路径。
 
-[workflow.json](../src/Echo.Core/workflow.json) 从上到下匹配，第一条命中即结束。新指令应位于通用 chat 前。动作由代码中的白名单实现。模型接入点位于 [LocalChat.ps1](../src/Echo.Core/LocalChat.ps1) 所在的对话层，计时、取消、切换和查时间继续走本地指令。
+[workflow.json](../src/Echo.Core/workflow.json) 从上到下匹配，第一条命中即结束。新指令应位于通用 chat 前。动作由代码中的白名单实现。普通聊天按模式选择 LocalChat.ps1 或 ChatApi.ps1。ModelReplies.ps1 按会话管理请求和上下文。计时、取消、切换和查时间继续走本地指令。
 
 ### Echo Persona
 
@@ -51,4 +51,4 @@ sequenceDiagram
 
 ## 边界
 
-第一阶段不依赖外部服务。规划中的四个模块暂不建立空实现。后续接入模型时，凭据仅从环境读取，角色配置和日志均不记录密钥。QQ、AnimaVN、n8n 可作为后续适配器，当前没有连接或改动这些服务。
+第一阶段不依赖外部服务。规划中的四个模块暂不建立空实现。M2 的密钥由进程环境提供，也可在模型设置里临时输入，角色配置和日志均不记录密钥。QQ、AnimaVN、n8n 可作为后续适配器，当前没有连接或改动这些服务。

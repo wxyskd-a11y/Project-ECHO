@@ -10,12 +10,13 @@ function New-Companion {
     $flow = Get-Content -LiteralPath "$PSScriptRoot\workflow.json" -Raw -Encoding UTF8 | ConvertFrom-Json
     return [pscustomobject]@{
         Personas=$Personas; Persona=$selected
-        Routes=$flow.routes; Deadline=$null; Mood='ready'; Text=''; Notify=$false
+        RemoteRequested=$false; Routes=$flow.routes; Deadline=$null; Mood='ready'; Text=''; Notify=$false
     }
 }
 
 function Invoke-CompanionEvent {
-    param($State, [ValidateSet('message','tick','start')][string]$Event, [string]$Message='', [datetime]$Now=(Get-Date))
+    param($State, [ValidateSet('message','tick','start')][string]$Event, [string]$Message='', [datetime]$Now=(Get-Date), [switch]$UseModel)
+    $State.RemoteRequested=$false
     $routeEvent=$Event; $State.Notify=$false
     $Message=$Message.Trim()
     if ($Event -eq 'tick') {
@@ -47,7 +48,12 @@ function Invoke-CompanionEvent {
                 }
                 'help' { $State.Text='输入「专注 5」计时（1～180 分钟），「取消」停止。输入「几点了」查时间。' }
                 'clock' { $State.Text='现在是 '+$Now.ToString('HH:mm')+'。' }
-                'chat' { $State.Text=Get-CompanionReply $Message $State.Persona }
+                'chat' {
+                    if ($UseModel) {
+                        $State.RemoteRequested=$true
+                        $State.Text='正在等待模型回复…'
+                    } else { $State.Text=Get-CompanionReply $Message $State.Persona }
+                }
                 'focus' {
                     if ($minutes -lt 1 -or $minutes -gt 180) { $State.Text='请设置 1 到 180 分钟。' }
                     elseif ($State.Deadline) { $State.Text='已经在计时了。想换个时长，可以先取消。' }

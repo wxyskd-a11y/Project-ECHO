@@ -1,6 +1,6 @@
 # Project ECHO
 
-回响计划是一款从 Windows 桌面起步的个人陪伴助手。当前版本离线运行，仅保留 Claude，支持专注计时和本地规则回复。Claude 是角色名称，目前没有连接 Claude API。
+回响计划是一款从 Windows 桌面起步的个人陪伴助手。默认离线运行，支持专注计时、本地规则和可选的模型对话。Claude 是角色名，实际模型由你指定。
 
 [架构与实施顺序](docs/architecture.md) · [运行与测试规范](docs/spec.md) · [自动测试](https://github.com/wxyskd-a11y/Project-ECHO/actions)
 
@@ -50,4 +50,11 @@ flowchart LR
 | Echo Mobile | 规划中，手机端配对与交互 |
 | Echo Robotics | 远期，实体设备连接 |
 
-下一步是给 Echo Core 增加可选的模型适配器，保留离线模式。详见[实施顺序](docs/architecture.md#实施顺序)。
+## M2 自定义模型
+
+在暮色电台或信号站顶部打开「模型设置」，选择 API 模式。填入地址、模型 ID 和密钥，按「测试连接」或直接「保存并应用」。测试会向指定服务发送一条简短请求，可能计费。
+
+- 使用 OpenAI 兼容的 Chat Completions 接口，非流式。可填 https://api.example.com/v1 或完整的 /chat/completions 地址。只允许 HTTPS，本机回环地址还可以使用 HTTP 和空密钥。
+- 地址、模型与模式保存在 `%LOCALAPPDATA%\EchoDesktop\model.json`。手填密钥只在本次进程内有效，重启后远程服务需重新填写。更换地址会清空密钥输入框。
+- 自动配置时，在启动前同时设置进程环境变量 `ECHO_API_BASE_URL`、`ECHO_MODEL`、`ECHO_API_KEY` 及 `ECHO_CHAT_MODE=api`。环境地址配置优先于本地文件。不要把密钥写入仓库。
+- 仅普通聊天发送给服务商，包括角色提示和本会话最近最多 6 轮成功对话。应用设置会清空模型上下文。等待回复时可停止请求，也可继续使用本地计时和帮助。

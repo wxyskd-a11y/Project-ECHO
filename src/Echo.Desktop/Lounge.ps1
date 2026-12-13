@@ -143,6 +143,12 @@ function Select-Conversation([int]$Index) {
     (Get-DeskPart Messages).Children.Clear()
     (Get-DeskPart Welcome).Visibility=if ($item.Turns.Count){'Collapsed'}else{'Visible'}
     foreach($turn in $item.Turns) { Add-TurnView $turn }
+    if ($book.ContainsKey('Ready')) {
+        $state.Text=if ($item.Turns.Count) {$item.Turns[$item.Turns.Count-1].Text} else {$state.Persona.welcome}
+        $window.FindName('Reply').Text=$state.Text
+        $window.FindName('Dialogue').ScrollToTop()
+        Sync-ModelStatus
+    }
     $draft.Text=$item.Draft
     $draft.CaretIndex=$draft.Text.Length
     (Get-DeskPart Shelf).Visibility='Collapsed'
@@ -154,7 +160,7 @@ function New-Conversation {
         Select-Conversation $book.Index
         return
     }
-    $i=$book.Items.Add([pscustomobject]@{Title='新对话'; Draft=''; Turns=[Collections.ArrayList]::new()})
+    $i=$book.Items.Add([pscustomobject]@{Title='新对话'; Draft=''; Pending=$null; Context=[Collections.ArrayList]::new(); Turns=[Collections.ArrayList]::new()})
     Select-Conversation $i
 }
 function Open-Sessions {
@@ -179,7 +185,7 @@ function Open-Sessions {
 function Send-Draft {
     if (!$draft.Text.Trim()) {return}
     Submit-Message $draft.Text.Trim()
-    $draft.Clear()
+    if (!$api.Blocked) {$draft.Clear()}
     [void]$draft.Focus()
 }
 $draft.Add_TextChanged({ (Get-DeskPart Prompt).Visibility=if ($draft.Text){'Collapsed'}else{'Visible'} })

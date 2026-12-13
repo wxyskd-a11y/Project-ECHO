@@ -175,6 +175,7 @@ Press-Control 'Minimize'
 if ($window.WindowState -ne 'Minimized') {throw 'Minimize failed'}
 $window.WindowState='Normal'
 Wait-Ui 100
+. "$PSScriptRoot\Model.ps1"
 Press-Control 'CloseApp'
 if ($window.IsVisible) {throw 'Close failed'}
 'UI OK'

@@ -50,6 +50,7 @@
   </StackPanel>
  </Grid>
  <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0">
+  <Button Name="ModelSettings" ToolTip="配置对话服务、地址、密钥和模型"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M0 4H4 M9 4H17 M0 12H10 M15 12H17 M4 2H9V6H4Z M10 10H15V14H10Z"/><TextBlock Margin="8,0,0,0">模型设置</TextBlock></StackPanel></Button>
   <Button Name="History" ToolTip="本次打开的对话"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M1 6 A7 7 0 1 1 2 12 M1 1V6H6 M8 4V9L11 11"/><TextBlock Margin="8,0,0,0" Text="会话"/></StackPanel></Button>
   <Button Name="New" ToolTip="新建对话"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M0 7H14 M7 0V14"/><TextBlock Margin="8,0,0,0" Text="新对话"/></StackPanel></Button>
   <Border Width="1" Height="16" Background="#634833" Margin="11,0"/>
@@ -66,7 +67,7 @@
    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
     <Path Data="M0 5H4L7 1L10 10L13 4L15 6H22" Stroke="{StaticResource Gold}" StrokeThickness="1.6" VerticalAlignment="Center"/>
     <TextBlock Name="Speaker" Text="Claude" FontFamily="{StaticResource Reading}" FontSize="18" Margin="10,0" VerticalAlignment="Center"/>
-    <TextBlock Text="·   本地对话" Foreground="{StaticResource Faded}" FontSize="12" VerticalAlignment="Center"/>
+    <TextBlock Name="ModelLabel" MaxWidth="242" TextTrimming="CharacterEllipsis" Text="·   本地对话" Foreground="{StaticResource Faded}" FontSize="12" VerticalAlignment="Center"/>
    </StackPanel>
    <TextBlock Name="Date" HorizontalAlignment="Right" Style="{StaticResource Caption}"/>
    <Grid Grid.Row="1" Name="Welcome">
@@ -86,7 +87,7 @@
     <Border.Style><Style TargetType="Border"><Setter Property="BorderBrush" Value="#64503D"/><Style.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="{StaticResource Gold}"/></Trigger></Style.Triggers></Style></Border.Style>
     <Grid>
      <TextBlock Name="Prompt" Margin="20,16,70,0" Foreground="#B29B81" FontSize="15" IsHitTestVisible="False"/>
-     <TextBox Name="Draft" AcceptsReturn="True" MaxLength="300" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="16,13,72,12" Foreground="{StaticResource Paper}" CaretBrush="{StaticResource Gold}" Background="Transparent" BorderThickness="0" FontSize="16"/>
+     <TextBox Name="Draft" AcceptsReturn="True" MaxLength="8000" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="16,13,72,12" Foreground="{StaticResource Paper}" CaretBrush="{StaticResource Gold}" Background="Transparent" BorderThickness="0" FontSize="16"/>
      <Button Name="Post" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="14" Padding="0" ToolTip="发送 · Enter">
       <Grid Width="38" Height="38"><Ellipse Fill="{StaticResource Gold}"/><Path HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="#321F12" StrokeThickness="2" Data="M0 7L7 0L14 7 M7 0V16"/></Grid>
      </Button>
@@ -121,6 +122,7 @@
   </Grid>
  </Grid>
  <TextBlock Grid.Row="2" Text="Enter 发送    /    Shift + Enter 换行" Margin="53,0" Foreground="#A2917F" VerticalAlignment="Center" FontSize="11"/>
+ <Button Grid.Row="2" Name="AbortReply" HorizontalAlignment="Left" Margin="288,3,0,3" Visibility="Collapsed" Foreground="{StaticResource Gold}" FontSize="13" Content="停止生成"/>
  <Button Grid.Row="2" Name="Commands" HorizontalAlignment="Left" Margin="500,3,0,3" Foreground="{StaticResource Faded}" FontSize="12" Content="指令帮助"/>
  <Border Name="Shelf" Grid.Row="1" Grid.RowSpan="2" Width="288" HorizontalAlignment="Left" Background="#FF181511" BorderBrush="{StaticResource Rule}" BorderThickness="0,0,1,0" Visibility="Collapsed">
   <DockPanel Margin="16,10,16,20">
