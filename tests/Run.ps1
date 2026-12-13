@@ -5,13 +5,14 @@ function Confirm-Result($Condition,$Name) {if (!$Condition) {throw "Failed: $Nam
 $profiles=@(Get-EchoPersonas)
 $s=New-Companion -Personas $profiles
 Confirm-Result ($s.Persona.id -eq 'claude') 'default persona'
+Confirm-Result ($profiles.Count -eq 1) 'single persona'
 $pref=[IO.Path]::GetTempFileName()
 try {
-    Confirm-Result (Save-EchoPreference $pref 'sprout') 'save'
+    Confirm-Result (Save-EchoPreference $pref 'claude') 'save'
     $other=New-Companion -Personas $profiles -PreferredId (Read-EchoPreference $pref)
-    Confirm-Result ($other.Persona.id -eq 'sprout') 'restore'
+    Confirm-Result ($other.Persona.id -eq 'claude') 'restore'
     Confirm-Result ((New-Companion -Personas $profiles -PreferredId 'unknown').Persona.id -eq 'claude') 'fallback'
-    ConvertTo-Json -InputObject @($profiles[1],$profiles[1]) | Set-Content $pref -Encoding UTF8
+    ConvertTo-Json -InputObject @($profiles[0],$profiles[0]) | Set-Content $pref -Encoding UTF8
     $rejected=$false
     try { $null=Get-EchoPersonas $pref } catch { $rejected=$true }
     Confirm-Result $rejected 'duplicate id'
@@ -30,7 +31,8 @@ Confirm-Result ($s.Deadline -eq $now.AddMinutes(5)) 'duplicate'
 Invoke-CompanionEvent $s message '几点了' $now
 Confirm-Result ($s.Text.Contains('10:00') -and $s.Mood -eq 'focus') 'clock'
 Invoke-CompanionEvent $s message '切换角色' $now
-Confirm-Result ($s.Persona.id -eq 'sprout' -and $s.Deadline -eq $now.AddMinutes(5) -and $s.Mood -eq 'focus') 'keep focus on switch'
+Confirm-Result ($s.Persona.id -eq 'claude' -and $s.Deadline -eq $now.AddMinutes(5) -and $s.Mood -eq 'focus') 'keep focus on switch'
+Confirm-Result ($s.Text.Contains('只有 Claude')) 'no other persona'
 Invoke-CompanionEvent $s tick -Now $now.AddSeconds(299)
 Confirm-Result (!$s.Notify) 'not early'
 Invoke-CompanionEvent $s tick -Now $now.AddMinutes(5)
@@ -43,6 +45,6 @@ Invoke-CompanionEvent $s message '取消'
 Invoke-CompanionEvent $s tick -Now $now.AddHours(1)
 Confirm-Result (!$s.Notify -and !$s.Deadline) 'cancel'
 Invoke-CompanionEvent $s message '你好'
-Confirm-Result ($s.Text.Contains('星芽')) 'local chat'
+Confirm-Result ($s.Text.Contains('Claude')) 'local chat'
 'Workflow OK'
 & "$PSScriptRoot\..\src\Echo.Desktop\Desktop.ps1" -TestUI

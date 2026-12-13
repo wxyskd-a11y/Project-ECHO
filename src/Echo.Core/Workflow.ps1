@@ -35,13 +35,17 @@ function Invoke-CompanionEvent {
             switch ($action) {
                 'welcome' { $State.Text=$State.Persona.welcome }
                 'switch' {
+                    if ($State.Personas.Count -eq 1) {
+                        $State.Text="当前只有 $($State.Persona.name) 一个角色。"
+                        break
+                    }
                     $index=[array]::IndexOf($State.Personas,$State.Persona)
                     $State.Persona=$State.Personas[($index+1) % $State.Personas.Count]
                     $State.Text=if ($State.Deadline) {
                         "我是$($State.Persona.name)，专注计时还在继续。"
                     } else { $State.Persona.greeting }
                 }
-                'help' { $State.Text='输入「专注 5」计时（1～180 分钟），「取消」停止。「切换角色」更换搭档，「几点了」查时间。' }
+                'help' { $State.Text='输入「专注 5」计时（1～180 分钟），「取消」停止。输入「几点了」查时间。' }
                 'clock' { $State.Text='现在是 '+$Now.ToString('HH:mm')+'。' }
                 'chat' { $State.Text=Get-CompanionReply $Message $State.Persona }
                 'focus' {

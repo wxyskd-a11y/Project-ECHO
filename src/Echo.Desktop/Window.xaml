@@ -64,21 +64,6 @@
   <Path Stroke="{StaticResource Cream}" StrokeThickness="3" Data="M88 82L95 61H117 M354 61H379L372 82 M274 307H297L304 286 M20 286L13 307H35"/>
   <Path Name="Signal" Data="{StaticResource Finder}" Stroke="{StaticResource Amber}" StrokeThickness="4" Opacity="0"/>
   <Grid HorizontalAlignment="Left" VerticalAlignment="Top" Width="300" Height="302" Margin="38,44,0,0">
-   <Canvas Name="Robot" Width="280" Height="170">
-<Ellipse Canvas.Left="73" Canvas.Top="143" Width="134" Height="13" Fill="#21346860"/>
-<Path Fill="#FFFBE0" Data="M45 38 L48 48 58 51 48 54 45 64 42 54 32 51 42 48Z M228 80l4 13 12 4-12 3-4 13-4-13-12-3 12-4Z"/>
-<Canvas Name="Buddy"><Canvas.RenderTransform><TranslateTransform/></Canvas.RenderTransform>
-<Path Stroke="#29796B" StrokeThickness="4" Data="M140 47 Q142 27 155 23"/>
-<Path Fill="#44AF80" Data="M142 36 Q136 9 174 14 Q172 37 142 36Z"/><Path Fill="#83CB75" Data="M141 35 Q116 36 113 16 Q138 12 141 35Z"/>
-<Ellipse Canvas.Left="82" Canvas.Top="122" Width="48" Height="26" Fill="#F9FFFB"/><Ellipse Canvas.Left="150" Canvas.Top="122" Width="48" Height="26" Fill="#F9FFFB"/>
-<Rectangle Canvas.Left="66" Canvas.Top="39" RadiusX="50" RadiusY="50" Width="148" Height="101" Fill="#FFFFFA" Stroke="#BAD9D0" StrokeThickness="2"/>
-<Rectangle Canvas.Left="81" Canvas.Top="57" RadiusX="29" RadiusY="29" Width="118" Height="63" Fill="#1D4047"/>
-<Canvas Name="Eyes"><Rectangle Canvas.Left="109" Canvas.Top="76" RadiusX="6" RadiusY="6" Width="11" Height="21" Fill="#91F5D4"/><Rectangle Canvas.Left="160" Canvas.Top="76" RadiusX="6" RadiusY="6" Width="11" Height="21" Fill="#91F5D4"/></Canvas>
-<Path Name="Smile" Stroke="#ACFFE1" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M134 96 Q140 103 146 96"/>
-<Path Name="Expression" Stroke="#AEFFE2" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-</Canvas></Canvas>
-
-
    <Grid Name="PortraitPanel">
     <Image Name="PortraitImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality">
      <Image.Effect><DropShadowEffect Color="#151315" BlurRadius="11" Direction="300" ShadowDepth="5" Opacity="0.5"/></Image.Effect>
@@ -113,7 +98,7 @@
     </StackPanel>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
      <Button Name="SwitchRole" Width="96"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource LineIcon}" Data="M0 4H14L10 0M14 10H0L4 14"/><TextBlock Margin="7,0,0,0">切换角色</TextBlock></StackPanel></Button>
-     <Border Background="{StaticResource Line}" Width="1" Height="15"/>
+     <Border Visibility="{Binding Visibility, ElementName=SwitchRole}" Background="{StaticResource Line}" Width="1" Height="15"/>
      <Button Name="HelpBtn" Width="71" ToolTip="指令帮助"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource LineIcon}" Data="M0 1L6 7L0 13M7 13H14"/><TextBlock Margin="5,0,0,0">指令</TextBlock></StackPanel></Button>
     </StackPanel>
    </Grid>

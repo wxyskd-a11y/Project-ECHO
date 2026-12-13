@@ -61,7 +61,7 @@ function Update-CompanionView {
     $window.Title="PROJECT ECHO / $($p.name) 信号站"
     $window.FindName('Station').Text="$($p.name) 信号站"
     $window.FindName('RoleName').Text=$p.name
-    $window.FindName('Robot').Visibility=if ($isPortrait) {'Collapsed'} else {'Visible'}
+    $window.FindName('SwitchRole').Visibility=if ($state.Personas.Count -gt 1) {'Visible'} else {'Collapsed'}
     if ($ui.LastRole -ne $p.id) {
         $ui.LastRole=$p.id
         Update-Backdrop
@@ -98,12 +98,6 @@ function Update-CompanionView {
         Show-Signal $active
     }
     Update-Clock
-    $window.FindName('Eyes').Visibility=if ($state.Mood -eq 'ready') {'Visible'} else {'Hidden'}
-    $window.FindName('Expression').Data=switch ($state.Mood) {
-        'happy' {'M106 88 Q114 72 122 88 M158 88 Q166 72 174 88'}
-        'focus' {'M107 85 L122 87 M158 87 L173 85'}
-        default {[Windows.Media.Geometry]::Empty}
-    }
     Sync-Lounge
     if ($state.Notify) {Add-ConversationTurn $state.Text $false}
     if ($state.Notify -and !$TestUI) {

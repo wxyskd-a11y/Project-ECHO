@@ -90,9 +90,7 @@ Press-Chat TimerAction
 Press-Chat TimerAction
 if ($null -eq $ui.Paused) {throw 'Lounge pause'}
 if ($dustState.Moving) {throw 'Dust still moving while focusing'}
-Press-Chat Change
-if (!$window.FindName('Robot').IsVisible) {throw 'Robot missing in lounge'}
-Press-Chat Change
+if ((Get-DeskPart Change).Visibility -ne 'Collapsed') {throw 'Unexpected role switch'}
 Wait-Ui 120
 $scroll=Get-DeskPart Transcript
 if (!$scroll.ScrollableHeight -or ($scroll.ScrollableHeight-$scroll.VerticalOffset) -gt 1) {throw 'Transcript scroll'}
@@ -148,9 +146,7 @@ if ($null -eq $ui.Paused -or $window.FindName('Status').Text -ne $time) {throw '
 $inputBox.Text='你好'
 Press-Control 'Send'
 if (!$state.Text.Contains('Claude') -or $inputBox.Text) {throw 'Send failed'}
-Press-Control 'SwitchRole'
-if (!$window.FindName('Robot').IsVisible -or $null -eq $ui.Paused) {throw 'Switch failed'}
-Press-Control 'SwitchRole'
+if ($window.FindName('SwitchRole').Visibility -ne 'Collapsed') {throw 'Unexpected role switch'}
 Press-Control 'PauseBtn'
 Wait-Ui 1150
 if ($null -ne $ui.Paused -or $time -eq $window.FindName('Status').Text -or $ui.Signals -ne 1) {throw 'Resume failed'}

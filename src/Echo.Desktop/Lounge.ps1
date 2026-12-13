@@ -42,6 +42,7 @@ function Sync-Lounge {
     Sync-Dust
     $p=$state.Persona
     (Get-DeskPart Speaker).Text=$p.name
+    (Get-DeskPart Change).Visibility=if ($state.Personas.Count -gt 1) {'Visible'} else {'Collapsed'}
     (Get-DeskPart Signature).Text=$p.name
     (Get-DeskPart Prompt).Text="给 $($p.name) 写一条消息…"
     (Get-DeskPart Film).Visibility=$motion.Visibility

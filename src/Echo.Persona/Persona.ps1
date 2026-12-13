@@ -18,7 +18,7 @@
             if ($p.image -notmatch '^[a-z0-9_-]+\.png$') { throw '立绘文件名无效' }
             $file = Join-Path "$PSScriptRoot\..\..\assets" $p.image
             $p | Add-Member -NotePropertyName ImagePath -NotePropertyValue (Resolve-Path -LiteralPath $file -ErrorAction Stop).Path
-        } elseif ($p.view -ne 'robot') { throw "未知显示方式 $($p.view)" }
+        } else { throw "未知显示方式 $($p.view)" }
     }
     return $profiles
 }

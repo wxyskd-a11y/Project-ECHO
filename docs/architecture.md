@@ -14,9 +14,8 @@ sequenceDiagram
     D->>C: 创建会话，传入角色列表与偏好
     D->>C: 输入“专注 5”
     C-->>D: 角色文案、截止时间、专注表情
-    D->>C: 切换角色
-    C-->>D: 新角色、原截止时间
-    D->>P: 保存当前角色 ID
+    D->>C: 查询剩余时间
+    C-->>D: 剩余时间
     loop 每秒
         D->>C: tick
         C-->>D: 剩余时间或一次性到期通知
@@ -31,7 +30,7 @@ sequenceDiagram
 
 ### Echo Persona
 
-[personas.json](../src/Echo.Persona/personas.json) 的第一项为首次启动角色。每个角色包含稳定的 id、名称、显示方式、欢迎语、问候、休息建议、学习提示、专注和结束文案。专注文案可引用 `{minutes}`。portrait 使用 assets 下的 PNG 文件名，robot 使用桌面内置矢量角色。
+[personas.json](../src/Echo.Persona/personas.json) 的第一项为首次启动角色。每个角色包含稳定的 id、名称、显示方式、欢迎语、问候、休息建议、学习提示、专注和结束文案。专注文案可引用 `{minutes}`。portrait 使用 assets 下的 PNG 文件名。当前仅提供 Claude，只有配置多个角色后才显示切换按钮。
 
 [Persona.ps1](../src/Echo.Persona/Persona.ps1) 校验配置并提供偏好读写。增加立绘角色时复制一条 portrait 记录，修改字段并放入图片。提交前注意检查 .gitignore 的图片白名单。角色轮换按配置顺序执行，无需在界面添加角色名判断。
 
@@ -43,7 +42,7 @@ sequenceDiagram
 
 | 阶段 | 交付目标 | 验收条件 |
 | --- | --- | --- |
-| 1 · 当前 | Echo Core、Echo Persona、Echo Desktop 分离 | 断网可运行，切换角色不重置计时，重启恢复角色 |
+| 1 · 当前 | Echo Core、Echo Persona、Echo Desktop 分离 | 断网可运行，切换视图不重置计时，旧角色 ID 回退到 Claude |
 | 2 | Echo Core 可选模型与短期上下文 | 可选择本地规则或模型，网络超时可取消，计时不中断，测试使用模拟响应 |
 | 3 | Echo Memory | 用户主动保存、查询、修改、删除记忆，默认按角色隔离 |
 | 4 | Echo Voice | 可选语音合成与按键说话，支持中断，默认关闭麦克风 |

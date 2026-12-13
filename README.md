@@ -1,6 +1,6 @@
 # Project ECHO
 
-回响计划是一款从 Windows 桌面起步的个人陪伴助手。当前版本离线运行，提供 Claude 和星芽两个角色、专注计时和本地规则回复。Claude 是角色名称，目前没有连接 Claude API。
+回响计划是一款从 Windows 桌面起步的个人陪伴助手。当前版本离线运行，仅保留 Claude，支持专注计时和本地规则回复。Claude 是角色名称，目前没有连接 Claude API。
 
 [架构与实施顺序](docs/architecture.md) · [运行与测试规范](docs/spec.md) · [自动测试](https://github.com/wxyskd-a11y/Project-ECHO/actions)
 
@@ -16,7 +16,7 @@
 
 1. 输入「你好」或「我在学循环」，看看 Claude 的回答。
 2. 点击「开始专注」默认计时 25 分钟，或在信号站用加减键调整时长。支持暂停、恢复和结束。也可以输入「专注 5」。
-3. 点击「切换角色」或输入同名指令。星芽会接手剩余计时，重启后仍会选中星芽。
+3. 计时期间可在暮色电台和信号站间切换，剩余时间保持不变。
 4. 到点后窗口恢复，并播放系统提示音。可以提前输入「取消」。关闭窗口会结束计时。
 
 信号站标题栏的图片按钮可选择本机壁纸或显示 Q 版角色。背景选择只在本次运行有效。斜箭头切换标准与放大窗口。
@@ -44,7 +44,7 @@ flowchart LR
 | --- | --- |
 | [Echo Core](src/Echo.Core) | 本地规则、事件路由、专注状态与提醒 |
 | [Echo Persona](src/Echo.Persona) | 角色配置、立绘校验、角色偏好 |
-| [Echo Desktop](src/Echo.Desktop) | WPF 悬浮窗、角色切换和交互 |
+| [Echo Desktop](src/Echo.Desktop) | WPF 悬浮窗、视图切换和交互 |
 | Echo Memory | 规划中，用户可管理的长期记忆 |
 | Echo Voice | 规划中，语音输入与合成 |
 | Echo Mobile | 规划中，手机端配对与交互 |
