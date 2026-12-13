@@ -15,6 +15,7 @@ $portraits=@{}
 $ui=@{Minutes=25; Total=0; Large=$false; Paused=$null; Running=$false; LastRole=''; Signals=0}
 function Test-MotionAllowed {return !$ReducedMotion -and [Windows.SystemParameters]::ClientAreaAnimation}
 . "$PSScriptRoot\Backdrop.ps1"
+. "$PSScriptRoot\Lounge.ps1"
 
 function Update-Clock {
     $window.FindName('Clock').Text=(Get-Date).ToString('HH:mm')
@@ -27,6 +28,7 @@ function Update-Clock {
         $window.FindName('Status').Text=('{0:00}:00' -f $ui.Minutes)
         $window.FindName('Progress').Width=0
     }
+    (Get-DeskPart Time).Text=$window.FindName('Status').Text
 }
 
 function Set-DisplaySize([bool]$Large) {
@@ -42,12 +44,12 @@ function Set-DisplaySize([bool]$Large) {
 }
 function Show-Signal([bool]$Active) {
     $ui.Signals++
-    $edge=$window.FindName('Signal')
+    $edge=if ($book.Open) {Get-DeskPart Halo} else {$window.FindName('Signal')}
     $edge.BeginAnimation([Windows.UIElement]::OpacityProperty,$null)
-    $edge.Opacity=if ($Active) {0.44} else {0.0}
+    $edge.Opacity=if ($book.Open) {if ($Active) {0.85} else {0.48}} elseif ($Active) {0.44} else {0.0}
     if (!(Test-MotionAllowed)) {return}
     $flash=[Windows.Media.Animation.DoubleAnimation]::new()
-    $flash.From=1.0
+    $flash.From=if ($book.Open -and $Active) {0.1} else {1.0}
     $flash.To=$edge.Opacity
     $flash.Duration=[TimeSpan]::FromMilliseconds(620)
     $flash.FillBehavior='Stop'
@@ -102,6 +104,8 @@ function Update-CompanionView {
         'focus' {'M107 85 L122 87 M158 87 L173 85'}
         default {[Windows.Media.Geometry]::Empty}
     }
+    Sync-Lounge
+    if ($state.Notify) {Add-ConversationTurn $state.Text $false}
     if ($state.Notify -and !$TestUI) {
         $window.WindowState='Normal'
         [System.Media.SystemSounds]::Asterisk.Play()
@@ -121,6 +125,8 @@ function Submit-Message([string]$Text) {
         }
     }
     Update-CompanionView
+    Add-ConversationTurn $Text $true
+    Add-ConversationTurn $state.Text $false
 }
 
 $window.FindName('Compact').Add_Click({Set-DisplaySize (!$ui.Large)})
@@ -129,7 +135,7 @@ $window.FindName('More').Add_Click({$ui.Minutes=[Math]::Min(180,$ui.Minutes+5); 
 $inputBox.Add_TextChanged({
     $window.FindName('Hint').Visibility=if($inputBox.Text.Length){'Collapsed'}else{'Visible'}
 })
-$window.FindName('PauseBtn').Add_Click({
+function Toggle-FocusPause {
     if (!$state.Deadline) { return }
     $now=Get-Date
     if ($null -eq $ui.Paused) {
@@ -143,7 +149,9 @@ $window.FindName('PauseBtn').Add_Click({
         $state.Text='继续刚才的专注。'
     }
     Update-CompanionView
-})
+    if (!$state.Notify) {Add-ConversationTurn $state.Text $false}
+}
+$window.FindName('PauseBtn').Add_Click({Toggle-FocusPause})
 $window.FindName('SwitchRole').Add_Click({Submit-Message '切换角色'})
 $window.FindName('Send').Add_Click({Submit-Message $inputBox.Text; $inputBox.Clear()})
 $window.FindName('Handle').Add_MouseLeftButtonDown({$window.DragMove()})
@@ -154,6 +162,7 @@ $window.FindName('Minimize').Add_Click({$window.WindowState='Minimized'})
 $window.FindName('CloseApp').Add_Click({$window.Close()})
 Invoke-CompanionEvent $state start
 Update-CompanionView
+Set-Lounge $true
 
 $timer=[Windows.Threading.DispatcherTimer]::new()
 $timer.Interval=[TimeSpan]::FromMilliseconds(250)

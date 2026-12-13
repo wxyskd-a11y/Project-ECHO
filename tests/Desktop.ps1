@@ -36,6 +36,71 @@ function Check-Layout {
     }
     if ($window.FindName('Dialogue').ScrollableHeight -gt 0) {throw 'Dialogue clipped'}
 }
+function Press-Chat($Key) {
+    $button=Get-DeskPart $Key
+    if (!$button.IsVisible) {throw "Missing lounge control: $Key"}
+    $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    $window.UpdateLayout()
+}
+Wait-Ui 1050
+Save-Preview 'lounge'
+if ($Preview) {
+    $plate=[Windows.Media.DrawingVisual]::new()
+    $draw=$plate.RenderOpen()
+    $draw.DrawRectangle(([Windows.Media.BrushConverter]::new().ConvertFromString('#161310')),$null,[Windows.Rect]::new(0,0,384,384))
+    $draw.DrawImage((New-EchoMark),[Windows.Rect]::new(0,0,384,384))
+    $draw.Close()
+    $bitmap=[Windows.Media.Imaging.RenderTargetBitmap]::new(384,384,96,96,[Windows.Media.PixelFormats]::Pbgra32)
+    $bitmap.Render($plate)
+    $png=[Windows.Media.Imaging.PngBitmapEncoder]::new()
+    $png.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($bitmap))
+    $file=[IO.File]::Create([IO.Path]::ChangeExtension($Preview,'logo.png'))
+    try {$png.Save($file)} finally {$file.Dispose()}
+}
+Press-Chat Study
+if ($state.Text -ne $state.Persona.study) {throw 'Study reply'}
+$draft.Text='我有点累了，想休息一会儿。'
+Press-Chat Post
+Wait-Ui 150
+Save-Preview 'chat'
+if ($book.Items[0].Turns.Count -ne 4) {throw 'Conversation turns'}
+Press-Chat New
+Press-Chat History
+$older=(Get-DeskPart Sessions).Children[1]
+$older.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+if ($book.Index -ne 0) {throw 'Conversation switch'}
+Press-Chat Zoom
+Wait-Ui 140
+if ($Preview -and $bg.Opened) {Wait-Ui 4500}
+Save-Preview 'wide'
+Press-Chat Zoom
+Press-Chat New
+$draft.Text='一条未发送的草稿'
+Press-Chat History
+(Get-DeskPart Sessions).Children[2].RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+Press-Chat History
+(Get-DeskPart Sessions).Children[0].RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+if ($draft.Text -ne '一条未发送的草稿') {throw 'Draft failed'}
+$draft.Text='测试较长的消息内容。'*25
+Press-Chat Post
+Press-Chat TimerAction
+Press-Chat TimerAction
+if ($null -eq $ui.Paused) {throw 'Lounge pause'}
+Press-Chat Change
+if (!$window.FindName('Robot').IsVisible) {throw 'Robot missing in lounge'}
+Press-Chat Change
+Wait-Ui 120
+$scroll=Get-DeskPart Transcript
+if (!$scroll.ScrollableHeight -or ($scroll.ScrollableHeight-$scroll.VerticalOffset) -gt 1) {throw 'Transcript scroll'}
+Press-Chat StationView
+if ($null -eq $ui.Paused) {throw 'Paused state lost'}
+Press-Control 'OpenLounge'
+Press-Chat TimerAction
+if ($null -ne $ui.Paused -or !$state.Deadline) {throw 'Resume in lounge'}
+Press-Chat Stop
+if ($state.Deadline -or $ui.Signals -ne 2) {throw 'Stop in lounge'}
+$ui.Signals=0
+Press-Chat StationView
 Wait-Ui 950
 "Video opened: $($bg.Opened), time: $($movie.Position), failed: $($bg.Failed)"
 Check-Layout

@@ -1,0 +1,130 @@
+<UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" FontFamily="Microsoft YaHei UI" Foreground="#FAEBD6" TextOptions.TextFormattingMode="Ideal">
+<UserControl.Resources>
+ <SolidColorBrush x:Key="Gold" Color="#E9A466"/>
+ <SolidColorBrush x:Key="Paper" Color="#F9E9D4"/>
+ <SolidColorBrush x:Key="Faded" Color="#BEAB96"/>
+ <SolidColorBrush x:Key="Rule" Color="#45382D"/>
+ <FontFamily x:Key="Reading">Georgia, Noto Serif SC, STSong, SimSun</FontFamily>
+ <Style x:Key="Caption" TargetType="TextBlock">
+  <Setter Property="FontFamily" Value="Consolas"/>
+  <Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="{StaticResource Faded}"/>
+  <Setter Property="VerticalAlignment" Value="Center"/>
+ </Style>
+ <Style TargetType="Button">
+  <Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+  <Setter Property="FontSize" Value="14"/><Setter Property="Foreground" Value="{StaticResource Paper}"/>
+  <Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="10,6"/>
+  <Setter Property="BorderThickness" Value="1"/><Setter Property="BorderBrush" Value="Transparent"/>
+  <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+   <Border Name="Rim" CornerRadius="7" BorderThickness="{TemplateBinding BorderThickness}" BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}">
+    <Grid>
+     <Border Name="Wash" CornerRadius="6" Background="#18FADAB6" Opacity="0"/>
+     <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+    </Grid>
+   </Border>
+   <ControlTemplate.Triggers>
+    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Wash" Property="Opacity" Value="1"/></Trigger>
+    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Rim" Property="BorderBrush" Value="{StaticResource Gold}"/></Trigger>
+    <Trigger Property="IsPressed" Value="True"><Setter TargetName="Wash" Property="Background" Value="#52453121"/></Trigger>
+   </ControlTemplate.Triggers>
+  </ControlTemplate></Setter.Value></Setter>
+ </Style>
+ <Style x:Key="Tool" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Width" Value="36"/><Setter Property="Height" Value="34"/><Setter Property="Padding" Value="0"/></Style>
+ <Style x:Key="Icon" TargetType="Path"><Setter Property="Stroke" Value="{StaticResource Faded}"/><Setter Property="StrokeThickness" Value="1.4"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="StrokeLineJoin" Value="Round"/></Style>
+</UserControl.Resources>
+<Viewbox>
+<Grid Width="1000" Height="620" ClipToBounds="True">
+ <Grid.Background><RadialGradientBrush Center=".8,.28" GradientOrigin=".8,.28" RadiusX=".85" RadiusY=".9"><GradientStop Color="#39291E"/><GradientStop Offset=".51" Color="#201B16"/><GradientStop Offset="1" Color="#131210"/></RadialGradientBrush></Grid.Background>
+
+ <Grid.RowDefinitions><RowDefinition Height="64"/><RowDefinition/><RowDefinition Height="42"/></Grid.RowDefinitions>
+ <Rectangle Grid.RowSpan="3" Name="Grain" IsHitTestVisible="False" Opacity=".038"/>
+ <Border Grid.RowSpan="3" BorderBrush="#534033" BorderThickness="1" IsHitTestVisible="False"/>
+ <Grid Name="LoungeHandle" Background="Transparent" Cursor="SizeAll">
+  <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="30,0,0,0">
+   <Image Name="LoungeMark" Width="50" Height="50" Margin="-7,0,-4,0"/>
+   <TextBlock Text="ECHO" FontFamily="Georgia" FontSize="23" Margin="11,0,18,0" VerticalAlignment="Center"/>
+   <Border Height="17" Width="1" Background="#644A34"/>
+   <TextBlock Text="暮色电台" FontFamily="{StaticResource Reading}" FontSize="15" Margin="18,0" Foreground="{StaticResource Faded}" VerticalAlignment="Center"/>
+  </StackPanel>
+ </Grid>
+ <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0">
+  <Button Name="History" ToolTip="本次打开的对话"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M1 6 A7 7 0 1 1 2 12 M1 1V6H6 M8 4V9L11 11"/><TextBlock Margin="8,0,0,0" Text="会话"/></StackPanel></Button>
+  <Button Name="New" ToolTip="新建对话"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M0 7H14 M7 0V14"/><TextBlock Margin="8,0,0,0" Text="新对话"/></StackPanel></Button>
+  <Border Width="1" Height="16" Background="#634833" Margin="11,0"/>
+  <Button Name="StationView" ToolTip="切回信号站"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M0 0H17V13H0Z M10 0V13 M12 4H15 M12 7H15"/><TextBlock Margin="8,0,0,0" Text="信号站"/></StackPanel></Button>
+  <Button Name="Zoom" Style="{StaticResource Tool}" ToolTip="放大或还原"><Path Style="{StaticResource Icon}" Data="M0 5V0H5 M9 0H14V5 M14 9V14H9 M5 14H0V9"/></Button>
+  <Button Name="Min" Style="{StaticResource Tool}" ToolTip="最小化"><Path Style="{StaticResource Icon}" Data="M0 0H14"/></Button>
+  <Button Name="Quit" Style="{StaticResource Tool}" ToolTip="退出"><Path Style="{StaticResource Icon}" Data="M0 0L12 12 M0 12L12 0"/></Button>
+ </StackPanel>
+ <Border VerticalAlignment="Bottom" Height="1" Background="{StaticResource Rule}" Margin="30,0"/>
+ <Grid Grid.Row="1" Margin="50,0,45,0">
+  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="58"/><ColumnDefinition Width="306"/></Grid.ColumnDefinitions>
+  <Grid>
+   <Grid.RowDefinitions><RowDefinition Height="68"/><RowDefinition/><RowDefinition Height="88"/></Grid.RowDefinitions>
+   <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+    <Path Data="M0 5H4L7 1L10 10L13 4L15 6H22" Stroke="{StaticResource Gold}" StrokeThickness="1.6" VerticalAlignment="Center"/>
+    <TextBlock Name="Speaker" Text="Claude" FontFamily="{StaticResource Reading}" FontSize="18" Margin="10,0" VerticalAlignment="Center"/>
+    <TextBlock Text="·   本地对话" Foreground="{StaticResource Faded}" FontSize="12" VerticalAlignment="Center"/>
+   </StackPanel>
+   <TextBlock Name="Date" HorizontalAlignment="Right" Style="{StaticResource Caption}"/>
+   <Grid Grid.Row="1" Name="Welcome">
+    <StackPanel VerticalAlignment="Center" Margin="0,0,0,36">
+     <TextBlock Name="Salute" FontSize="36" Foreground="{StaticResource Paper}" FontFamily="{StaticResource Reading}" Text="晚上好。"/>
+     <TextBlock Name="Invitation" FontFamily="{StaticResource Reading}" FontSize="25" Foreground="#E0B78F" Margin="1,13,0,0" Text="今天想从哪里聊起？"/>
+     <StackPanel Orientation="Horizontal" Margin="2,48,0,0">
+      <Button Name="Study" BorderBrush="#58432E" Padding="14,10"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M0 1 Q4 -1 8 2 Q12 -1 16 1 V13 Q12 11 8 14 Q4 11 0 13 Z M8 2V14"/><TextBlock Margin="10,0,0,0">陪我学 C 语言</TextBlock></StackPanel></Button>
+      <Button Name="Rest" BorderBrush="#58432E" Padding="14,10" Margin="10,0,0,0"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M0 5H13V10Q13 15 8 15H5Q0 15 0 10Z M13 6H15A3 3 0 0 1 13 12 M4 0V2 M9 0V2"/><TextBlock Margin="10,0,0,0">想休息一会儿</TextBlock></StackPanel></Button>
+     </StackPanel>
+    </StackPanel>
+   </Grid>
+   <ScrollViewer Grid.Row="1" Name="Transcript" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,0,16" Focusable="False">
+    <StackPanel Name="Messages"/>
+   </ScrollViewer>
+   <Border Grid.Row="2" Background="#B825211D" CornerRadius="13" BorderThickness="1">
+    <Border.Style><Style TargetType="Border"><Setter Property="BorderBrush" Value="#64503D"/><Style.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="{StaticResource Gold}"/></Trigger></Style.Triggers></Style></Border.Style>
+    <Grid>
+     <TextBlock Name="Prompt" Margin="20,16,70,0" Foreground="#B29B81" FontSize="15" IsHitTestVisible="False"/>
+     <TextBox Name="Draft" AcceptsReturn="True" MaxLength="300" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="16,13,72,12" Foreground="{StaticResource Paper}" CaretBrush="{StaticResource Gold}" Background="Transparent" BorderThickness="0" FontSize="16"/>
+     <Button Name="Post" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="14" Padding="0" ToolTip="发送 · Enter">
+      <Grid Width="38" Height="38"><Ellipse Fill="{StaticResource Gold}"/><Path HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="#321F12" StrokeThickness="2" Data="M0 7L7 0L14 7 M7 0V16"/></Grid>
+     </Button>
+    </Grid>
+   </Border>
+  </Grid>
+  <Grid Grid.Column="2" Margin="0,17,0,0">
+   <Grid.RowDefinitions><RowDefinition Height="373"/><RowDefinition Height="18"/><RowDefinition/></Grid.RowDefinitions>
+   <Path Data="M10.00,153.00L2.00,153.00 M10.14,146.76L7.14,146.63 M10.54,140.54L7.56,140.28 M11.22,134.33L8.25,133.94 M12.17,128.17L9.22,127.65 M13.39,122.05L10.46,121.40 M14.87,115.99L7.15,113.92 M16.62,110.00L13.76,109.10 M18.62,104.09L15.80,103.07 M20.89,98.28L18.11,97.13 M23.40,92.57L20.68,91.30 M26.16,86.97L23.50,85.58 M29.16,81.50L22.23,77.50 M32.40,76.17L29.86,74.55 M35.86,70.98L33.40,69.26 M39.55,65.95L37.17,64.12 M43.46,61.08L41.16,59.15 M47.57,56.39L45.36,54.36 M51.88,51.88L46.23,46.23 M56.39,47.57L54.36,45.36 M61.08,43.46L59.15,41.16 M65.95,39.55L64.12,37.17 M70.98,35.86L69.26,33.40 M76.17,32.40L74.55,29.86 M81.50,29.16L77.50,22.23 M86.97,26.16L85.58,23.50 M92.57,23.40L91.30,20.68 M98.28,20.89L97.13,18.11 M104.09,18.62L103.07,15.80 M110.00,16.62L109.10,13.76 M115.99,14.87L113.92,7.15 M122.05,13.39L121.40,10.46 M128.17,12.17L127.65,9.22 M134.33,11.22L133.94,8.25 M140.54,10.54L140.28,7.56 M146.76,10.14L146.63,7.14 M153.00,10.00L153.00,2.00 M159.24,10.14L159.37,7.14 M165.46,10.54L165.72,7.56 M171.67,11.22L172.06,8.25 M177.83,12.17L178.35,9.22 M183.95,13.39L184.60,10.46 M190.01,14.87L192.08,7.15 M196.00,16.62L196.90,13.76 M201.91,18.62L202.93,15.80 M207.72,20.89L208.87,18.11 M213.43,23.40L214.70,20.68 M219.03,26.16L220.42,23.50 M224.50,29.16L228.50,22.23 M229.83,32.40L231.45,29.86 M235.02,35.86L236.74,33.40 M240.05,39.55L241.88,37.17 M244.92,43.46L246.85,41.16 M249.61,47.57L251.64,45.36 M254.12,51.88L259.77,46.23 M258.43,56.39L260.64,54.36 M262.54,61.08L264.84,59.15 M266.45,65.95L268.83,64.12 M270.14,70.98L272.60,69.26 M273.60,76.17L276.14,74.55 M276.84,81.50L283.77,77.50 M279.84,86.97L282.50,85.58 M282.60,92.57L285.32,91.30 M285.11,98.28L287.89,97.13 M287.38,104.09L290.20,103.07 M289.38,110.00L292.24,109.10 M291.13,115.99L298.85,113.92 M292.61,122.05L295.54,121.40 M293.83,128.17L296.78,127.65 M294.78,134.33L297.75,133.94 M295.46,140.54L298.44,140.28 M295.86,146.76L298.86,146.63 M296.00,153.00L304.00,153.00" Stroke="#A17950" Opacity=".7" StrokeThickness="1.1"/>
+   <Grid Name="Portal" Width="272" Height="355" VerticalAlignment="Bottom" Background="#533320">
+    <Grid.Clip><PathGeometry Figures="M0 355V136 A136 136 0 0 1 272 136 V355Z"/></Grid.Clip>
+    <Grid Name="Scenery" ClipToBounds="True"/>
+    <Grid Name="Figure"/>
+    <Rectangle IsHitTestVisible="False"><Rectangle.Fill><LinearGradientBrush StartPoint=".5,0" EndPoint=".5,1"><GradientStop Color="#00000000"/><GradientStop Offset=".62" Color="#00000000"/><GradientStop Offset="1" Color="#EB160F0A"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
+    <TextBlock Name="Signature" FontFamily="{StaticResource Reading}" Foreground="#FFF3DB" FontStyle="Italic" FontSize="30" VerticalAlignment="Bottom" Margin="18,0,0,13"/>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,9,14">
+     <Button Name="Film" Style="{StaticResource Tool}" ToolTip="播放或暂停"><Path Name="FilmIcon" Fill="#FFEED5" Data="M0 0H4V14H0Z M8 0H12V14H8Z"/></Button>
+     <Button Name="Change" Style="{StaticResource Tool}" ToolTip="切换角色"><Path Style="{StaticResource Icon}" Stroke="#FFEED5" Data="M0 4H15L11 0 M15 11H0L4 15"/></Button>
+    </StackPanel>
+   </Grid>
+   <Path Name="Halo" Data="M17 373V154 A136 136 0 0 1 289 154 V373Z" Stroke="{StaticResource Gold}" Opacity=".48" IsHitTestVisible="False"/>
+   <Grid Grid.Row="2" Margin="17,2,17,0">
+    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left">
+     <TextBlock Name="TimerLabel" Foreground="{StaticResource Faded}" FontSize="13">专注计时</TextBlock>
+     <TextBlock Name="Time" FontSize="37" FontFamily="Georgia" Text="25:00" Margin="0,3,0,0"/>
+    </StackPanel>
+    <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal">
+     <Button Name="TimerAction" BorderBrush="#8D6744" Foreground="{StaticResource Gold}" Padding="14,11" Content="开始专注"/>
+     <Button Name="Stop" Visibility="Collapsed" ToolTip="结束计时" Style="{StaticResource Tool}"><Rectangle Width="11" Height="11" Fill="{StaticResource Faded}"/></Button>
+    </StackPanel>
+   </Grid>
+  </Grid>
+ </Grid>
+ <TextBlock Grid.Row="2" Text="Enter 发送    /    Shift + Enter 换行" Margin="53,0" Foreground="#A2917F" VerticalAlignment="Center" FontSize="11"/>
+ <Button Grid.Row="2" Name="Commands" HorizontalAlignment="Left" Margin="500,3,0,3" Foreground="{StaticResource Faded}" FontSize="12" Content="指令帮助"/>
+ <Border Name="Shelf" Grid.Row="1" Grid.RowSpan="2" Width="288" HorizontalAlignment="Left" Background="#FF181511" BorderBrush="{StaticResource Rule}" BorderThickness="0,0,1,0" Visibility="Collapsed">
+  <DockPanel Margin="16,10,16,20">
+   <Button DockPanel.Dock="Top" Name="DismissShelf" Content="本次会话                         ×" Foreground="{StaticResource Gold}" HorizontalContentAlignment="Left" Height="46"/>
+   <TextBlock DockPanel.Dock="Bottom" Foreground="{StaticResource Faded}" FontSize="12" Text="退出应用后不保留对话。" Margin="10,12,0,0"/>
+   <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Name="Sessions"/></ScrollViewer>
+  </DockPanel>
+ </Border>
+</Grid></Viewbox></UserControl>

@@ -53,7 +53,7 @@
   <Path Fill="#22FFE0A1" Data="M6 42H144L42 348H0V60Z M334 42H380L278 348H232Z"/>
   <Grid Name="VideoPanel" Visibility="Collapsed" Width="492" Margin="-88,42,0,0" HorizontalAlignment="Left">
    <Image Name="Poster" Stretch="UniformToFill"/>
-   <MediaElement Name="FieldVideo" LoadedBehavior="Manual" UnloadedBehavior="Close" IsMuted="True" Volume="0" Stretch="UniformToFill" ScrubbingEnabled="True"/>
+   <MediaElement Name="FieldVideo" LoadedBehavior="Manual" UnloadedBehavior="Manual" IsMuted="True" Volume="0" Stretch="UniformToFill" ScrubbingEnabled="True"/>
    <Rectangle Name="Shade" Fill="#A00E1015"/>
   </Grid>
   <Path Data="{StaticResource Panel}" Fill="{StaticResource Ink}"/>
@@ -122,22 +122,7 @@
  <Grid VerticalAlignment="Top" Background="#101012" Height="42">
   <Grid Name="Handle" Background="Transparent" Cursor="SizeAll">
    <StackPanel Orientation="Horizontal" Margin="{StaticResource Gutter}">
-    <Canvas Width="28" Height="28" VerticalAlignment="Center"><Ellipse Width="3.8" Height="9" Fill="{StaticResource Amber}" Canvas.Left="12.1" Canvas.Top="0" RenderTransformOrigin="0.5,1.55556"><Ellipse.RenderTransform><RotateTransform Angle="0"/></Ellipse.RenderTransform></Ellipse>
-<Ellipse Width="3.8" Height="9" Fill="{StaticResource Amber}" Canvas.Left="12.1" Canvas.Top="0" RenderTransformOrigin="0.5,1.55556"><Ellipse.RenderTransform><RotateTransform Angle="25.714285714285715"/></Ellipse.RenderTransform></Ellipse>
-<Ellipse Width="3.8" Height="9" Fill="{StaticResource Amber}" Canvas.Left="12.1" Canvas.Top="0" RenderTransformOrigin="0.5,1.55556"><Ellipse.RenderTransform><RotateTransform Angle="51.42857142857143"/></Ellipse.RenderTransform></Ellipse>
-<Ellipse Width="3.8" Height="9" Fill="{StaticResource Amber}" Canvas.Left="12.1" Canvas.Top="0" RenderTransformOrigin="0.5,1.55556"><Ellipse.RenderTransform><RotateTransform Angle="77.14285714285714"/></Ellipse.RenderTransform></Ellipse>
-<Ellipse Width="3.8" Height="9" Fill="{StaticResource Amber}" Canvas.Left="12.1" Canvas.Top="0" RenderTransformOrigin="0.5,1.55556"><Ellipse.RenderTransform><RotateTransform Angle="102.85714285714286"/></Ellipse.RenderTransform></Ellipse>
-<Ellipse Width="3.8" Height="9" Fill="{StaticResource Amber}" Canvas.Left="12.1" Canvas.Top="0" RenderTransformOrigin="0.5,1.55556"><Ellipse.RenderTransform><RotateTransform Angle="128.57142857142858"/></Ellipse.RenderTransform></Ellipse>
-<Ellipse Width="3.8" Height="9" Fill="{StaticResource Amber}" Canvas.Left="12.1" Canvas.Top="0" RenderTransformOrigin="0.5,1.55556"><Ellipse.RenderTransform><RotateTransform Angle="154.28571428571428"/></Ellipse.RenderTransform></Ellipse>
-<Ellipse Width="3.8" Height="9" Fill="{StaticResource Amber}" Canvas.Left="12.1" Canvas.Top="0" RenderTransformOrigin="0.5,1.55556"><Ellipse.RenderTransform><RotateTransform Angle="180"/></Ellipse.RenderTransform></Ellipse>
-<Ellipse Width="3.8" Height="9" Fill="{StaticResource Amber}" Canvas.Left="12.1" Canvas.Top="0" RenderTransformOrigin="0.5,1.55556"><Ellipse.RenderTransform><RotateTransform Angle="205.71428571428572"/></Ellipse.RenderTransform></Ellipse>
-<Ellipse Width="3.8" Height="9" Fill="{StaticResource Amber}" Canvas.Left="12.1" Canvas.Top="0" RenderTransformOrigin="0.5,1.55556"><Ellipse.RenderTransform><RotateTransform Angle="231.42857142857142"/></Ellipse.RenderTransform></Ellipse>
-<Ellipse Width="3.8" Height="9" Fill="{StaticResource Amber}" Canvas.Left="12.1" Canvas.Top="0" RenderTransformOrigin="0.5,1.55556"><Ellipse.RenderTransform><RotateTransform Angle="257.14285714285717"/></Ellipse.RenderTransform></Ellipse>
-<Ellipse Width="3.8" Height="9" Fill="{StaticResource Amber}" Canvas.Left="12.1" Canvas.Top="0" RenderTransformOrigin="0.5,1.55556"><Ellipse.RenderTransform><RotateTransform Angle="282.85714285714283"/></Ellipse.RenderTransform></Ellipse>
-<Ellipse Width="3.8" Height="9" Fill="{StaticResource Amber}" Canvas.Left="12.1" Canvas.Top="0" RenderTransformOrigin="0.5,1.55556"><Ellipse.RenderTransform><RotateTransform Angle="308.57142857142856"/></Ellipse.RenderTransform></Ellipse>
-<Ellipse Width="3.8" Height="9" Fill="{StaticResource Amber}" Canvas.Left="12.1" Canvas.Top="0" RenderTransformOrigin="0.5,1.55556"><Ellipse.RenderTransform><RotateTransform Angle="334.2857142857143"/></Ellipse.RenderTransform></Ellipse>
-     <Ellipse Fill="{StaticResource Ink}" Stroke="{StaticResource Amber}" StrokeThickness="1" Width="10" Height="10" Canvas.Left="9" Canvas.Top="9"/>
-    </Canvas>
+    <Image Name="StationMark" Width="37" Height="37" VerticalAlignment="Center"/>
     <TextBlock FontFamily="Segoe UI" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Margin="{StaticResource Inset}">PROJECT <Run Foreground="{StaticResource Amber}">ECHO</Run></TextBlock>
     <Path Data="M0 18L6 0" Stroke="#927F67" VerticalAlignment="Center"/>
     <TextBlock Name="Station" Margin="{StaticResource Inset}" FontSize="13" VerticalAlignment="Center"/>
@@ -145,6 +130,7 @@
   </Grid>
   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,5,0">
    <TextBlock Style="{StaticResource Mono}" Name="Clock" VerticalAlignment="Center" Margin="0,0,10,0"/>
+   <Button Name="OpenLounge" Style="{StaticResource Tool}" ToolTip="暮色电台"><Path Style="{StaticResource LineIcon}" Data="M0 0H16V12H8L3 16V12H0Z M4 4H12 M4 8H9"/></Button>
    <Button Name="Wallpaper" Style="{StaticResource Tool}" ToolTip="选择背景"><Path Style="{StaticResource LineIcon}" Data="M0 0H16V13H0Z M1 11L6 6L10 10L13 7L16 10 M11 3H13V5H11Z"/></Button>
    <Button Name="Motion" Style="{StaticResource Tool}" ToolTip="暂停背景" Visibility="Collapsed"><Path Name="MovieIcon" Fill="{StaticResource Cream}" Data="M0 0H4V13H0ZM8 0H12V13H8Z"/></Button>
    <Button Name="Compact" Style="{StaticResource Tool}" ToolTip="放大窗口"><Path Style="{StaticResource LineIcon}" Data="M0 6V0H6M8 14H14V8M0 0L5 5M14 14L9 9"/></Button>

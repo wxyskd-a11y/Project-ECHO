@@ -1,0 +1,212 @@
+﻿# The two views share one WPF window, one media player and one timer.
+$lounge=[Windows.Markup.XamlReader]::Parse((Get-Content "$PSScriptRoot\Lounge.xaml" -Raw -Encoding UTF8))
+. "$PSScriptRoot\Emblem.ps1"
+$station=$window.Content
+$scene=$window.FindName('VideoPanel')
+$figure=$window.FindName('PortraitPanel').Parent
+$stage=$scene.Parent
+$sceneIndex=$stage.Children.IndexOf($scene)
+$figureIndex=$stage.Children.IndexOf($figure)
+$sceneMargin=$scene.Margin
+$figureMargin=$figure.Margin
+$draft=$lounge.FindName('Draft')
+$book=@{ Items=[Collections.ArrayList]::new(); Index=-1; Large=$false; Open=$false }
+function Get-DeskPart([string]$Key) {return $lounge.FindName($Key)}
+
+# Seeded monochrome paper grain, drawn once.
+$noise=[byte[]]::new(128*128)
+[Random]::new(42).NextBytes($noise)
+$tile=[Windows.Media.Imaging.BitmapSource]::Create(128,128,96,96,[Windows.Media.PixelFormats]::Gray8,$null,$noise,128)
+$brush=[Windows.Media.ImageBrush]::new($tile)
+$brush.ViewportUnits='Absolute'
+$brush.Viewport=[Windows.Rect]::new(0,0,128,128)
+$brush.TileMode='Tile'
+$brush.Freeze()
+(Get-DeskPart Grain).Fill=$brush
+
+function Resize-Lounge([bool]$Large) {
+    $right=$window.Left+$window.Width
+    $bottom=$window.Top+$window.Height
+    $book.Large=$Large
+    $scale=if($Large){1.25}else{1.0}
+    if (!$TestUI) {
+        $scale=[Math]::Min($scale,[Math]::Min($area.Width/1000,$area.Height/620))
+        $window.Left=[Math]::Max($area.Left,$right-1000*$scale)
+        $window.Top=[Math]::Max($area.Top,$bottom-620*$scale)
+    }
+    $window.Width=1000*$scale
+    $window.Height=620*$scale
+}
+function Sync-Lounge {
+    $p=$state.Persona
+    (Get-DeskPart Speaker).Text=$p.name
+    (Get-DeskPart Signature).Text=$p.name
+    (Get-DeskPart Prompt).Text="给 $($p.name) 写一条消息…"
+    (Get-DeskPart Film).Visibility=$motion.Visibility
+    (Get-DeskPart FilmIcon).Data=$window.FindName('MovieIcon').Data
+    (Get-DeskPart TimerLabel).Text=if($state.Deadline){$window.FindName('Mode').Text}else{'专注计时'}
+    (Get-DeskPart TimerAction).Content=if(!$state.Deadline){'开始专注'}elseif($null -ne $ui.Paused){'恢复'}else{'暂停'}
+    (Get-DeskPart Stop).Visibility=$window.FindName('ActiveActions').Visibility
+    (Get-DeskPart Time).Text=$window.FindName('Status').Text
+    (Get-DeskPart Invitation).Text=if ($p.id -eq 'claude') {'今天，想从哪里聊起？'} else {'准备好一起学点什么了吗？'}
+    $hr=(Get-Date).Hour
+    (Get-DeskPart Salute).Text=if($hr -lt 5){'夜深了。'}elseif($hr -lt 12){'早上好。'}elseif($hr -lt 18){'下午好。'}else{'晚上好。'}
+    (Get-DeskPart Date).Text=(Get-Date).ToString('MM 月 dd 日  dddd',[Globalization.CultureInfo]::GetCultureInfo('zh-CN'))
+    if($book.Open){$window.Title="PROJECT ECHO / 暮色电台 · $($p.name)"}
+}
+function Set-Lounge([bool]$Open) {
+    if ($book.Open -eq $Open) {return}
+    $book.Open=$Open
+    $scene.Parent.Children.Remove($scene)
+    $figure.Parent.Children.Remove($figure)
+    if ($Open) {
+        $window.Content=$lounge
+        $scene.Margin=[Windows.Thickness]::new(-167,0,0,0)
+        $scene.Width=568
+        $figure.Margin=[Windows.Thickness]::new(0,31,0,0)
+        $figure.Width=261
+        $figure.Height=286
+        $figure.HorizontalAlignment='Center'
+        [void](Get-DeskPart Scenery).Children.Add($scene)
+        [void](Get-DeskPart Figure).Children.Add($figure)
+        Resize-Lounge $book.Large
+    } else {
+        $window.Content=$station
+        $window.Title="PROJECT ECHO / $($state.Persona.name) 信号站"
+        $scene.Margin=$sceneMargin
+        $scene.Width=492
+        $figure.Margin=$figureMargin
+        $figure.Width=300
+        $figure.Height=302
+        $figure.HorizontalAlignment='Left'
+        $stage.Children.Insert($sceneIndex,$scene)
+        $stage.Children.Insert($figureIndex,$figure)
+        Set-DisplaySize $ui.Large
+    }
+    $window.FindName('Signal').Opacity=if ($state.Deadline) {0.44} else {0.0}
+    (Get-DeskPart Halo).Opacity=if ($state.Deadline) {0.85} else {0.48}
+    Update-Backdrop
+    Sync-Lounge
+}
+
+function Add-TurnView($Turn) {
+    $line=[Windows.Controls.TextBlock]::new()
+    $line.Text=$Turn.Text
+    $line.TextWrapping='Wrap'
+    $line.Foreground=$lounge.Resources['Paper']
+    $line.FontFamily=$lounge.Resources['Reading']
+    $line.FontSize=19
+    $line.LineHeight=32
+    $line.Margin=[Windows.Thickness]::new(0,0,15,22)
+    $line.ToolTip=$Turn.Author
+    if ($Turn.Mine) {
+        $bubble=[Windows.Controls.Border]::new()
+        $bubble.Background=[Windows.Media.BrushConverter]::new().ConvertFromString('#382C22')
+        $bubble.HorizontalAlignment='Right'
+        $bubble.CornerRadius=[Windows.CornerRadius]::new(13,13,2,13)
+        $bubble.Padding=[Windows.Thickness]::new(16,10,16,10)
+        $bubble.Margin=[Windows.Thickness]::new(0,6,17,19)
+        $bubble.MaxWidth=417
+        $line.Margin=[Windows.Thickness]::new(0)
+        $line.FontFamily=$lounge.FontFamily
+        $line.FontSize=15
+        $line.LineHeight=23
+        $bubble.Child=$line
+        [void](Get-DeskPart Messages).Children.Add($bubble)
+    }else{
+        $label=[Windows.Controls.TextBlock]::new()
+        $label.Foreground=$lounge.Resources['Gold']
+        $label.FontFamily=$lounge.Resources['Reading']
+        $label.FontSize=14
+        $label.Text="✦  $($Turn.Author)"
+        $label.Margin=[Windows.Thickness]::new(0,0,0,7)
+        [void](Get-DeskPart Messages).Children.Add($label)
+        [void](Get-DeskPart Messages).Children.Add($line)
+    }
+}
+function Add-ConversationTurn([string]$Text,[bool]$Mine) {
+    $item=$book.Items[$book.Index]
+    $turn=[pscustomobject]@{Text=$Text; Mine=$Mine; Author=$(if ($Mine){'我'}else{$state.Persona.name})}
+    if (!$item.Turns.Count) { $item.Title=($Text -replace '\s+',' ').Trim() }
+    [void]$item.Turns.Add($turn)
+    (Get-DeskPart Welcome).Visibility='Collapsed'
+    Add-TurnView $turn
+    (Get-DeskPart Transcript).ScrollToEnd()
+}
+function Select-Conversation([int]$Index) {
+    if ($book.Index -ge 0) { $book.Items[$book.Index].Draft=$draft.Text }
+    $book.Index=$Index
+    $item=$book.Items[$Index]
+    (Get-DeskPart Messages).Children.Clear()
+    (Get-DeskPart Welcome).Visibility=if ($item.Turns.Count){'Collapsed'}else{'Visible'}
+    foreach($turn in $item.Turns) { Add-TurnView $turn }
+    $draft.Text=$item.Draft
+    $draft.CaretIndex=$draft.Text.Length
+    (Get-DeskPart Shelf).Visibility='Collapsed'
+    (Get-DeskPart Transcript).ScrollToEnd()
+    [void]$draft.Focus()
+}
+function New-Conversation {
+    if ($book.Index -ge 0 -and !$book.Items[$book.Index].Turns.Count -and !$draft.Text) {
+        Select-Conversation $book.Index
+        return
+    }
+    $i=$book.Items.Add([pscustomobject]@{Title='新对话'; Draft=''; Turns=[Collections.ArrayList]::new()})
+    Select-Conversation $i
+}
+function Open-Sessions {
+    $panel=Get-DeskPart Sessions
+    $panel.Children.Clear()
+    for ($i=$book.Items.Count-1; $i -ge 0; $i--) {
+        $b=[Windows.Controls.Button]::new()
+        $b.Tag=$i
+        $text=[Windows.Controls.TextBlock]::new()
+        $text.Text=$book.Items[$i].Title
+        $text.TextTrimming='CharacterEllipsis'
+        $text.MaxWidth=198
+        $b.Content=$text
+        $b.HorizontalContentAlignment='Left'
+        $b.Margin=[Windows.Thickness]::new(0,2,0,2)
+        if ($i -eq $book.Index) {$b.Foreground=$lounge.Resources['Gold']}
+        $b.Add_Click({ Select-Conversation ([int]$this.Tag) })
+        [void]$panel.Children.Add($b)
+    }
+    (Get-DeskPart Shelf).Visibility='Visible'
+}
+function Send-Draft {
+    if (!$draft.Text.Trim()) {return}
+    Submit-Message $draft.Text.Trim()
+    $draft.Clear()
+    [void]$draft.Focus()
+}
+$draft.Add_TextChanged({ (Get-DeskPart Prompt).Visibility=if ($draft.Text){'Collapsed'}else{'Visible'} })
+$draft.Add_PreviewKeyDown({
+    if ($_.Key -eq 'Return' -and [Windows.Input.Keyboard]::Modifiers -eq 'None') {
+        $_.Handled=$true
+        Send-Draft
+    }
+})
+$lounge.Add_PreviewKeyDown({if ($_.Key -eq 'Escape') {(Get-DeskPart Shelf).Visibility='Collapsed'}})
+(Get-DeskPart LoungeHandle).Add_MouseLeftButtonDown({$window.DragMove()})
+(Get-DeskPart New).Add_Click({New-Conversation})
+(Get-DeskPart Post).Add_Click({Send-Draft})
+(Get-DeskPart History).Add_Click({
+    if ((Get-DeskPart Shelf).IsVisible) {(Get-DeskPart Shelf).Visibility='Collapsed'} else {Open-Sessions}
+})
+(Get-DeskPart DismissShelf).Add_Click({(Get-DeskPart Shelf).Visibility='Collapsed'})
+(Get-DeskPart Film).Add_Click({$bg.Stopped=!$bg.Stopped; Update-Backdrop; Sync-Lounge})
+(Get-DeskPart Change).Add_Click({Submit-Message '切换角色'})
+(Get-DeskPart Commands).Add_Click({Submit-Message '帮助'})
+(Get-DeskPart Study).Add_Click({Submit-Message '陪我学 C 语言'})
+(Get-DeskPart Rest).Add_Click({Submit-Message '想休息一会儿'})
+(Get-DeskPart TimerAction).Add_Click({
+    if ($state.Deadline) {Toggle-FocusPause}
+    else {Submit-Message "专注 $($ui.Minutes)"}
+})
+(Get-DeskPart Stop).Add_Click({Submit-Message '取消'})
+(Get-DeskPart Min).Add_Click({$window.WindowState='Minimized'})
+(Get-DeskPart Quit).Add_Click({$window.Close()})
+(Get-DeskPart Zoom).Add_Click({Resize-Lounge (!$book.Large)})
+(Get-DeskPart StationView).Add_Click({Set-Lounge $false})
+$window.FindName('OpenLounge').Add_Click({Set-Lounge $true})
+New-Conversation
