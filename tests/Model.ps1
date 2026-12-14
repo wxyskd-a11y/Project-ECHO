@@ -6,12 +6,14 @@ using System.Threading;
 using System.Threading.Tasks;
 public sealed class EchoFixture : HttpMessageHandler {
  public int Count, Delay, Status=200;
- public string Address, Body, Auth, Data;
+ public string Address, Body, Auth, Agent, Accept, Data;
  protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req,CancellationToken token){
   Count++;
   Address=req.RequestUri.AbsoluteUri;
   Body=await req.Content.ReadAsStringAsync().ConfigureAwait(false);
   Auth=req.Headers.Authorization==null?"":req.Headers.Authorization.ToString();
+  Agent=req.Headers.UserAgent.ToString();
+  Accept=req.Headers.Accept.ToString();
   await Task.Delay(Delay,token).ConfigureAwait(false);
   return new HttpResponseMessage((System.Net.HttpStatusCode)Status){Content=new StringContent(Data)};
  }
@@ -54,8 +56,9 @@ try {
     Press-Control 'OpenLounge'
     Press-Chat ModelSettings
     Wait-Ui 120
-    (Get-ModelField Online).IsChecked=$true
+    Check-Model ((Get-ModelField Offline).IsChecked) 'starts offline'
     (Get-ModelField Address).Text='https://example.invalid/custom/v1'
+    Check-Model ((Get-ModelField Online).IsChecked) 'auto-select online on edit'
     (Get-ModelField Model).Text='provider/demo-model'
     (Get-ModelField Secret).Password='demo-only'
     if ($Preview) {
@@ -71,6 +74,7 @@ try {
     Wait-Answer
     Check-Model ((Get-ModelField Feedback).Text.Contains('成功')) 'probe'
     Check-Model ($mock.Count -eq 1 -and $mock.Auth -eq 'Bearer demo-only' -and $mock.Address -eq 'https://example.invalid/custom/v1/chat/completions') 'header'
+    Check-Model ($mock.Agent.Contains('Project-ECHO/') -and $mock.Accept.Contains('application/json')) 'compat headers'
     Press-Setting Apply
     Check-Model ($api.Profile.Enabled -and !$api.Dialog) 'enable'
     Check-Model (!([IO.File]::ReadAllText($apiFile).Contains('demo-only'))) 'no plaintext secret'
@@ -113,12 +117,19 @@ try {
     $api.Timeout=60000
     $mock.Delay=0
     $mock.Data='demo-only'
-    foreach ($code in 401,429,500,200) {
+    foreach ($code in 302,401,429,500,200) {
         $mock.Status=$code
         Submit-Message '错误处理'
         Wait-Answer
         Check-Model (!$state.Text.Contains('demo-only') -and !$book.Items[$book.Index].Context.Count) 'redacted error'
+        if ($code -eq 302) { Check-Model ($state.Text.Contains('重定向')) 'redirect hint' }
     }
+    $mock.Status=200
+    $mock.Data=([char]0xFEFF)+'{"choices":[{"message":{"content":[{"type":"text","text":"分块"},{"type":"text","text":"回复"}]}}]}'
+    Submit-Message '分块内容测试'
+    Wait-Answer
+    Check-Model ($state.Text -eq '分块回复') 'bom and content parts'
+    $book.Items[$book.Index].Context.Clear()
     $mock.Data='{"choices":[{"message":{"content":"有效回复"}}]}'
     for ($n=0;$n -lt 8;$n++) {Submit-Message "消息$n"; Wait-Answer}
     $body=$mock.Body | ConvertFrom-Json

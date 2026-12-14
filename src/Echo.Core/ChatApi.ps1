@@ -1,5 +1,8 @@
 ﻿# OpenAI-compatible, non-streaming Chat Completions. No WPF dependency.
 Add-Type -AssemblyName System.Net.Http
+if ([int][Net.ServicePointManager]::SecurityProtocol -ne 0) {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+}
 
 function Resolve-EchoEndpoint([string]$Address) {
     $value=$Address.Trim()
@@ -30,6 +33,7 @@ function New-EchoClient {
     $handler=[Net.Http.HttpClientHandler]::new()
     $handler.AllowAutoRedirect=$false
     $handler.UseCookies=$false
+    $handler.AutomaticDecompression=[Net.DecompressionMethods]::GZip -bor [Net.DecompressionMethods]::Deflate
     $client=[Net.Http.HttpClient]::new($handler)
     $client.Timeout=[Threading.Timeout]::InfiniteTimeSpan
     $client.MaxResponseContentBufferSize=1048576
@@ -61,6 +65,8 @@ function Start-EchoRequest {
     $request=[Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Post,$endpoint)
     $cancel=[Threading.CancellationTokenSource]::new()
     try {
+        $request.Headers.Accept.Add([Net.Http.Headers.MediaTypeWithQualityHeaderValue]::new('application/json'))
+        [void]$request.Headers.UserAgent.TryParseAdd('Project-ECHO/1.0')
         if ($Key) { $request.Headers.Authorization=[Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer',$Key) }
         $request.Content=[Net.Http.StringContent]::new($body,[Text.Encoding]::UTF8,'application/json')
         $cancel.CancelAfter($TimeoutMs)
@@ -81,6 +87,25 @@ function Close-EchoRequest($Job) {
     $Job.Cancel.Dispose()
 }
 
+function Get-EchoMessageText($Content) {
+    if ($Content -is [string]) { return $Content.Trim() }
+    if ($Content -is [System.Collections.IEnumerable]) {
+        $parts=[Collections.Generic.List[string]]::new()
+        foreach ($part in $Content) {
+            if ($part -is [string]) {
+                if ($part) { [void]$parts.Add($part) }
+            } elseif ($part -and $part.PSObject.Properties['text'] -and $part.text -is [string]) {
+                $kind=if ($part.PSObject.Properties['type']) { [string]$part.type } else { '' }
+                if (!$kind -or $kind -eq 'text' -or $kind -eq 'output_text') {
+                    [void]$parts.Add($part.text)
+                }
+            }
+        }
+        return ($parts -join '').Trim()
+    }
+    return ''
+}
+
 function Read-EchoResult($Job) {
     $result=[pscustomobject]@{OK=$false; Text=''}
     if ($Job.Cancel.IsCancellationRequested -or (!$Job.Task.IsCompleted -and $Job.Timer.ElapsedMilliseconds -ge $Job.Limit)) {
@@ -94,20 +119,22 @@ function Read-EchoResult($Job) {
         $status=[int]$response.StatusCode
         if (!$response.IsSuccessStatusCode) {
             $detail=switch ($status) {
+                { $_ -ge 300 -and $_ -lt 400 } {'地址发生重定向，请填写最终的 HTTPS 接口地址。'}
                 400 {'请检查模型名与请求格式。'}
                 401 {'请检查 API 密钥。'}
                 403 {'请检查密钥权限及模型访问权限。'}
                 404 {'请检查 API 路径或模型名。'}
                 429 {'请求过多或额度不足，请稍后再试。'}
+                { $_ -ge 500 -and $_ -lt 600 } {'服务端暂时异常，请稍后重试。'}
                 default {'请检查服务配置。'}
             }
             $result.Text="HTTP $status · $detail"
         } else {
             try {
-                $raw=[Text.Encoding]::UTF8.GetString($response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult())
-                $value=($raw | ConvertFrom-Json -ErrorAction Stop).choices[0].message.content
-                if ($value -isnot [string] -or !$value.Trim() -or $value.Length -gt 64000) {throw 'Invalid content'}
-                $result.Text=$value.Trim()
+                $raw=[Text.Encoding]::UTF8.GetString($response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()).TrimStart([char]0xFEFF)
+                $value=Get-EchoMessageText (($raw | ConvertFrom-Json -ErrorAction Stop).choices[0].message.content)
+                if (!$value -or $value.Length -gt 64000) {throw 'Invalid content'}
+                $result.Text=$value
                 $result.OK=$true
             } catch { $result.Text='回复格式异常，请确认服务兼容 Chat Completions 并返回文本。' }
         }

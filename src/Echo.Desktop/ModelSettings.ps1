@@ -73,8 +73,9 @@ function Invoke-ModelProbe {
         return
     }
     try {
+        (Get-ModelField Online).IsChecked=$true
         $form=Read-ModelForm
-        $api.Probe=Start-EchoRequest $api.Client $form.Profile $form.Key @(@{role='user';content='请只回复 OK。'}) 15000
+        $api.Probe=Start-EchoRequest $api.Client $form.Profile $form.Key @(@{role='user';content='请只回复 OK。'}) 30000
         Set-ProbeBusy $true
         $feedback.Text='正在测试此地址和模型…'
     } catch {$feedback.Text=$_.Exception.Message}
@@ -118,6 +119,13 @@ function Show-ModelSettings {
     (Get-ModelField Address).Add_TextChanged({
         (Get-ModelField Secret).Clear()
         Update-AddressHint
+        if ((Get-ModelField Address).Text.Trim()) {(Get-ModelField Online).IsChecked=$true}
+    })
+    (Get-ModelField Model).Add_TextChanged({
+        if ((Get-ModelField Model).Text.Trim()) {(Get-ModelField Online).IsChecked=$true}
+    })
+    (Get-ModelField Secret).Add_PasswordChanged({
+        if ((Get-ModelField Secret).Password.Length -gt 0) {(Get-ModelField Online).IsChecked=$true}
     })
     (Get-ModelField Probe).Add_Click({Invoke-ModelProbe})
     (Get-ModelField Apply).Add_Click({Apply-ModelSettings})
