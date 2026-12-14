@@ -47,3 +47,63 @@ for (const fps of [20, 60, 120]) {
   assert.equal(JSON.stringify(m.arms), frozen);
 }
 console.log('Echo Motion OK');
+
+require('../src/Echo.Desktop/live2d/claude-cubism.js');
+const { bind, poses } = globalThis.EchoCubism;
+for (const fps of [30, 60, 120]) {
+  let time = 0, tick, state = {};
+  const values = {};
+  const internalModel = {
+    coreModel: { setParameterValueById(id, v) {
+      assert.ok(Number.isFinite(v), id);
+      values[id] = v;
+    }},
+    on(event, cb) { assert.equal(event, 'afterMotionUpdate'); tick = cb; }
+  };
+  const rig = bind({internalModel}, {}, () => state, () => time);
+  const advance = seconds => {
+    for (let i=0; i<Math.round(fps*seconds); i++) {
+      time += 1000/fps;
+      tick();
+    }
+  };
+  rig.setPointer(1, -0.5);
+  advance(0.1);
+  assert.ok(values.ParamEyeBallX/0.65 > values.ParamAngleX/22);
+  advance(0.8);
+  assert.ok(values.ParamAngleX > 18 && values.ParamBodyAngleX > 4);
+  const handExpect = {
+    rest: [0, 0], bloom: [1, 1], wave: [1, 0], fold: [0, 0],
+    think: [-1, 0], heart: [0, 1], tuck: [0, -1], stretch: [0, 0]
+  };
+  for (const name of Object.keys(poses)) {
+    rig.play(name);
+    advance(1.5);
+    assert.equal(rig.action, name);
+    const [expectR, expectL] = handExpect[name];
+    assert.ok(Math.abs(values.ParamEchoHandR - expectR) < 0.08, `${name} HandR=${values.ParamEchoHandR}`);
+    assert.ok(Math.abs(values.ParamEchoHandL - expectL) < 0.08, `${name} HandL=${values.ParamEchoHandL}`);
+    assert.ok(Math.abs(values.ParamEchoElbowR-poses[name][1]) < 20);
+    assert.equal(rig.bloomTime > 0, name==='bloom');
+  }
+  state = {thinking:true};
+  advance(1);
+  assert.equal(rig.action,'think');
+  state = {speaking:true};
+  advance(0.4);
+  assert.equal(rig.action,'heart');
+  assert.ok(values.ParamMouthOpenY>0);
+  state = {mood:'focus'};
+  advance(1);
+  assert.equal(rig.action,'fold');
+  state = {reducedMotion:true};
+  advance(0.1);
+  rig.play('bloom');
+  const frozen = {...values};
+  advance(1);
+  assert.deepEqual(values,frozen);
+  assert.equal(rig.action,'rest');
+  assert.equal(values.ParamAngleX,0);
+  assert.equal(values.ParamEchoElbowR,0);
+}
+console.log('Echo Cubism OK');

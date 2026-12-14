@@ -25,6 +25,7 @@
 <script src="https://echo.vendor/live2dcubismcore.min.js"></script>
 <script src="https://echo.vendor/pixi.min.js"></script>
 <script src="https://echo.vendor/pixi-live2d-display-cubism4.min.js"></script>
+<script src="claude-cubism.js"></script>
 </head>
 <body>
 <script>
@@ -51,16 +52,23 @@
     Expressions: {},
     Motions: {}
   };
+  var controller = null;
   var app = null;
   var model = null;
   var mouthPhase = 0;
 
   function fitModel() {
     if (!app || !model) return;
-    var w = app.renderer.width;
-    var h = app.renderer.height;
+    var w = app.screen.width;
+    var h = app.screen.height;
     var baseW = model.internalModel ? model.internalModel.width : model.width || 600;
     var baseH = model.internalModel ? model.internalModel.height : model.height || 800;
+    if (config.EchoClaude) {
+      model.anchor.set(0.5,0);
+      model.scale.set(h / baseH * (config.Full ? 1 : 1.95));
+      model.position.set(w/2,0);
+      return;
+    }
     var scale = Math.min(w / Math.max(1, baseW), h / Math.max(1, baseH)) * 0.84 * (Number(config.Scale) || 1.0);
     model.anchor.set(0.5, 0.5);
     model.scale.set(scale, scale);
@@ -73,6 +81,11 @@
     var prevMood = state.mood;
     state = Object.assign({}, state, next || {});
     if (!model) return;
+    if (controller) {
+      model.autoUpdate = !state.reducedMotion;
+      if (state.reducedMotion) model.update(16);
+      return;
+    }
 
     var key = state.mood === 'focus' ? 'focus' : (state.mood === 'happy' ? 'happy' : state.mode);
     var exprMap = config.Expressions || {};
@@ -118,18 +131,32 @@
         resolution: Math.min(window.devicePixelRatio || 1, 2)
       });
       document.body.appendChild(app.view);
+      if (options.wallpaperUrl) window.echoStage.setWallpaper(options.wallpaperUrl);
 
       model = await window.PIXI.live2d.Live2DModel.from(modelUrl, {
         autoInteract: false
       });
-      app.stage.addChild(model);
+      controller = config.EchoClaude ? EchoCubism.bind(model, config.Motion || {}, () => state) : null;
+      app.stage.addChildAt(model,0);
       fitModel();
 
-      window.addEventListener('resize', fitModel);
+      app.renderer.on('resize', fitModel);
+      const flower = new PIXI.Graphics();
+      flower.visible = false;
+      app.stage.addChild(flower);
+      app.ticker.add(() => {
+        if (flower.visible || (controller && controller.bloomTime)) {
+          EchoCubism.sunflower(flower,model,controller && controller.bloomTime,config.Palm,app.screen);
+        }
+      });
 
       window.addEventListener('pointermove', function (e) {
         if (!model || state.reducedMotion) return;
         if (state.mode === 'silent' || state.mood === 'focus') return;
+        if (controller) {
+          controller.setPointer((e.clientX / innerWidth - 0.5)*2,(e.clientY / innerHeight - (config.Full ? 0.13 : 0.24))*2);
+          return;
+        }
         try { model.focus(e.clientX, e.clientY); } catch (_) {}
       });
 
@@ -138,6 +165,12 @@
         var rect = app.view.getBoundingClientRect();
         var x = e.clientX - rect.left;
         var y = e.clientY - rect.top;
+        if (controller) {
+          const head = y/rect.height < (config.Full ? 0.18 : 0.34);
+          controller.play(head ? 'tuck' : 'heart');
+          postHost({type:'tap',area:head ? 'head' : 'body'});
+          return;
+        }
         var area = 'body';
         try {
           if (typeof model.hitTest === 'function') {
@@ -152,7 +185,7 @@
       });
 
       app.ticker.add(function (delta) {
-        if (!model || !model.internalModel || !model.internalModel.coreModel) return;
+        if (controller || !model || !model.internalModel || !model.internalModel.coreModel) return;
         var core = model.internalModel.coreModel;
         if (state.speaking && !state.reducedMotion) {
           mouthPhase += delta * 0.28;
@@ -187,8 +220,9 @@
         return init({ modelUrl: modelUrl, config: nextConfig || config, initialState: state });
       }
       if (nextConfig) {
-        config = Object.assign(config, nextConfig);
+        config = Object.assign({}, nextConfig);
       }
+      controller = null;
       if (model) {
         try { app.stage.removeChild(model); model.destroy(); } catch (_) {}
         model = null;
@@ -196,7 +230,8 @@
       model = await window.PIXI.live2d.Live2DModel.from(modelUrl, {
         autoInteract: false
       });
-      app.stage.addChild(model);
+      controller = config.EchoClaude ? EchoCubism.bind(model, config.Motion || {}, () => state) : null;
+      app.stage.addChildAt(model,0);
       fitModel();
       applyState(state);
       postHost({ type: 'ready' });
@@ -208,6 +243,13 @@
   window.echoStage = {
     init: init,
     loadModel: loadModel,
+    get action() {return controller && controller.action;},
+    setWallpaper: url => {
+      document.body.style.background = url ? 'center / cover no-repeat url(' + JSON.stringify(url) + ')' : '';
+    },
+    setPointer: (x,y) => controller && controller.setPointer(x,y),
+    setFraming: full => {config.Full = full;fitModel();},
+    play: name => controller && controller.play(name),
     setState: applyState
   };
   postHost({ type: 'boot' });

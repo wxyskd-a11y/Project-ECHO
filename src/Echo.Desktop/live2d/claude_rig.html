@@ -76,7 +76,37 @@
   var SEG_X = 36;
   var SEG_Y = 44;
   var hasFull = false, showFull = false;
-  var motion, drawArms = null;
+  var motion, drawArms = null, frontHair = null;
+
+  // The shoulder caps sit behind two locks from the torso, but in front of the back hair.
+  // Trace them in rest coordinates and reuse the moving body vertices each frame.
+  function makeFrontHair(body) {
+    var layer = document.createElement('canvas');
+    layer.width = 512;
+    layer.height = 1024;
+    var ctx = layer.getContext('2d');
+    var density = layer.width / body.width;
+    ctx.scale(density, density);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.beginPath();
+    ctx.moveTo(323, 265);
+    ctx.bezierCurveTo(327, 352, 270, 413, 294, 508);
+    ctx.bezierCurveTo(313, 571, 302, 608, 268, 640);
+    ctx.bezierCurveTo(342, 593, 319, 540, 327, 494);
+    ctx.lineTo(375, 286);
+    ctx.closePath();
+    ctx.moveTo(551, 267);
+    ctx.bezierCurveTo(554, 363, 629, 430, 592, 539);
+    ctx.quadraticCurveTo(567, 616, 643, 655);
+    ctx.bezierCurveTo(562, 622, 565, 540, 559, 488);
+    ctx.lineTo(509, 290);
+    ctx.closePath();
+    ctx.clip();
+    ctx.drawImage(body.baseTexture.resource.source, 0, 0);
+    return new PIXI.SimplePlane(PIXI.Texture.from(layer, {
+      resolution: density, mipmap: PIXI.MIPMAP_MODES.POW2
+    }), SEG_X, SEG_Y);
+  }
   // The full sprite extends the 860x1088 upper-body rig down to the boots.
   var torsoFraction = 1;
   function setFraming(full) {
@@ -579,6 +609,9 @@
         return { x: verts[i], y: verts[i + 1] };
       }
       drawArms(anchor(12), anchor(23));
+      var hairBuffer = frontHair.geometry.getBuffer('aVertexPosition');
+      hairBuffer.data.set(verts);
+      hairBuffer.update();
     }
 
     // Skip the outgoing plane once the new expression is fully opaque.
@@ -723,7 +756,8 @@
       charContainer.addChild(talkPlane);
       charContainer.addChild(blinkPlane);
       if (armAtlas) {
-        drawArms = EchoMotion.attach(charContainer, armAtlas, motion);
+        frontHair = makeFrontHair(body);
+        drawArms = EchoMotion.attach(charContainer, armAtlas, motion, frontHair);
         drawArms({x:304, y:359}, {x:583, y:359});
       }
       app.stage.addChild(charContainer);

@@ -21,7 +21,12 @@
   const durations = { wave: 2.7, tuck: 2.5, heart: 2.3, stretch: 3.6, fold: 3, think: 3 };
   function pose(name, side, t) {
     // Viewer left is the greeting arm. Mirror the other arm about the body axis.
-    const rest = { a: -0.29, b: -0.22, upper: 251, lower: 211, wrist: 0.10, open: 0, resting: true };
+    // Stagger the wrists below the belt so the near hand rests on the other.
+    const left = side === 1;
+    const rest = solve(left ? 71 : 66, left ? 392 : 366, 1);
+    rest.wrist = (left ? 1.22 : 1.015) - rest.b;
+    rest.open = 0;
+    rest.resting = true;
     let p;
     if (name === 'wave' && side === 1) {
       p = solve(-224 + Math.sin(t * 7) * 18, -15 + 6 * Math.cos(t * 7), -1);
@@ -82,15 +87,17 @@
       const energy = reduced ? 0 : (quiet || focus ? 0.22 : state.mode === 'active' ? 1.2 : 0.8) * this.sway;
       this.body = reduced ? 0 : mix(this.body, yaw, 1 - Math.exp(-dt * 4 * this.follow));
       this.shift = reduced ? 0 : energy * (9 * Math.sin(0.64*t) + 4 * Math.sin(0.31*t));
-      const tilt = name === 'tuck' ? 0.14 : name === 'think' ? -0.095 : name === 'wave' ? -0.055 : 0;
+      const tilt = name === 'tuck' ? 0.14 : name === 'think' ? -0.095 : name === 'wave' ? -0.055 :
+        name === 'rest' ? (-0.046 + 0.023 * Math.sin(t * 0.73)) * energy : 0;
       this.tilt = reduced ? 0 : mix(this.tilt, tilt, 1 - Math.exp(-dt * 5));
       for (const arm of this.arms) {
         const target = pose(name, arm.side, this.age);
-        const phase = t * 1.58 + arm.side * 0.68;
         if (target.resting) {
-          target.a += energy * 0.047 * Math.sin(phase);
-          target.b += energy * 0.075 * Math.sin(phase - 0.7);
-          target.wrist += energy * 0.06 * Math.sin(phase - 1.2);
+          // Counter-rotate both elbows with one breathing cycle to keep hands in contact.
+          const breath = energy * 0.013 * Math.sin(t * 1.32);
+          target.a += breath;
+          target.b -= breath * 1.55;
+          target.wrist += breath;
         }
         // Damped joints with a small delay down the chain. No accumulated angle drift.
         for (const k of ['a','b','wrist','upper','lower','open']) {
@@ -106,7 +113,7 @@
     }
   }
 
-  function attach(parent, atlas, motion) {
+  function attach(parent, atlas, motion, frontHair) {
     const P = root.PIXI;
     // Use the same minification filter as the body for embroidery and fingertips.
     const canvas = document.createElement('canvas');
@@ -124,24 +131,30 @@
       group.addChild(piece);
       return piece;
     }
+    const upperLayer = new P.Container();
+    parent.addChild(upperLayer, frontHair);
     const renderers = motion.arms.map(arm => {
       const group = new P.Container();
       group.scale.x = arm.side;
       parent.addChild(group);
-      const upper = sprite(group, 24, 45, 418, 772, 247, 165);
+      const shoulder = new P.Container();
+      shoulder.scale.x = arm.side;
+      upperLayer.addChild(shoulder);
+      const upper = sprite(shoulder, 24, 45, 418, 772, 247, 165);
       const relaxed = sprite(group, 939, 190, 283, 555, 1090, 231);
       const palm = sprite(group, 1340, 130, 404, 585, 1510, 642);
       const sleeve = sprite(group, 480, 92, 385, 720, 669, 167);
-      relaxed.scale.set(0.29, 0.28);
+      relaxed.scale.set(0.295, 0.263);
       palm.scale.set(0.29, 0.29);
       return (x, y) => {
-        group.position.set(x + arm.side * 11, y - 5);
-        upper.scale.set(0.435, arm.upper / 592);
+        group.position.set(x + arm.side * 16, y - 5 + arm.side * 4);
+        shoulder.position.copyFrom(group.position);
+        upper.scale.set(0.47, arm.upper / 592);
         upper.rotation = -arm.a;
         const ex = arm.upper * Math.sin(arm.a), ey = arm.upper * Math.cos(arm.a);
         sleeve.position.set(ex, ey);
         sleeve.rotation = -arm.b;
-        sleeve.scale.set(0.407, arm.lower / 571);
+        sleeve.scale.set(0.464, arm.lower / 571);
         const wx = ex + arm.lower * Math.sin(arm.b), wy = ey + arm.lower * Math.cos(arm.b);
         relaxed.position.set(wx, wy);
         palm.position.set(wx, wy);

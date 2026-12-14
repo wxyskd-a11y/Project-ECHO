@@ -176,29 +176,33 @@ $portraitPanel.Add_MouseLeftButtonUp({
     Invoke-CompanionStageTap 'body'
 })
 
-if ((Get-Variable -Name live2d -ErrorAction SilentlyContinue) -and $live2d.RigReady) {
-    if ($live2d.FullAvailable) {
+if ((Get-Variable -Name live2d -ErrorAction SilentlyContinue) -and ($live2d.RigReady -or $live2d.CubismClaude)) {
+    if ($live2d.FullAvailable -or $live2d.CubismClaude) {
         Add-BackgroundOption 'Claude · 全身' { Set-ClaudeFraming $true }
     }
     Add-BackgroundOption 'Claude · 近景' { Set-ClaudeFraming $false }
-    if ($live2d.Layered) {
+    if ($live2d.Layered -or $live2d.CubismClaude) {
         $gestures=[Windows.Controls.MenuItem]::new()
         $gestures.Header='Claude · 动作'
         $gestureNames=[ordered]@{wave='挥手';tuck='整理头发';heart='扶胸';think='托腮';fold='双手交叠';stretch='舒展双臂'}
+        if ($live2d.CubismClaude -and $live2d.Palm) { $gestureNames['bloom']='掌心花火' }
         foreach ($key in $gestureNames.Keys) {
             $entry=[Windows.Controls.MenuItem]::new()
             $entry.Header=$gestureNames[$key]
             $entry.Tag=$key
             $entry.Add_Click({
                 param($sender,$eventArgs)
-                if ($live2d.Kind -eq 'claude-rig' -and $live2d.Enabled -and $live2d.Ready) {
-                    [void]$live2d.Control.CoreWebView2.ExecuteScriptAsync("window.echoRig.play('$($sender.Tag)')")
+                if (($live2d.Kind -eq 'claude-rig' -or (Test-ClaudeCubism)) -and $live2d.Enabled -and $live2d.Ready) {
+                    [void]$live2d.Control.CoreWebView2.ExecuteScriptAsync("(window.echoRig || window.echoStage).play('$($sender.Tag)')")
                 }
             })
             [void]$gestures.Items.Add($entry)
         }
         $menu.Add_Opened({
-            $gestures.IsEnabled=$live2d.Kind -eq 'claude-rig' -and $live2d.Enabled -and $live2d.Ready -and (Test-MotionAllowed) -and !$state.Deadline -and !($book.Index -ge 0 -and $book.Items[$book.Index].Pending)
+            if ($gestureNames.Contains('bloom')) {
+                $gestures.Items[$gestures.Items.Count-1].Visibility=if (Test-ClaudeCubism) {'Visible'} else {'Collapsed'}
+            }
+            $gestures.IsEnabled=($live2d.Kind -eq 'claude-rig' -or (Test-ClaudeCubism)) -and $live2d.Enabled -and $live2d.Ready -and (Test-MotionAllowed) -and !$state.Deadline -and !($book.Index -ge 0 -and $book.Items[$book.Index].Pending)
         })
         [void]$menu.Items.Add($gestures)
     }
@@ -207,6 +211,7 @@ if ((Get-Variable -Name live2d -ErrorAction SilentlyContinue) -and $live2d.RigRe
 }
 if ($live2d.Assets.Ready) {
     foreach ($m in $live2d.Assets.Models) {
+        if ($live2d.CubismClaude -and $m.Name -eq 'Claude') { continue }
         $modelId=$m.Name
         Add-BackgroundOption "Live2D · $modelId" ({
             param($s,$e)
