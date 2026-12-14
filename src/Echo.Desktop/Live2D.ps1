@@ -14,6 +14,7 @@ function Initialize-EchoLive2DHost {
     if ($TestUI -or $live2d.Initialized -or $live2d.Failed -or !$live2d.Assets.Ready) { return $false }
     $live2d.Initialized=$true
     try {
+        Add-Type -AssemblyName System.Drawing
         if ($live2d.Assets.LoaderDll) {
             # Ensure native WebView2Loader.dll directory is searchable for P/Invoke.
             $loaderDir=[IO.Path]::GetDirectoryName($live2d.Assets.LoaderDll)
@@ -95,7 +96,15 @@ function Initialize-EchoLive2DHost {
         $live2d.Host=$hostPanel
         $live2d.Control=$wv
         [void]$hostPanel.Children.Add($wv)
-        [void]$wv.EnsureCoreWebView2Async()
+        if ($window.IsLoaded) {
+            [void]$wv.EnsureCoreWebView2Async()
+        } else {
+            $window.Add_Loaded({
+                if ($live2d.Control -and !$live2d.Failed) {
+                    try { [void]$live2d.Control.EnsureCoreWebView2Async() } catch { $live2d.Failed=$true; $live2d.Enabled=$false; Update-Backdrop }
+                }
+            })
+        }
         return $true
     } catch {
         $live2d.Failed=$true
