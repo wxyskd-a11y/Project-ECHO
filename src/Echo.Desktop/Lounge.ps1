@@ -60,12 +60,19 @@ function Sync-Lounge {
 function Sync-LoungeFigureLayout {
     if (!$book.Open) { return }
     $isLiveSprite=(Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) -and $claudeLive.Enabled -and $claudeLive.Assets.Ready
+    $isWebGL=(Get-Variable -Name live2d -ErrorAction SilentlyContinue) -and $live2d.Enabled -and $live2d.Ready
     if ($isLiveSprite) {
         $figure.Margin=[Windows.Thickness]::new(0,0,0,0)
         $figure.Width=264
         $figure.Height=292
         $figure.HorizontalAlignment='Center'
         $figure.VerticalAlignment='Bottom'
+    } elseif ($isWebGL) {
+        $figure.Margin=[Windows.Thickness]::new(0,30,0,0)
+        $figure.Width=252
+        $figure.Height=272
+        $figure.HorizontalAlignment='Center'
+        $figure.VerticalAlignment='Top'
     } else {
         $figure.Margin=[Windows.Thickness]::new(0,31,0,0)
         $figure.Width=261

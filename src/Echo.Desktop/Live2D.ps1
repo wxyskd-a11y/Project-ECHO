@@ -1,6 +1,8 @@
-﻿# Optional WebView2-hosted Live2D stage bridge. Falls back cleanly to native WPF stage when unavailable.
+﻿# Optional WebView2-hosted stage bridge supporting both 60 FPS Claude WebGL Rig and Live2D Cubism models.
 $live2d=@{
     Assets=Find-EchoLive2DAssets (Join-Path $PSScriptRoot '..\..\runtime')
+    RigReady=$false
+    Kind='claude-rig' # 'claude-rig' or 'cubism'
     Control=$null
     Initialized=$false
     Enabled=$false
@@ -8,15 +10,25 @@ $live2d=@{
     Failed=$false
     Host=$null
     LastStateJson=''
+    LastPointerAt=[datetime]::MinValue
+    WallpaperUrl=''
+}
+
+$pixiFile=Join-Path $live2d.Assets.VendorDir 'pixi.min.js'
+$hasWv2=($live2d.Assets.CoreDll -and $live2d.Assets.WpfDll -and (Test-Path -LiteralPath $pixiFile))
+$live2d.RigReady=$hasWv2 -and ((Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) -and $claudeLive.Assets.Ready)
+
+function Get-Live2DStageUrl {
+    if ($live2d.Kind -eq 'claude-rig') { return 'https://echo.stage/claude_rig.html' }
+    return 'https://echo.stage/stage.html'
 }
 
 function Initialize-EchoLive2DHost {
-    if ($TestUI -or $live2d.Initialized -or $live2d.Failed -or !$live2d.Assets.Ready) { return $false }
+    if ($TestUI -or $live2d.Initialized -or $live2d.Failed -or (!$live2d.Assets.Ready -and !$live2d.RigReady)) { return $false }
     $live2d.Initialized=$true
     try {
         Add-Type -AssemblyName System.Drawing
         if ($live2d.Assets.LoaderDll) {
-            # Ensure native WebView2Loader.dll directory is searchable for P/Invoke.
             $loaderDir=[IO.Path]::GetDirectoryName($live2d.Assets.LoaderDll)
             if ($env:PATH -notlike "*$loaderDir*") { $env:PATH="$loaderDir;$env:PATH" }
         }
@@ -24,12 +36,19 @@ function Initialize-EchoLive2DHost {
         Add-Type -Path $live2d.Assets.WpfDll
 
         $wv=[Microsoft.Web.WebView2.Wpf.WebView2]::new()
-        $wv.DefaultBackgroundColor=[System.Drawing.Color]::Transparent
+        $wv.DefaultBackgroundColor=[System.Drawing.Color]::FromArgb(255,48,32,22)
         $wv.HorizontalAlignment='Stretch'
         $wv.VerticalAlignment='Stretch'
         $wv.Visibility='Collapsed'
 
-        $userData=Join-Path $env:LOCALAPPDATA 'EchoDesktop\webview2'
+        $wvBase=Join-Path $env:LOCALAPPDATA 'EchoDesktop'
+        if (Test-Path -LiteralPath $wvBase) {
+            Get-ChildItem -LiteralPath $wvBase -Directory -Filter 'webview2-*' -ErrorAction SilentlyContinue | ForEach-Object {
+                try { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue } catch {}
+            }
+        }
+        $userData=Join-Path $wvBase "webview2-$PID"
+        $live2d.UserDataDir=$userData
         $wv.CreationProperties=[Microsoft.Web.WebView2.Wpf.CoreWebView2CreationProperties]::new()
         $wv.CreationProperties.UserDataFolder=$userData
 
@@ -49,8 +68,15 @@ function Initialize-EchoLive2DHost {
                 $core.Settings.IsZoomControlEnabled=$false
                 $access=[Microsoft.Web.WebView2.Core.CoreWebView2HostResourceAccessKind]::Allow
                 $core.SetVirtualHostNameToFolderMapping('echo.stage',(Join-Path $PSScriptRoot 'live2d'),$access)
-                $core.SetVirtualHostNameToFolderMapping('echo.vendor',$live2d.Assets.VendorDir,$access)
-                $core.SetVirtualHostNameToFolderMapping('echo.model',$live2d.Assets.ModelDir,$access)
+                if (Test-Path -LiteralPath $live2d.Assets.VendorDir) {
+                    $core.SetVirtualHostNameToFolderMapping('echo.vendor',$live2d.Assets.VendorDir,$access)
+                }
+                if (Test-Path -LiteralPath $live2d.Assets.ModelDir) {
+                    $core.SetVirtualHostNameToFolderMapping('echo.model',$live2d.Assets.ModelDir,$access)
+                }
+                if ((Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath $claudeLive.Assets.RootDir)) {
+                    $core.SetVirtualHostNameToFolderMapping('echo.claude',$claudeLive.Assets.RootDir,$access)
+                }
 
                 $core.Add_WebMessageReceived({
                     param($s,$msgArgs)
@@ -59,12 +85,21 @@ function Initialize-EchoLive2DHost {
                         $msg=$raw | ConvertFrom-Json -ErrorAction Stop
                         switch ($msg.type) {
                             'boot' {
-                                $initObj=[ordered]@{
-                                    modelUrl='https://echo.model/'+$live2d.Assets.ModelRelativeUrl
-                                    config=$live2d.Assets.Config
-                                    initialState=(Get-Live2DStatePayload)
-                                } | ConvertTo-Json -Depth 6 -Compress
-                                [void]$s.ExecuteScriptAsync("window.echoStage && window.echoStage.init($initObj);")
+                                if ($live2d.Kind -eq 'claude-rig') {
+                                    $initObj=[ordered]@{
+                                        baseUrl='https://echo.claude/'
+                                        wallpaperUrl=$live2d.WallpaperUrl
+                                        initialState=(Get-Live2DStatePayload)
+                                    } | ConvertTo-Json -Depth 6 -Compress
+                                    [void]$s.ExecuteScriptAsync("window.echoRig && window.echoRig.init($initObj);")
+                                } else {
+                                    $initObj=[ordered]@{
+                                        modelUrl='https://echo.model/'+$live2d.Assets.ModelRelativeUrl
+                                        config=$live2d.Assets.Config
+                                        initialState=(Get-Live2DStatePayload)
+                                    } | ConvertTo-Json -Depth 6 -Compress
+                                    [void]$s.ExecuteScriptAsync("window.echoStage && window.echoStage.init($initObj);")
+                                }
                             }
                             'ready' {
                                 $live2d.Ready=$true
@@ -84,7 +119,7 @@ function Initialize-EchoLive2DHost {
                         }
                     } catch {}
                 })
-                $sender.Source=[uri]'https://echo.stage/stage.html'
+                $sender.Source=[uri](Get-Live2DStageUrl)
             } catch {
                 $live2d.Failed=$true
                 $live2d.Enabled=$false
@@ -141,7 +176,59 @@ function Sync-Live2DState([switch]$Force) {
     $json=(Get-Live2DStatePayload) | ConvertTo-Json -Depth 4 -Compress
     if (!$Force -and $json -ceq $live2d.LastStateJson) { return }
     $live2d.LastStateJson=$json
-    try { [void]$live2d.Control.CoreWebView2.ExecuteScriptAsync("window.echoStage && window.echoStage.setState($json);") } catch {}
+    $fn=if ($live2d.Kind -eq 'claude-rig') {'window.echoRig && window.echoRig.setState'} else {'window.echoStage && window.echoStage.setState'}
+    try { [void]$live2d.Control.CoreWebView2.ExecuteScriptAsync("$fn($json);") } catch {}
+}
+
+function Set-Live2DCustomWallpaper([string]$FilePath) {
+    if (!$live2d.Control -or !$live2d.Control.CoreWebView2) { return }
+    if (!$FilePath -or !(Test-Path -LiteralPath $FilePath)) {
+        $live2d.WallpaperUrl=''
+        if ($live2d.Kind -eq 'claude-rig') {
+            try { [void]$live2d.Control.CoreWebView2.ExecuteScriptAsync("window.echoRig && window.echoRig.setWallpaper('');") } catch {}
+        }
+        return
+    }
+    try {
+        $full=(Resolve-Path -LiteralPath $FilePath).Path
+        $dir=[IO.Path]::GetDirectoryName($full)
+        $name=[uri]::EscapeDataString([IO.Path]::GetFileName($full))
+        $access=[Microsoft.Web.WebView2.Core.CoreWebView2HostResourceAccessKind]::Allow
+        $live2d.Control.CoreWebView2.SetVirtualHostNameToFolderMapping('echo.wall',$dir,$access)
+        $url="https://echo.wall/$name"
+        $live2d.WallpaperUrl=$url
+        if ($live2d.Kind -eq 'claude-rig') {
+            $uJson=ConvertTo-Json $url
+            [void]$live2d.Control.CoreWebView2.ExecuteScriptAsync("window.echoRig && window.echoRig.setWallpaper($uJson);")
+        }
+    } catch {}
+}
+
+function Enable-ClaudeWebGLRig([bool]$Enable) {
+    if (!$Enable) {
+        if ($live2d.Kind -eq 'claude-rig') {
+            $live2d.Enabled=$false
+            Sync-Live2DState
+            Update-Backdrop
+        }
+        return $false
+    }
+    if (!$live2d.RigReady) { return $false }
+    if (Get-Command Enable-ClaudeLiveStage -ErrorAction SilentlyContinue) { $claudeLive.Enabled=$false }
+    $switching=($live2d.Kind -ne 'claude-rig')
+    $live2d.Kind='claude-rig'
+    $live2d.Enabled=$true
+    $live2d.Failed=$false
+    $live2d.LastStateJson=''
+    if (!$live2d.Initialized) {
+        [void](Initialize-EchoLive2DHost)
+    } elseif ($switching -and $live2d.Control) {
+        $live2d.Ready=$false
+        $live2d.Control.Source=[uri](Get-Live2DStageUrl)
+    }
+    Sync-Live2DState -Force
+    Update-Backdrop
+    return $true
 }
 
 function Select-EchoLive2DModel([string]$ModelName) {
@@ -151,6 +238,7 @@ function Select-EchoLive2DModel([string]$ModelName) {
         if ($m.Name -ieq $ModelName) { $picked=$m; break }
     }
     if (!$picked) { return $false }
+    if (Get-Command Enable-ClaudeLiveStage -ErrorAction SilentlyContinue) { $claudeLive.Enabled=$false }
     $live2d.Assets.ModelName=$picked.Name
     $live2d.Assets.ModelRelativeUrl=$picked.RelativeUrl
     $live2d.Assets.ModelFile=$picked.FullName
@@ -161,15 +249,21 @@ function Select-EchoLive2DModel([string]$ModelName) {
             [IO.File]::WriteAllText($live2d.Assets.ConfigPath,$json,[Text.UTF8Encoding]::new($false))
         } catch {}
     }
+    $switching=($live2d.Kind -ne 'cubism')
+    $live2d.Kind='cubism'
     $live2d.Enabled=$true
     $live2d.Failed=$false
-    if ($live2d.Control -and $live2d.Control.CoreWebView2 -and $live2d.Ready) {
+    $live2d.LastStateJson=''
+    if (!$live2d.Initialized) {
+        [void](Initialize-EchoLive2DHost)
+    } elseif ($switching -and $live2d.Control) {
+        $live2d.Ready=$false
+        $live2d.Control.Source=[uri](Get-Live2DStageUrl)
+    } elseif ($live2d.Control -and $live2d.Control.CoreWebView2 -and $live2d.Ready) {
         $url='https://echo.model/'+$picked.RelativeUrl
         $cfgJson=$live2d.Assets.Config | ConvertTo-Json -Depth 5 -Compress
         $urlJson=ConvertTo-Json $url
         try { [void]$live2d.Control.CoreWebView2.ExecuteScriptAsync("window.echoStage && window.echoStage.loadModel($urlJson, $cfgJson);") } catch {}
-    } elseif (!$live2d.Initialized) {
-        [void](Initialize-EchoLive2DHost)
     }
     Sync-Live2DState -Force
     Update-Backdrop
@@ -187,21 +281,45 @@ function Enable-EchoLive2D([bool]$Enable) {
         $live2d.Enabled=$false
         return $false
     }
-    $live2d.Enabled=$true
-    if (!$live2d.Initialized) { [void](Initialize-EchoLive2DHost) }
-    Sync-Live2DState -Force
-    Update-Backdrop
-    return $true
+    return Select-EchoLive2DModel $live2d.Assets.ModelName
 }
 
-if (!$TestUI -and $live2d.Assets.Ready -and !((Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) -and $claudeLive.Enabled)) {
-    $live2d.Enabled=$true
-    [void](Initialize-EchoLive2DHost)
+# Window-wide smooth pointer gaze tracking bridged into Claude 60 FPS WebGL Rig!
+$window.Add_MouseMove({
+    param($s,$e)
+    if (!$live2d.Enabled -or !$live2d.Ready -or $live2d.Kind -ne 'claude-rig' -or !$live2d.Control -or !$live2d.Control.CoreWebView2) { return }
+    $now=Get-Date
+    if (($now - $live2d.LastPointerAt).TotalMilliseconds -lt 35) { return }
+    $live2d.LastPointerAt=$now
+    $pos=$e.GetPosition($window)
+    # Character is on the right in Lounge (x ~ 0.80) and left in Station (x ~ 0.27)
+    $centerX=if ($book.Open) { $window.ActualWidth * 0.79 } else { $window.ActualWidth * 0.27 }
+    $centerY=$window.ActualHeight * 0.34
+    $nx=[Math]::Round([Math]::Max(-1.0,[Math]::Min(1.0,($pos.X - $centerX) / [Math]::Max(180.0,$window.ActualWidth * 0.52))),3)
+    $ny=[Math]::Round([Math]::Max(-1.0,[Math]::Min(1.0,($pos.Y - $centerY) / [Math]::Max(160.0,$window.ActualHeight * 0.48))),3)
+    try { [void]$live2d.Control.CoreWebView2.ExecuteScriptAsync("window.echoRig && window.echoRig.setPointer($nx,$ny);") } catch {}
+})
+
+# Prefer 60 FPS WebGL Claude Rig on startup when available; fall back to WPF Claude 2.5D or Cubism Live2D.
+if (!$TestUI) {
+    if ($live2d.RigReady) {
+        if (Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) { $claudeLive.Enabled=$false }
+        $live2d.Kind='claude-rig'
+        $live2d.Enabled=$true
+        [void](Initialize-EchoLive2DHost)
+    } elseif ($live2d.Assets.Ready -and !((Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) -and $claudeLive.Enabled)) {
+        $live2d.Kind='cubism'
+        $live2d.Enabled=$true
+        [void](Initialize-EchoLive2DHost)
+    }
 }
 
 $window.Add_Closed({
     if ($live2d.Control) {
         try { $live2d.Control.Dispose() } catch {}
         $live2d.Control=$null
+    }
+    if ($live2d.ContainsKey('UserDataDir') -and $live2d.UserDataDir -and (Test-Path -LiteralPath $live2d.UserDataDir)) {
+        try { Remove-Item -LiteralPath $live2d.UserDataDir -Recurse -Force -ErrorAction SilentlyContinue } catch {}
     }
 })

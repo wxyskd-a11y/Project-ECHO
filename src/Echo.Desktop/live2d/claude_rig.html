@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Project ECHO · Claude 60FPS Rig</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 22%, #7D4E2D 0%, #3E271A 56%, #1A130F 100%);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+  }
+</style>
+<script src="https://echo.vendor/pixi.min.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  function postHost(payload) {
+    try {
+      if (window.chrome && window.chrome.webview) {
+        window.chrome.webview.postMessage(JSON.stringify(payload));
+      }
+    } catch (_) {}
+  }
+
+  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function smoothstep(e0, e1, x) {
+    var t = clamp((x - e0) / (e1 - e0), 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+  function gauss2(u, v, cu, cv, su, sv) {
+    var du = (u - cu) / su;
+    var dv = (v - cv) / sv;
+    return Math.exp(-0.5 * (du * du + dv * dv));
+  }
+
+  // Measured UV landmarks of Claude (860x1088)
+  var LANDMARKS = {
+    neckU: 0.50, neckV: 0.305,
+    lEyeU: 0.440, lEyeV: 0.178,
+    rEyeU: 0.556, rEyeV: 0.170,
+    mouthU: 0.495, mouthV: 0.247
+  };
+
+  var SEG_X = 36;
+  var SEG_Y = 44;
+
+  var state = {
+    mode: 'gentle',
+    mood: 'ready',
+    speaking: false,
+    reducedMotion: false
+  };
+
+  var app = null;
+  var bgSprite = null;
+  var charContainer = null;
+  var basePlane = null;
+  var exprPlane = null;
+  var blinkPlane = null;
+  var talkPlane = null;
+  var textures = {};
+  var particles = [];
+  var burstParticles = [];
+  var dustLayer = null;
+  var burstLayer = null;
+
+  var baseVerts = null;
+  var texW = 860, texH = 1088;
+  var weights = null; // Precomputed anatomical weights per vertex
+
+  // Pointer & idle target (normalized -1..1)
+  var pointerX = 0, pointerY = 0;
+  var pointerAge = 99;
+
+  // Rig physics states
+  var timeSec = 0;
+  var headX = 0, headY = 0, headZ = 0;
+  var headVX = 0, headVY = 0, headVZ = 0;
+  var eyeX = 0, eyeY = 0;
+  var hairX = 0, hairVX = 0;
+  var hairY = 0, hairVY = 0;
+  var bodyBounce = 0, bodyBounceV = 0;
+  var shoulderLift = 0, shoulderLiftV = 0;
+
+  // Expression & blink states
+  var currentExpr = 'gentle';
+  var exprBlend = 1.0;
+  var tapHappyTimer = 0;
+  var blinkTimer = 2.6;
+  var blinkPhase = -1; // >=0 means currently blinking (0..0.18s)
+  var mouthLevel = 0;
+  var mouthPhase = 0;
+
+  function precomputeWeights() {
+    var count = SEG_X * SEG_Y;
+    weights = {
+      head: new Float32Array(count),
+      faceDepth: new Float32Array(count),
+      lEye: new Float32Array(count),
+      rEye: new Float32Array(count),
+      chest: new Float32Array(count),
+      hairSide: new Float32Array(count),
+      hairTip: new Float32Array(count),
+      ornament: new Float32Array(count),
+      skirt: new Float32Array(count),
+      uArr: new Float32Array(count),
+      vArr: new Float32Array(count)
+    };
+    var idx = 0;
+    for (var j = 0; j < SEG_Y; j++) {
+      var v = j / (SEG_Y - 1);
+      for (var i = 0; i < SEG_X; i++) {
+        var u = i / (SEG_X - 1);
+        weights.uArr[idx] = u;
+        weights.vArr[idx] = v;
+
+        // Head weight: strong above neck (v < 0.30), smooth falloff across neck (0.27..0.35)
+        var hw = 1.0 - smoothstep(0.26, 0.35, v);
+        // Slightly reduce head rigid weight on far outer hair tips so hair can lag with spring physics
+        var centerMask = 1.0 - smoothstep(0.22, 0.42, Math.abs(u - 0.50));
+        weights.head[idx] = hw * (0.55 + 0.45 * centerMask);
+
+        // Pseudo-3D face depth (peaks at nose/eyes center, falls off at sides of head)
+        weights.faceDepth[idx] = gauss2(u, v, 0.50, 0.20, 0.16, 0.11);
+
+        // Tight Gaussian inside each iris for eye gaze tracking
+        weights.lEye[idx] = gauss2(u, v, LANDMARKS.lEyeU, LANDMARKS.lEyeV, 0.022, 0.014);
+        weights.rEye[idx] = gauss2(u, v, LANDMARKS.rEyeU, LANDMARKS.rEyeV, 0.022, 0.014);
+
+        // Chest & shoulder breathing (peaks v=0.40..0.52, anchors cleanly at waist v>0.68)
+        var chestV = smoothstep(0.29, 0.42, v) * (1.0 - smoothstep(0.56, 0.74, v));
+        weights.chest[idx] = chestV;
+
+        // Flowing long side hair (left & right outer curtains + lower wavy tips)
+        var sideDist = Math.abs(u - 0.50);
+        var sideMask = smoothstep(0.17, 0.31, sideDist);
+        var lowerHair = smoothstep(0.20, 0.78, v);
+        weights.hairSide[idx] = sideMask * lowerHair;
+        weights.hairTip[idx] = sideMask * Math.pow(clamp((v - 0.24) / 0.76, 0, 1), 1.45);
+
+        // Orange daisy flower ornament & ribbon on viewer's right side of head
+        weights.ornament[idx] = gauss2(u, v, 0.63, 0.13, 0.10, 0.09);
+
+        // Lower dress & ribbons subtle sway
+        weights.skirt[idx] = smoothstep(0.62, 0.98, v) * (1.0 - smoothstep(0.0, 0.12, 1.0 - v) * 0.35);
+
+        idx++;
+      }
+    }
+  }
+
+  function fitLayout() {
+    if (!app || !charContainer) return;
+    var w = app.renderer.width;
+    var h = app.renderer.height;
+    if (bgSprite) {
+      var bs = Math.max(w / Math.max(1, bgSprite.texture.width), h / Math.max(1, bgSprite.texture.height));
+      bgSprite.scale.set(bs, bs);
+      bgSprite.x = w * 0.5;
+      bgSprite.y = h * 0.5;
+    }
+    // Bottom-aligned with comfortable headroom (~85% of stage height so upper twilight sky glows above her)
+    var targetH = h * 0.87;
+    var scale = targetH / Math.max(1, texH);
+    charContainer.scale.set(scale, scale);
+    charContainer.x = (w - texW * scale) * 0.5;
+    charContainer.y = h - texH * scale + 6;
+  }
+
+  function syncExpressionTexture() {
+    var want = 'gentle';
+    if (tapHappyTimer > 0 || state.mood === 'happy') want = 'active';
+    else if (state.mood === 'focus') want = 'focus';
+    else if (state.mode === 'silent') want = 'silent';
+    else if (state.mode === 'active') want = 'active';
+    if (!textures[want]) want = 'gentle';
+
+    if (want !== currentExpr && exprPlane && basePlane) {
+      // Snapshot current visible expression onto basePlane and cross-fade exprPlane in
+      basePlane.texture = textures[currentExpr] || textures.gentle;
+      exprPlane.texture = textures[want];
+      exprPlane.alpha = 0.0;
+      currentExpr = want;
+      exprBlend = 0.0;
+    }
+  }
+
+  function spawnTapSparkles(localX, localY) {
+    if (!burstLayer || state.reducedMotion) return;
+    for (var k = 0; k < 10; k++) {
+      var g = new window.PIXI.Graphics();
+      var r = 1.5 + Math.random() * 2.4;
+      g.beginFill(k % 2 === 0 ? 0xFFE3A6 : 0xF39B53, 0.9);
+      g.drawCircle(0, 0, r);
+      g.endFill();
+      g.x = localX + (Math.random() - 0.5) * 34;
+      g.y = localY + (Math.random() - 0.5) * 24;
+      var ang = -Math.PI * 0.5 + (Math.random() - 0.5) * 2.2;
+      var spd = 28 + Math.random() * 52;
+      burstLayer.addChild(g);
+      burstParticles.push({
+        gfx: g,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 15,
+        life: 0,
+        maxLife: 0.55 + Math.random() * 0.35
+      });
+    }
+  }
+
+  function initDustMotes() {
+    dustLayer = new window.PIXI.Container();
+    app.stage.addChild(dustLayer);
+    for (var i = 0; i < 22; i++) {
+      var g = new window.PIXI.Graphics();
+      var r = 1.0 + Math.random() * 2.2;
+      g.beginFill(0xFFD596, 0.22 + Math.random() * 0.36);
+      g.drawCircle(0, 0, r);
+      g.endFill();
+      g.x = Math.random() * app.renderer.width;
+      g.y = Math.random() * app.renderer.height;
+      dustLayer.addChild(g);
+      particles.push({
+        gfx: g,
+        phase: Math.random() * Math.PI * 2,
+        speedY: 5 + Math.random() * 11,
+        sway: 6 + Math.random() * 14,
+        baseAlpha: 0.25 + Math.random() * 0.45
+      });
+    }
+  }
+
+  function applyState(next) {
+    var prevMode = state.mode;
+    var prevMood = state.mood;
+    state = Object.assign({}, state, next || {});
+    syncExpressionTexture();
+
+    // Give a gentle organic motion impulse when switching modes so change feels immediately alive
+    if (!state.reducedMotion && (prevMode !== state.mode || prevMood !== state.mood)) {
+      if (state.mode === 'active' || state.mood === 'happy') {
+        headVZ += 0.32;
+        bodyBounceV -= 28;
+        hairVX += 42;
+      } else if (state.mode === 'silent') {
+        headVY += 0.14;
+      } else {
+        headVZ -= 0.16;
+      }
+    }
+  }
+
+  function triggerTap(area) {
+    tapHappyTimer = 2.4;
+    syncExpressionTexture();
+    if (!state.reducedMotion) {
+      var dir = (Math.random() > 0.5 ? 1 : -1);
+      headVZ += dir * 0.62;
+      headVY -= 0.24;
+      bodyBounceV -= 58;
+      shoulderLiftV -= 36;
+      hairVX -= dir * 85;
+      hairVY -= 32;
+      spawnTapSparkles(app.renderer.width * 0.56, app.renderer.height * 0.26);
+    }
+  }
+
+  function setPointer(nx, ny) {
+    pointerX = clamp(Number(nx) || 0, -1, 1);
+    pointerY = clamp(Number(ny) || 0, -1, 1);
+    pointerAge = 0;
+  }
+
+  function stepFrame(deltaFrames) {
+    if (!basePlane || !baseVerts || !weights) return;
+    var dt = clamp(deltaFrames / 60.0, 0.004, 0.05);
+    timeSec += dt;
+    pointerAge += dt;
+
+    if (tapHappyTimer > 0) {
+      tapHappyTimer = Math.max(0, tapHappyTimer - dt);
+      if (tapHappyTimer === 0) syncExpressionTexture();
+    }
+
+    // Smooth expression cross-fade
+    if (exprBlend < 1.0 && exprPlane) {
+      exprBlend = Math.min(1.0, exprBlend + dt * 4.2);
+      exprPlane.alpha = exprBlend * exprBlend * (3 - 2 * exprBlend);
+    }
+
+    // Mode motion tuning
+    var isSilent = state.mode === 'silent';
+    var isActive = state.mode === 'active';
+    var isFocus  = state.mood === 'focus';
+    var reduced  = !!state.reducedMotion;
+
+    var breathFreq = isFocus ? 0.24 : (isSilent ? 0.21 : (isActive ? 0.44 : 0.31));
+    var breathAmp  = reduced ? 0 : (isFocus ? 2.6 : (isSilent ? 2.2 : (isActive ? 5.6 : 3.8)));
+    var idleAmp    = reduced ? 0 : (isFocus ? 0.16 : (isSilent ? 0.14 : (isActive ? 0.55 : 0.32)));
+
+    // Organic asymmetric breathing curve (smooth inhale, soft exhale)
+    var bPhase = timeSec * breathFreq * Math.PI * 2;
+    var breath = Math.sin(bPhase) + 0.18 * Math.sin(bPhase * 2 - 0.6);
+
+    // Subtle organic idle gaze wander + smooth cursor tracking
+    var wanderX = Math.sin(timeSec * 0.53) * 0.45 + Math.sin(timeSec * 0.21 + 1.3) * 0.35;
+    var wanderY = Math.cos(timeSec * 0.41 + 0.7) * 0.35;
+    var trackWeight = (reduced || isSilent || isFocus) ? 0.12 : (pointerAge < 4.5 ? 0.85 : 0.25);
+
+    var targetHX = clamp(pointerX * trackWeight + wanderX * idleAmp, -1, 1);
+    var targetHY = clamp(pointerY * trackWeight + wanderY * idleAmp + (isSilent ? 0.25 : 0), -1, 1);
+    var targetHZ = clamp(targetHX * (isActive ? 0.36 : 0.22) + Math.sin(timeSec * (isActive ? 1.05 : 0.65)) * idleAmp * 0.35, -1, 1);
+
+    if (reduced) { targetHX = 0; targetHY = 0; targetHZ = 0; }
+
+    // 2nd-order spring-damper integration for Live2D-like weighted inertia
+    var kHead = isActive ? 34.0 : 22.0;
+    var dHead = isActive ? 7.8 : 7.0;
+    var prevHeadX = headX, prevHeadZ = headZ;
+    headVX += ((targetHX - headX) * kHead - headVX * dHead) * dt;
+    headVY += ((targetHY - headY) * kHead - headVY * dHead) * dt;
+    headVZ += ((targetHZ - headZ) * (kHead * 0.85) - headVZ * (dHead * 0.85)) * dt;
+    headX += headVX * dt;
+    headY += headVY * dt;
+    headZ += headVZ * dt;
+
+    // Eye tracking reacts faster than head turn (classic Live2D feel!)
+    var targetEX = clamp(pointerX * (trackWeight * 1.15) + wanderX * idleAmp * 0.6, -1, 1);
+    var targetEY = clamp(pointerY * (trackWeight * 0.95) + wanderY * idleAmp * 0.5, -1, 1);
+    eyeX = lerp(eyeX, reduced ? 0 : targetEX, clamp(dt * 12.0, 0, 1));
+    eyeY = lerp(eyeY, reduced ? 0 : targetEY, clamp(dt * 12.0, 0, 1));
+
+    // Tap bounce & shoulder lift springs
+    bodyBounceV += (-bodyBounce * 85.0 - bodyBounceV * 11.0) * dt;
+    bodyBounce += bodyBounceV * dt;
+    shoulderLiftV += (-shoulderLift * 70.0 - shoulderLiftV * 10.0) * dt;
+    shoulderLift += shoulderLiftV * dt;
+
+    // Hair pendulum spring physics driven by head motion + gentle twilight breeze
+    var headAccelX = (headX - prevHeadX) / dt;
+    var headAccelZ = (headZ - prevHeadZ) / dt;
+    var breeze = reduced ? 0 : (Math.sin(timeSec * 1.35) * (isActive ? 10.5 : (isSilent ? 2.5 : 5.8)) + Math.sin(timeSec * 2.6 + 1.1) * (isActive ? 4.5 : 2.0));
+    var hairDriveX = breeze - headAccelX * 14.0 - headAccelZ * 18.0;
+    hairVX += ((hairDriveX - hairX) * 18.0 - hairVX * 4.4) * dt;
+    hairVY += ((-bodyBounce * 0.45 - hairY) * 20.0 - hairVY * 4.8) * dt;
+    hairX += hairVX * dt;
+    hairY += hairVY * dt;
+
+    // Natural smooth blink curve (0 -> 1 -> 0 over 0.17s)
+    if (!reduced && textures.blink && blinkPlane) {
+      if (blinkPhase >= 0) {
+        blinkPhase += dt;
+        var dur = 0.17;
+        if (blinkPhase >= dur) {
+          blinkPhase = -1;
+          blinkPlane.alpha = 0;
+          blinkTimer = (isSilent ? 3.8 : 2.4) + Math.random() * 3.0;
+        } else {
+          var p = blinkPhase / dur;
+          var curve = p < 0.45 ? (p / 0.45) : (1.0 - (p - 0.45) / 0.55);
+          blinkPlane.alpha = clamp(curve * curve * (3 - 2 * curve), 0, 1);
+        }
+      } else {
+        blinkTimer -= dt;
+        if (blinkTimer <= 0 && !state.speaking) {
+          blinkPhase = 0;
+        }
+      }
+    } else if (blinkPlane) {
+      blinkPlane.alpha = 0;
+    }
+
+    // Smooth speech lip-sync while streaming
+    if (talkPlane && textures.talk) {
+      if (state.speaking && !reduced) {
+        mouthPhase += dt * 13.5;
+        var wave = 0.5 + 0.5 * Math.sin(mouthPhase) * (0.65 + 0.35 * Math.sin(mouthPhase * 0.43 + 0.9));
+        mouthLevel = lerp(mouthLevel, clamp(wave, 0, 1), clamp(dt * 24, 0, 1));
+      } else {
+        mouthLevel = lerp(mouthLevel, 0, clamp(dt * 16, 0, 1));
+      }
+      talkPlane.alpha = mouthLevel > 0.02 ? mouthLevel : 0;
+    }
+
+    // Deform 36x44 WebGL vertex buffer!
+    var posBuf = basePlane.geometry.getBuffer('aVertexPosition');
+    var verts = posBuf.data;
+    var count = SEG_X * SEG_Y;
+
+    var pivotX = LANDMARKS.neckU * texW;
+    var pivotY = LANDMARKS.neckV * texH;
+    var rollRad = headZ * (isActive ? 0.105 : 0.072);
+    var cosR = Math.cos(rollRad), sinR = Math.sin(rollRad);
+
+    for (var n = 0; n < count; n++) {
+      var bx = baseVerts[n * 2];
+      var by = baseVerts[n * 2 + 1];
+      var u = weights.uArr[n];
+      var v = weights.vArr[n];
+
+      var dx = 0, dy = 0;
+
+      // 1. Head rotation around neck pivot + pseudo-3D perspective turn/pitch
+      var hw = weights.head[n];
+      if (hw > 0.001) {
+        var rx = bx - pivotX;
+        var ry = by - pivotY;
+        var rotX = rx * cosR - ry * sinR - rx;
+        var rotY = rx * sinR + ry * cosR - ry;
+        dx += rotX * hw;
+        dy += rotY * hw;
+
+        // 3D yaw & pitch shift (face shifts more than ears/crown)
+        var fd = weights.faceDepth[n];
+        dx += headX * (10.0 * hw + 17.0 * fd);
+        dy += headY * (6.5 * hw + 12.5 * fd);
+
+        // Subtle 3D horizontal foreshortening across head width
+        dx += (u - 0.50) * (-Math.abs(headX) * 14.0 * hw);
+      }
+
+      // 2. Real eye pupil gaze shift inside eye sockets
+      var ew = weights.lEye[n] + weights.rEye[n];
+      if (ew > 0.01) {
+        dx += eyeX * 6.8 * ew;
+        dy += eyeY * 4.4 * ew;
+      }
+
+      // 3. Chest & shoulder anatomical breathing + tap shoulder lift
+      var cw = weights.chest[n];
+      if (cw > 0.001) {
+        dy += (-breath * breathAmp + shoulderLift * 0.45) * cw;
+        dx += (u - 0.50) * (breath * breathAmp * 1.45) * cw;
+      }
+
+      // 4. Whole upper-body gentle breathing follow-through + tap bounce (waist grounded)
+      var upperMask = 1.0 - smoothstep(0.68, 0.99, v);
+      dy += (-breath * (breathAmp * 0.65) + bodyBounce * 0.55) * upperMask;
+      dx += headX * 5.0 * upperMask * (1.0 - hw);
+
+      // 5. Flowing side hair pendulum sway + micro-ripple
+      var hs = weights.hairSide[n];
+      if (hs > 0.001) {
+        var ht = weights.hairTip[n];
+        var waveHair = reduced ? 0 : Math.sin(timeSec * (isActive ? 2.8 : 1.9) + v * 6.5 + (u < 0.5 ? 0 : 1.4)) * (isActive ? 5.2 : 2.8);
+        dx += (hairX * (0.45 + 1.15 * ht) + waveHair * ht) * hs;
+        dy += (hairY * 0.35 + Math.abs(hairX) * 0.14 * ht) * hs;
+      }
+
+      // 6. Daisy hair ornament & ribbon secondary bounce
+      var ow = weights.ornament[n];
+      if (ow > 0.005) {
+        dx += hairX * 0.22 * ow;
+        dy += hairY * 0.25 * ow;
+      }
+
+      // 7. Lower dress & sash gentle sway
+      var sw = weights.skirt[n];
+      if (sw > 0.005) {
+        dx += hairX * 0.16 * sw;
+      }
+
+      verts[n * 2] = bx + dx;
+      verts[n * 2 + 1] = by + dy;
+    }
+
+    posBuf.update();
+
+    // Share the exact same live deformed vertex coordinates with overlay expression/blink/talk planes!
+    if (exprPlane) {
+      var eb = exprPlane.geometry.getBuffer('aVertexPosition');
+      eb.data.set(verts);
+      eb.update();
+    }
+    if (blinkPlane && blinkPlane.alpha > 0.005) {
+      var bb = blinkPlane.geometry.getBuffer('aVertexPosition');
+      bb.data.set(verts);
+      bb.update();
+    }
+    if (talkPlane && talkPlane.alpha > 0.005) {
+      var tb = talkPlane.geometry.getBuffer('aVertexPosition');
+      tb.data.set(verts);
+      tb.update();
+    }
+
+    // Update warm twilight background dust motes
+    var dustSpeed = reduced ? 0 : (isFocus ? 0.15 : (isSilent ? 0.22 : (isActive ? 1.45 : 0.85)));
+    var w = app.renderer.width, h = app.renderer.height;
+    for (var p = 0; p < particles.length; p++) {
+      var pt = particles[p];
+      if (dustSpeed > 0) {
+        pt.gfx.y -= pt.speedY * dustSpeed * dt;
+        pt.gfx.x += Math.sin(timeSec * 0.9 + pt.phase) * pt.sway * dustSpeed * dt;
+        if (pt.gfx.y < -8) { pt.gfx.y = h + 8; pt.gfx.x = Math.random() * w; }
+      }
+      pt.gfx.alpha = pt.baseAlpha * (isSilent ? 0.45 : (isActive ? 1.15 : 0.8));
+    }
+
+    // Update tap sparkle bursts
+    for (var b = burstParticles.length - 1; b >= 0; b--) {
+      var bp = burstParticles[b];
+      bp.life += dt;
+      if (bp.life >= bp.maxLife) {
+        burstLayer.removeChild(bp.gfx);
+        bp.gfx.destroy();
+        burstParticles.splice(b, 1);
+      } else {
+        bp.gfx.x += bp.vx * dt;
+        bp.gfx.y += bp.vy * dt;
+        bp.vy += 65 * dt;
+        bp.gfx.alpha = 1.0 - (bp.life / bp.maxLife);
+      }
+    }
+  }
+
+  function loadTexture(url) {
+    return new Promise(function (resolve) {
+      var img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = function () { resolve(window.PIXI.Texture.from(img)); };
+      img.onerror = function () { resolve(null); };
+      img.src = url;
+    });
+  }
+
+  async function init(options) {
+    try {
+      if (!window.PIXI) throw new Error('PixiJS not loaded');
+      app = new window.PIXI.Application({
+        resizeTo: window,
+        backgroundAlpha: 0,
+        transparent: true,
+        antialias: true,
+        autoDensity: true,
+        resolution: Math.min(window.devicePixelRatio || 1, 2)
+      });
+      document.body.appendChild(app.view);
+
+      // Optional custom scenic wallpaper behind Claude
+      if (options && options.wallpaperUrl) {
+        var bgTex = await loadTexture(options.wallpaperUrl);
+        if (bgTex) {
+          bgSprite = new window.PIXI.Sprite(bgTex);
+          bgSprite.anchor.set(0.5, 0.5);
+          bgSprite.alpha = 0.88;
+          app.stage.addChild(bgSprite);
+        }
+      }
+
+      initDustMotes();
+
+      var baseUrl = (options && options.baseUrl) || 'https://echo.claude/';
+      var names = ['gentle', 'blink', 'talk', 'silent', 'active', 'focus'];
+      var loaded = await Promise.all(names.map(function (n) { return loadTexture(baseUrl + n + '.png'); }));
+      for (var i = 0; i < names.length; i++) {
+        if (loaded[i]) textures[names[i]] = loaded[i];
+      }
+      if (!textures.gentle) throw new Error('Claude gentle.png failed to load');
+
+      texW = textures.gentle.width || 860;
+      texH = textures.gentle.height || 1088;
+      precomputeWeights();
+
+      charContainer = new window.PIXI.Container();
+      basePlane  = new window.PIXI.SimplePlane(textures.gentle, SEG_X, SEG_Y);
+      exprPlane  = new window.PIXI.SimplePlane(textures.gentle, SEG_X, SEG_Y);
+      blinkPlane = new window.PIXI.SimplePlane(textures.blink || textures.gentle, SEG_X, SEG_Y);
+      talkPlane  = new window.PIXI.SimplePlane(textures.talk  || textures.gentle, SEG_X, SEG_Y);
+      exprPlane.alpha = 1.0;
+      blinkPlane.alpha = 0.0;
+      talkPlane.alpha = 0.0;
+
+      // Capture rest vertex positions
+      var restBuf = basePlane.geometry.getBuffer('aVertexPosition').data;
+      baseVerts = new Float32Array(restBuf.length);
+      baseVerts.set(restBuf);
+
+      charContainer.addChild(basePlane);
+      charContainer.addChild(exprPlane);
+      charContainer.addChild(talkPlane);
+      charContainer.addChild(blinkPlane);
+      app.stage.addChild(charContainer);
+
+      burstLayer = new window.PIXI.Container();
+      app.stage.addChild(burstLayer);
+
+      fitLayout();
+      window.addEventListener('resize', fitLayout);
+
+      window.addEventListener('pointermove', function (e) {
+        var nx = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2.0;
+        var ny = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2.0;
+        setPointer(nx, ny);
+      });
+
+      app.view.addEventListener('pointerdown', function (e) {
+        var rect = app.view.getBoundingClientRect();
+        var relY = (e.clientY - rect.top) / Math.max(1, rect.height);
+        var area = relY < 0.36 ? 'head' : 'body';
+        triggerTap(area);
+        postHost({ type: 'tap', area: area });
+      });
+
+      if (options && options.initialState) {
+        applyState(options.initialState);
+      }
+
+      app.ticker.add(stepFrame);
+      postHost({ type: 'ready' });
+    } catch (err) {
+      postHost({ type: 'error', message: err && err.message ? err.message : String(err) });
+    }
+  }
+
+  async function setWallpaper(url) {
+    if (!app) return;
+    if (bgSprite) {
+      app.stage.removeChild(bgSprite);
+      bgSprite.destroy();
+      bgSprite = null;
+    }
+    if (!url) return;
+    var bgTex = await loadTexture(url);
+    if (bgTex) {
+      bgSprite = new window.PIXI.Sprite(bgTex);
+      bgSprite.anchor.set(0.5, 0.5);
+      bgSprite.alpha = 0.88;
+      app.stage.addChildAt(bgSprite, 0);
+      fitLayout();
+    }
+  }
+
+  window.echoRig = {
+    init: init,
+    setState: applyState,
+    setPointer: setPointer,
+    setWallpaper: setWallpaper,
+    tap: triggerTap
+  };
+  postHost({ type: 'boot' });
+})();
+</script>
+</body>
+</html>

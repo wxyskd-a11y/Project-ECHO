@@ -72,6 +72,9 @@ Add-BackgroundOption '选择本机图片…' {
         try {
             $bg.CustomWallpaper=$true
             $poster.Source=Read-Backdrop $dialog.FileName
+            if (Get-Command Set-Live2DCustomWallpaper -ErrorAction SilentlyContinue) {
+                Set-Live2DCustomWallpaper $dialog.FileName
+            }
             Update-Backdrop
         } catch {[void][Windows.MessageBox]::Show($window,'图片无法打开，请尝试其他文件。','Project ECHO')}
     }

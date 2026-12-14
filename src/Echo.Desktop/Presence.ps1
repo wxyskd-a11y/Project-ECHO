@@ -175,7 +175,9 @@ $portraitPanel.Add_MouseLeftButtonUp({
     Invoke-CompanionStageTap 'body'
 })
 
-if ((Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) -and $claudeLive.Assets.Ready) {
+if ((Get-Variable -Name live2d -ErrorAction SilentlyContinue) -and $live2d.RigReady) {
+    Add-BackgroundOption 'Claude 动态网格（60fps）' { [void](Enable-ClaudeWebGLRig $true); Sync-CompanionPresence }
+} elseif ((Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) -and $claudeLive.Assets.Ready) {
     Add-BackgroundOption 'Claude 2.5D 动态立绘' { [void](Enable-ClaudeLiveStage $true); Sync-CompanionPresence }
 }
 if ($live2d.Assets.Ready) {
