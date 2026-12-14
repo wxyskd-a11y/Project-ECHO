@@ -146,7 +146,7 @@
       app.stage.addChild(flower);
       app.ticker.add(() => {
         if (flower.visible || (controller && controller.bloomTime)) {
-          EchoCubism.sunflower(flower,model,controller && controller.bloomTime,config.Palm,app.screen);
+          EchoCubism.sunflower(flower,model,controller && controller.bloomTime,config.Palm,app.screen,config.PalmTip);
         }
       });
 

@@ -3,6 +3,7 @@ $live2d=@{
     Assets=Find-EchoLive2DAssets (Join-Path $PSScriptRoot '..\..\runtime')
     RigReady=$false
     Palm=''
+    PalmTip=-1
     StageError=''
     Kind='claude-rig' # 'claude-rig' or 'cubism'
     Control=$null
@@ -47,6 +48,7 @@ if ($live2d.Assets.Ready -and @($live2d.Assets.Models | Where-Object RelativeUrl
             $bundle=Get-Content -LiteralPath $marker -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
             $live2d.CubismClaude=($bundle.version -eq 1)
             if ($bundle.PSObject.Properties['palm']) { $live2d.Palm=[string]$bundle.palm }
+            if ($bundle.PSObject.Properties['palmTip'] -and $bundle.palmTip -is [ValueType]) { $live2d.PalmTip=[int]$bundle.palmTip }
         } catch { $live2d.CubismClaude=$false }
     }
 }
@@ -54,7 +56,7 @@ function Test-ClaudeCubism {
     return $live2d.CubismClaude -and $live2d.Kind -eq 'cubism' -and $live2d.Assets.ModelName -eq 'Claude'
 }
 function Get-StageConfig {
-    if (Test-ClaudeCubism) { return @{EchoClaude=$true;Palm=$live2d.Palm;Full=$live2d.ShowFull;Motion=$live2d.Motion} }
+    if (Test-ClaudeCubism) { return @{EchoClaude=$true;Palm=$live2d.Palm;PalmTip=$live2d.PalmTip;Full=$live2d.ShowFull;Motion=$live2d.Motion} }
     return $live2d.Assets.Config
 }
 
