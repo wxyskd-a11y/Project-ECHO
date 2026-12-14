@@ -102,6 +102,7 @@ function Add-TurnView($Turn) {
     $line.LineHeight=32
     $line.Margin=[Windows.Thickness]::new(0,0,15,22)
     $line.ToolTip=$Turn.Author
+    $Turn.BodyView=$line
     if ($Turn.Mine) {
         $bubble=[Windows.Controls.Border]::new()
         $bubble.Background=[Windows.Media.BrushConverter]::new().ConvertFromString('#382C22')
@@ -117,19 +118,49 @@ function Add-TurnView($Turn) {
         $bubble.Child=$line
         [void](Get-DeskPart Messages).Children.Add($bubble)
     }else{
+        $header=[Windows.Controls.Grid]::new()
+        $header.Margin=[Windows.Thickness]::new(0,0,15,7)
+        $left=[Windows.Controls.StackPanel]::new()
+        $left.Orientation='Horizontal'
         $label=[Windows.Controls.TextBlock]::new()
         $label.Foreground=$lounge.Resources['Gold']
         $label.FontFamily=$lounge.Resources['Reading']
         $label.FontSize=14
+        $label.VerticalAlignment='Center'
         $label.Text="✦  $($Turn.Author)"
-        $label.Margin=[Windows.Thickness]::new(0,0,0,7)
-        [void](Get-DeskPart Messages).Children.Add($label)
+        [void]$left.Children.Add($label)
+        if ($Turn.Meta) {
+            $meta=[Windows.Controls.TextBlock]::new()
+            $meta.Foreground=$lounge.Resources['Faded']
+            $meta.FontFamily=[Windows.Media.FontFamily]::new('Consolas')
+            $meta.FontSize=11
+            $meta.VerticalAlignment='Center'
+            $meta.Margin=[Windows.Thickness]::new(10,1,0,0)
+            $meta.Text="·  $($Turn.Meta)"
+            [void]$left.Children.Add($meta)
+        }
+        [void]$header.Children.Add($left)
+        $copy=[Windows.Controls.Button]::new()
+        $copy.Content='复制'
+        $copy.ToolTip='复制这条回复'
+        $copy.HorizontalAlignment='Right'
+        $copy.VerticalAlignment='Center'
+        $copy.FontSize=11
+        $copy.Foreground=$lounge.Resources['Faded']
+        $copy.Padding=[Windows.Thickness]::new(8,2,8,2)
+        $copy.Tag=$Turn
+        $copy.Add_Click({
+            Copy-EchoText $this.Tag.Text
+            $this.Content='已复制'
+        })
+        [void]$header.Children.Add($copy)
+        [void](Get-DeskPart Messages).Children.Add($header)
         [void](Get-DeskPart Messages).Children.Add($line)
     }
 }
-function Add-ConversationTurn([string]$Text,[bool]$Mine) {
+function Add-ConversationTurn([string]$Text,[bool]$Mine,[string]$Meta='') {
     $item=$book.Items[$book.Index]
-    $turn=[pscustomobject]@{Text=$Text; Mine=$Mine; Author=$(if ($Mine){'我'}else{$state.Persona.name})}
+    $turn=[pscustomobject]@{Text=$Text; Mine=$Mine; Author=$(if ($Mine){'我'}else{$state.Persona.name}); Meta=$Meta; BodyView=$null}
     if (!$item.Turns.Count) { $item.Title=($Text -replace '\s+',' ').Trim() }
     [void]$item.Turns.Add($turn)
     (Get-DeskPart Welcome).Visibility='Collapsed'
@@ -160,7 +191,7 @@ function New-Conversation {
         Select-Conversation $book.Index
         return
     }
-    $i=$book.Items.Add([pscustomobject]@{Title='新对话'; Draft=''; Pending=$null; Context=[Collections.ArrayList]::new(); Turns=[Collections.ArrayList]::new()})
+    $i=$book.Items.Add([pscustomobject]@{Title='新对话'; Draft=''; Pending=$null; LastPrompt=''; LastSucceeded=$false; LastElapsedMs=$null; Context=[Collections.ArrayList]::new(); Turns=[Collections.ArrayList]::new()})
     Select-Conversation $i
 }
 function Open-Sessions {

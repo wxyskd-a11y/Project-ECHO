@@ -1,4 +1,4 @@
-﻿# OpenAI-compatible, non-streaming Chat Completions. No WPF dependency.
+﻿# OpenAI-compatible Chat Completions (SSE streaming with non-streaming fallback). No WPF dependency.
 Add-Type -AssemblyName System.Net.Http
 if ([int][Net.ServicePointManager]::SecurityProtocol -ne 0) {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
@@ -20,13 +20,63 @@ function Resolve-EchoEndpoint([string]$Address) {
     return $url
 }
 
-function New-EchoProfile([string]$Address,[string]$Model,[bool]$Enabled) {
+function Resolve-EchoTemperature($Value) {
+    if ($null -eq $Value) { return $null }
+    $text=[string]$Value
+    if (!$text.Trim()) { return $null }
+    $parsed=0.0
+    if (![double]::TryParse($text.Trim(),[Globalization.NumberStyles]::Float,[Globalization.CultureInfo]::InvariantCulture,[ref]$parsed) -or
+        [double]::IsNaN($parsed) -or [double]::IsInfinity($parsed) -or $parsed -lt 0 -or $parsed -gt 2) {
+        throw '温度请填写 0 到 2 之间的数字，或留空使用默认。'
+    }
+    return [Math]::Round($parsed,3)
+}
+
+function Resolve-EchoTimeoutSec($Value) {
+    if ($null -eq $Value -or !([string]$Value).Trim()) { return 60 }
+    $parsed=0
+    if (![int]::TryParse(([string]$Value).Trim(),[ref]$parsed) -or $parsed -lt 10 -or $parsed -gt 300) {
+        throw '超时请填写 10 到 300 之间的整数（秒）。'
+    }
+    return $parsed
+}
+
+function New-EchoProfile {
+    param(
+        [string]$Address='',
+        [string]$Model='',
+        [bool]$Enabled=$false,
+        [bool]$Stream=$true,
+        [string]$SystemPrompt='',
+        $Temperature=$null,
+        $TimeoutSec=60,
+        [string]$Name=''
+    )
     $endpoint=Resolve-EchoEndpoint $Address
-    $name=$Model.Trim()
-    if (!$name -or $name.Length -gt 160 -or $name -match '[\x00-\x1f]') {
+    $modelName=$Model.Trim()
+    if (!$modelName -or $modelName.Length -gt 160 -or $modelName -match '[\x00-\x1f]') {
         throw '请填写服务商提供的模型 ID，最多 160 个字符。'
     }
-    return [pscustomobject]@{ Endpoint=$endpoint; Model=$name; Enabled=$Enabled }
+    $prompt=if ($null -eq $SystemPrompt) {''} else {$SystemPrompt.Trim()}
+    if ($prompt.Length -gt 4000) {
+        throw '系统提示词最多 4000 个字符。'
+    }
+    $temp=Resolve-EchoTemperature $Temperature
+    $timeout=Resolve-EchoTimeoutSec $TimeoutSec
+    $label=if ($null -eq $Name) {''} else {$Name.Trim()}
+    if ($label.Length -gt 60 -or $label -match '[\x00-\x1f]') {
+        throw '预设名称最多 60 个字符且不能包含控制字符。'
+    }
+    return [pscustomobject]@{
+        Name=$label
+        Endpoint=$endpoint
+        Model=$modelName
+        Enabled=$Enabled
+        Stream=$Stream
+        SystemPrompt=$prompt
+        Temperature=$temp
+        TimeoutSec=$timeout
+    }
 }
 
 function New-EchoClient {
@@ -36,12 +86,17 @@ function New-EchoClient {
     $handler.AutomaticDecompression=[Net.DecompressionMethods]::GZip -bor [Net.DecompressionMethods]::Deflate
     $client=[Net.Http.HttpClient]::new($handler)
     $client.Timeout=[Threading.Timeout]::InfiniteTimeSpan
-    $client.MaxResponseContentBufferSize=1048576
+    $client.MaxResponseContentBufferSize=2097152
     return $client
 }
 
-function New-EchoMessages($Persona,[string]$Text,$Context) {
-    $system="你是 Project ECHO 中的桌面陪伴角色 $($Persona.name)。用用户使用的语言自然、简洁地回答。讲解学习问题时循序渐进。没有系统操作能力，不要声称已经执行设备操作。"
+function Get-EchoDefaultSystemPrompt($Persona) {
+    return "你是 Project ECHO 中的桌面陪伴角色 $($Persona.name)。用用户使用的语言自然、简洁地回答。讲解学习问题时循序渐进。没有系统操作能力，不要声称已经执行设备操作。"
+}
+
+function New-EchoMessages($Persona,[string]$Text,$Context,[string]$SystemPrompt='') {
+    $custom=if ($null -eq $SystemPrompt) {''} else {$SystemPrompt.Trim()}
+    $system=if ($custom) { $custom.Replace('{persona}',$Persona.name) } else { Get-EchoDefaultSystemPrompt $Persona }
     $messages=@([ordered]@{role='system';content=$system})
     $history=@()
     $remaining=12000
@@ -56,23 +111,36 @@ function New-EchoMessages($Persona,[string]$Text,$Context) {
 }
 
 function Start-EchoRequest {
-    param($Client,$Profile,[string]$Key,[object[]]$Messages,[int]$TimeoutMs=60000)
+    param($Client,$Profile,[string]$Key,[object[]]$Messages,[int]$TimeoutMs=0,[switch]$NoStream)
     $endpoint=Resolve-EchoEndpoint $Profile.Endpoint
-    $Key=$Key.Trim()
+    $Key=if ($null -eq $Key) {''} else {$Key.Trim()}
     if (!$Key -and !([uri]$endpoint).IsLoopback) {throw '远程服务需要 API 密钥。'}
     if ($Key -match '[^\x21-\x7e]') {throw '密钥中含有空格或无效字符。'}
-    $body=[ordered]@{model=$Profile.Model; messages=$Messages; stream=$false} | ConvertTo-Json -Depth 6 -Compress
+    $useStream=(!$NoStream) -and ($Profile.PSObject.Properties['Stream'] -and $Profile.Stream -eq $true)
+    $limit=if ($TimeoutMs -gt 0) { $TimeoutMs } elseif ($Profile.PSObject.Properties['TimeoutSec'] -and $Profile.TimeoutSec -gt 0) { [int]$Profile.TimeoutSec * 1000 } else { 60000 }
+    $payload=[ordered]@{model=$Profile.Model; messages=$Messages; stream=$useStream}
+    if ($Profile.PSObject.Properties['Temperature'] -and $null -ne $Profile.Temperature) {
+        $payload['temperature']=[double]$Profile.Temperature
+    }
+    $body=$payload | ConvertTo-Json -Depth 6 -Compress
     $request=[Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Post,$endpoint)
     $cancel=[Threading.CancellationTokenSource]::new()
     try {
+        if ($useStream) {
+            $request.Headers.Accept.Add([Net.Http.Headers.MediaTypeWithQualityHeaderValue]::new('text/event-stream'))
+        }
         $request.Headers.Accept.Add([Net.Http.Headers.MediaTypeWithQualityHeaderValue]::new('application/json'))
         [void]$request.Headers.UserAgent.TryParseAdd('Project-ECHO/1.0')
         if ($Key) { $request.Headers.Authorization=[Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer',$Key) }
         $request.Content=[Net.Http.StringContent]::new($body,[Text.Encoding]::UTF8,'application/json')
-        $cancel.CancelAfter($TimeoutMs)
-        # ResponseContentRead buffers the response asynchronously before the UI polls it.
-        $task=$Client.SendAsync($request,[Net.Http.HttpCompletionOption]::ResponseContentRead,$cancel.Token)
-        return [pscustomobject]@{ Task=$task; Cancel=$cancel; Request=$request; Timer=[Diagnostics.Stopwatch]::StartNew(); Limit=$TimeoutMs }
+        $cancel.CancelAfter($limit)
+        $completion=if ($useStream) {[Net.Http.HttpCompletionOption]::ResponseHeadersRead} else {[Net.Http.HttpCompletionOption]::ResponseContentRead}
+        $task=$Client.SendAsync($request,$completion,$cancel.Token)
+        return [pscustomobject]@{
+            Task=$task; Cancel=$cancel; Request=$request; Timer=[Diagnostics.Stopwatch]::StartNew(); Limit=$limit
+            Stream=$useStream; Response=$null; BodyStream=$null; Reader=$null; LineTask=$null; ReadTask=$null
+            IsSSE=$false; Buffer=[Text.StringBuilder]::new(); Closed=$false
+        }
     } catch {
         $cancel.Dispose()
         $request.Dispose()
@@ -81,15 +149,25 @@ function Start-EchoRequest {
 }
 
 function Close-EchoRequest($Job) {
-    if (!$Job.Task.IsCompleted) { $Job.Cancel.Cancel() }
-    if ($Job.Task.Status -eq 'RanToCompletion') { $Job.Task.Result.Dispose() }
-    $Job.Request.Dispose()
-    $Job.Cancel.Dispose()
+    if (!$Job -or $Job.Closed) { return }
+    $Job.Closed=$true
+    try { if (!$Job.Cancel.IsCancellationRequested) { $Job.Cancel.Cancel() } } catch {}
+    try { if ($Job.Reader) { $Job.Reader.Dispose() } } catch {}
+    try { if ($Job.BodyStream) { $Job.BodyStream.Dispose() } } catch {}
+    try {
+        if ($Job.Response) { $Job.Response.Dispose() }
+        elseif ($Job.Task.Status -eq 'RanToCompletion') { $Job.Task.Result.Dispose() }
+    } catch {}
+    try { $Job.Request.Dispose() } catch {}
+    try { $Job.Cancel.Dispose() } catch {}
 }
 
-function Get-EchoMessageText($Content) {
-    if ($Content -is [string]) { return $Content.Trim() }
-    if ($Content -is [System.Collections.IEnumerable]) {
+function Get-EchoMessageText {
+    param($Content,[switch]$Raw)
+    $text=''
+    if ($Content -is [string]) {
+        $text=$Content
+    } elseif ($Content -is [System.Collections.IEnumerable]) {
         $parts=[Collections.Generic.List[string]]::new()
         foreach ($part in $Content) {
             if ($part -is [string]) {
@@ -101,44 +179,176 @@ function Get-EchoMessageText($Content) {
                 }
             }
         }
-        return ($parts -join '').Trim()
+        $text=$parts -join ''
+    }
+    if ($Raw) { return $text }
+    return $text.Trim()
+}
+
+function Get-EchoStreamDelta([string]$Payload) {
+    if (!$Payload -or $Payload -eq '[DONE]') { return '' }
+    try { $obj=$Payload | ConvertFrom-Json -ErrorAction Stop } catch { return '' }
+    if (!$obj -or !$obj.PSObject.Properties['choices']) { return '' }
+    $choices=@($obj.choices)
+    if ($choices.Count -eq 0 -or !$choices[0]) { return '' }
+    $first=$choices[0]
+    if ($first.PSObject.Properties['delta'] -and $first.delta -and $first.delta.PSObject.Properties['content']) {
+        return Get-EchoMessageText $first.delta.content -Raw
+    }
+    if ($first.PSObject.Properties['message'] -and $first.message -and $first.message.PSObject.Properties['content']) {
+        return Get-EchoMessageText $first.message.content -Raw
     }
     return ''
 }
 
-function Read-EchoResult($Job) {
-    $result=[pscustomobject]@{OK=$false; Text=''}
-    if ($Job.Cancel.IsCancellationRequested -or (!$Job.Task.IsCompleted -and $Job.Timer.ElapsedMilliseconds -ge $Job.Limit)) {
-        $result.Text='请求超时。请稍后重试或更换服务。'
-    } elseif (!$Job.Task.IsCompleted) {
-        return $null
-    } elseif ($Job.Task.Status -ne 'RanToCompletion') {
-        $result.Text='连接失败。请检查地址、网络和服务可用性。'
-    } else {
-        $response=$Job.Task.Result
-        $status=[int]$response.StatusCode
-        if (!$response.IsSuccessStatusCode) {
-            $detail=switch ($status) {
-                { $_ -ge 300 -and $_ -lt 400 } {'地址发生重定向，请填写最终的 HTTPS 接口地址。'}
-                400 {'请检查模型名与请求格式。'}
-                401 {'请检查 API 密钥。'}
-                403 {'请检查密钥权限及模型访问权限。'}
-                404 {'请检查 API 路径或模型名。'}
-                429 {'请求过多或额度不足，请稍后再试。'}
-                { $_ -ge 500 -and $_ -lt 600 } {'服务端暂时异常，请稍后重试。'}
-                default {'请检查服务配置。'}
+function ConvertFrom-EchoRawBody([string]$Raw) {
+    $clean=$Raw.TrimStart([char]0xFEFF)
+    try {
+        $parsed=$clean | ConvertFrom-Json -ErrorAction Stop
+        if ($parsed -and $parsed.PSObject.Properties['choices']) {
+            $choices=@($parsed.choices)
+            if ($choices.Count -gt 0 -and $choices[0] -and $choices[0].PSObject.Properties['message'] -and $choices[0].message.PSObject.Properties['content']) {
+                return Get-EchoMessageText $choices[0].message.content
             }
-            $result.Text="HTTP $status · $detail"
-        } else {
+        }
+    } catch {}
+    if ($clean -match '(?m)^\s*data:') {
+        $sb=[Text.StringBuilder]::new()
+        foreach ($line in ($clean -split '\r?\n')) {
+            if ($line.StartsWith('data:')) {
+                $chunk=$line.Substring(5).Trim()
+                if ($chunk -eq '[DONE]') { break }
+                $delta=Get-EchoStreamDelta $chunk
+                if ($delta) { [void]$sb.Append($delta) }
+            }
+        }
+        return $sb.ToString().Trim()
+    }
+    return ''
+}
+
+function Format-EchoHttpError([int]$Status) {
+    $detail=switch ($Status) {
+        { $_ -ge 300 -and $_ -lt 400 } {'地址发生重定向，请填写最终的 HTTPS 接口地址。'}
+        400 {'请检查模型名与请求格式。'}
+        401 {'请检查 API 密钥。'}
+        403 {'请检查密钥权限及模型访问权限。'}
+        404 {'请检查 API 路径或模型名。'}
+        429 {'请求过多或额度不足，请稍后再试。'}
+        { $_ -ge 500 -and $_ -lt 600 } {'服务端暂时异常，请稍后重试。'}
+        default {'请检查服务配置。'}
+    }
+    return "HTTP $Status · $detail"
+}
+
+function Read-EchoResult($Job) {
+    $elapsed=[int]$Job.Timer.ElapsedMilliseconds
+    $timedOut=$Job.Cancel.IsCancellationRequested -or ($elapsed -ge $Job.Limit)
+
+    # Phase 1: Wait for HTTP response headers / initial task completion.
+    if (!$Job.Response) {
+        if ($timedOut -and (!$Job.Task.IsCompleted -or $Job.Task.Status -eq 'Canceled')) {
+            Close-EchoRequest $Job
+            return [pscustomobject]@{Done=$true; OK=$false; Text='请求超时。请稍后重试或更换服务。'; ElapsedMs=$elapsed}
+        }
+        if (!$Job.Task.IsCompleted) { return $null }
+        if ($Job.Task.Status -ne 'RanToCompletion') {
+            Close-EchoRequest $Job
+            $msg=if ($timedOut -or $Job.Task.Status -eq 'Canceled') {'请求超时。请稍后重试或更换服务。'} else {'连接失败。请检查地址、网络和服务可用性。'}
+            return [pscustomobject]@{Done=$true; OK=$false; Text=$msg; ElapsedMs=$elapsed}
+        }
+        $Job.Response=$Job.Task.Result
+        $status=[int]$Job.Response.StatusCode
+        if (!$Job.Response.IsSuccessStatusCode) {
+            Close-EchoRequest $Job
+            return [pscustomobject]@{Done=$true; OK=$false; Text=(Format-EchoHttpError $status); ElapsedMs=$elapsed}
+        }
+        $mediaType=if ($Job.Response.Content -and $Job.Response.Content.Headers.ContentType) { [string]$Job.Response.Content.Headers.ContentType.MediaType } else { '' }
+        if ($Job.Stream -and ($mediaType -match 'text/event-stream')) {
             try {
-                $raw=[Text.Encoding]::UTF8.GetString($response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()).TrimStart([char]0xFEFF)
-                $value=Get-EchoMessageText (($raw | ConvertFrom-Json -ErrorAction Stop).choices[0].message.content)
-                if (!$value -or $value.Length -gt 64000) {throw 'Invalid content'}
-                $result.Text=$value
-                $result.OK=$true
-            } catch { $result.Text='回复格式异常，请确认服务兼容 Chat Completions 并返回文本。' }
+                $Job.IsSSE=$true
+                $Job.BodyStream=$Job.Response.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
+                $Job.Reader=[IO.StreamReader]::new($Job.BodyStream,[Text.Encoding]::UTF8)
+                $Job.LineTask=$Job.Reader.ReadLineAsync()
+            } catch {
+                Close-EchoRequest $Job
+                return [pscustomobject]@{Done=$true; OK=$false; Text='读取流式响应失败，请重试或关闭流式输出。'; ElapsedMs=$elapsed}
+            }
+        } else {
+            $Job.ReadTask=$Job.Response.Content.ReadAsByteArrayAsync()
         }
     }
-    Close-EchoRequest $Job
-    return $result
+
+    # Phase 2A: Non-SSE response body read (includes non-streaming fallback when provider returns JSON).
+    if (!$Job.IsSSE) {
+        if ($timedOut -and (!$Job.ReadTask.IsCompleted -or $Job.ReadTask.Status -eq 'Canceled')) {
+            Close-EchoRequest $Job
+            return [pscustomobject]@{Done=$true; OK=$false; Text='请求超时。请稍后重试或更换服务。'; ElapsedMs=$elapsed}
+        }
+        if (!$Job.ReadTask.IsCompleted) { return $null }
+        if ($Job.ReadTask.Status -ne 'RanToCompletion') {
+            Close-EchoRequest $Job
+            $msg=if ($timedOut) {'请求超时。请稍后重试或更换服务。'} else {'连接失败。请检查地址、网络和服务可用性。'}
+            return [pscustomobject]@{Done=$true; OK=$false; Text=$msg; ElapsedMs=$elapsed}
+        }
+        try {
+            $raw=[Text.Encoding]::UTF8.GetString($Job.ReadTask.Result)
+            $value=ConvertFrom-EchoRawBody $raw
+            if (!$value -or $value.Length -gt 64000) { throw 'Invalid content' }
+            Close-EchoRequest $Job
+            return [pscustomobject]@{Done=$true; OK=$true; Text=$value; ElapsedMs=$elapsed}
+        } catch {
+            Close-EchoRequest $Job
+            return [pscustomobject]@{Done=$true; OK=$false; Text='回复格式异常，请确认服务兼容 Chat Completions 并返回文本。'; ElapsedMs=$elapsed}
+        }
+    }
+
+    # Phase 2B: SSE streaming line draining without blocking the UI thread.
+    $updated=$false
+    $steps=0
+    while ($Job.LineTask -and $Job.LineTask.IsCompleted -and $steps -lt 64) {
+        $steps++
+        if ($Job.LineTask.Status -ne 'RanToCompletion') {
+            Close-EchoRequest $Job
+            $msg=if ($timedOut -or $Job.LineTask.Status -eq 'Canceled') {'请求超时。请稍后重试或更换服务。'} else {'流式连接中断，请重试。'}
+            return [pscustomobject]@{Done=$true; OK=$false; Text=$msg; ElapsedMs=$elapsed}
+        }
+        $line=$Job.LineTask.Result
+        if ($null -eq $line) {
+            $final=$Job.Buffer.ToString().Trim()
+            Close-EchoRequest $Job
+            if ($final -and $final.Length -le 64000) {
+                return [pscustomobject]@{Done=$true; OK=$true; Text=$final; ElapsedMs=$elapsed}
+            }
+            return [pscustomobject]@{Done=$true; OK=$false; Text='回复格式异常，请确认服务兼容 Chat Completions 并返回文本。'; ElapsedMs=$elapsed}
+        }
+        if ($line.StartsWith('data:')) {
+            $payload=$line.Substring(5).Trim()
+            if ($payload -eq '[DONE]') {
+                $final=$Job.Buffer.ToString().Trim()
+                Close-EchoRequest $Job
+                if ($final -and $final.Length -le 64000) {
+                    return [pscustomobject]@{Done=$true; OK=$true; Text=$final; ElapsedMs=$elapsed}
+                }
+                return [pscustomobject]@{Done=$true; OK=$false; Text='回复格式异常，请确认服务兼容 Chat Completions 并返回文本。'; ElapsedMs=$elapsed}
+            }
+            $delta=Get-EchoStreamDelta $payload
+            if ($delta) {
+                if (($Job.Buffer.Length + $delta.Length) -le 64000) {
+                    [void]$Job.Buffer.Append($delta)
+                    $updated=$true
+                }
+            }
+        }
+        $Job.LineTask=$Job.Reader.ReadLineAsync()
+    }
+
+    if ($timedOut) {
+        Close-EchoRequest $Job
+        return [pscustomobject]@{Done=$true; OK=$false; Text='请求超时。请稍后重试或更换服务。'; ElapsedMs=$elapsed}
+    }
+    if ($updated) {
+        return [pscustomobject]@{Done=$false; OK=$true; Text=$Job.Buffer.ToString(); ElapsedMs=$elapsed}
+    }
+    return $null
 }

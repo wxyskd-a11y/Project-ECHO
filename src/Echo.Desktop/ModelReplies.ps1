@@ -1,30 +1,88 @@
 ﻿# Requests are owned by the conversation that started them. Insert a placeholder
 # before sending so a later timer notification cannot steal the reply.
 $api.Blocked=$false
+$api.CopiedText=''
 $book.Ready=$true
-function Sync-ModelStatus {
-    $item=$book.Items[$book.Index]
-    $label=if ($api.Profile.Enabled) {$api.Profile.Model} else {'本地对话'}
-    if ($item.Pending) {$label='生成中 · '+$label}
-    (Get-DeskPart ModelLabel).Text='·   '+$label
-    (Get-DeskPart ModelLabel).ToolTip=$label
-    $visibility=if ($item.Pending) {'Visible'}else{'Collapsed'}
-    (Get-DeskPart AbortReply).Visibility=$visibility
-    $window.FindName('StationAbort').Visibility=$visibility
-    $window.FindName('StationSettings').ToolTip="模型设置 · $label"
-    $window.FindName('StationSettings').Opacity=if ($api.Profile.Enabled) {1.0}else{0.8}
-    $window.FindName('PersonaNumber').Text=if ($api.Profile.Enabled) {'API / ONLINE'}else{'LOCAL'}
+
+function Format-EchoLatency([int]$Ms) {
+    if ($Ms -lt 0) { return '' }
+    return ('{0:0.1}s' -f ([Math]::Max(0.1,$Ms/1000.0)))
 }
 
-function Complete-ModelReply($Session,[string]$Text,[bool]$Success) {
+function Copy-EchoText([string]$Text) {
+    $api.CopiedText=$Text
+    if (!$TestUI -and $Text) {
+        try { [Windows.Clipboard]::SetText($Text) } catch {}
+    }
+}
+
+function Get-ActiveModelLabel {
+    if (!$api.Profile.Enabled) { return '本地对话' }
+    if ($api.Profile.PSObject.Properties['Name'] -and $api.Profile.Name) { return $api.Profile.Name }
+    return $api.Profile.Model
+}
+
+function Sync-ModelStatus {
+    $item=$book.Items[$book.Index]
+    $base=Get-ActiveModelLabel
+    $label=$base
+    if ($item.Pending) {
+        $prefix=if ($item.Pending.Streaming) {'输出中 · '} else {'生成中 · '}
+        $label=$prefix+$base
+    } elseif ($api.Profile.Enabled -and $null -ne $item.LastElapsedMs) {
+        $label="$base · $(Format-EchoLatency $item.LastElapsedMs)"
+    }
+    (Get-DeskPart ModelLabel).Text='·   '+$label
+    $tip=if ($api.Profile.Enabled) {
+        $modeTag=if ($api.Profile.Stream) {'流式'} else {'非流式'}
+        "模型：$($api.Profile.Model)（$modeTag，超时 $($api.Profile.TimeoutSec)s）· 点击打开设置"
+    } else {'本地对话 · 点击打开模型设置'}
+    if ($api.Profile.Enabled -and $null -ne $item.LastElapsedMs) {
+        $tip+=" · 上次耗时 $(Format-EchoLatency $item.LastElapsedMs)"
+    }
+    (Get-DeskPart ModelLabel).ToolTip=$tip
+    $pendingVis=if ($item.Pending) {'Visible'}else{'Collapsed'}
+    $retryVis=if (!$item.Pending -and $api.Profile.Enabled -and $item.LastPrompt) {'Visible'}else{'Collapsed'}
+    (Get-DeskPart AbortReply).Visibility=$pendingVis
+    (Get-DeskPart RetryReply).Visibility=$retryVis
+    $window.FindName('StationAbort').Visibility=$pendingVis
+    $window.FindName('StationSettings').ToolTip="模型设置 · $label"
+    $window.FindName('StationSettings').Opacity=if ($api.Profile.Enabled) {1.0}else{0.8}
+    $window.FindName('PersonaNumber').Text=if ($api.Profile.Enabled) {
+        if ($api.Profile.Stream) {'API / STREAM'} else {'API / ONLINE'}
+    } else {'LOCAL'}
+}
+
+function Update-ModelReplyChunk($Session,[string]$Text) {
+    $pending=$Session.Pending
+    if (!$pending) { return }
+    $wasStreaming=$pending.Streaming
+    $pending.Streaming=$true
+    $pending.Partial=$Text
+    $pending.Place.Text=$Text
+    if ([object]::ReferenceEquals($Session,$book.Items[$book.Index])) {
+        $state.Text=$Text
+        $window.FindName('Reply').Text=$Text
+        if ($pending.Place.BodyView) { $pending.Place.BodyView.Text=$Text }
+        (Get-DeskPart Transcript).ScrollToEnd()
+        if (!$wasStreaming) { Sync-ModelStatus }
+    }
+}
+
+function Complete-ModelReply($Session,[string]$Text,[bool]$Success,[int]$ElapsedMs=-1) {
     $pending=$Session.Pending
     $Session.Pending=$null
     $pending.Place.Text=$Text
+    $Session.LastSucceeded=$Success
+    if ($ElapsedMs -ge 0) { $Session.LastElapsedMs=$ElapsedMs }
+    $base=Get-ActiveModelLabel
     if ($Success) {
+        $pending.Place.Meta=if ($ElapsedMs -ge 0) { "$base · $(Format-EchoLatency $ElapsedMs)" } else { $base }
         [void]$Session.Context.Add([pscustomobject]@{User=$pending.User;Reply=$Text})
         if ($Session.Context.Count -gt 6) {$Session.Context.RemoveAt(0)}
     } else {
         $pending.Place.Author='ECHO'
+        $pending.Place.Meta=if ($ElapsedMs -ge 0) { "未完成 · $(Format-EchoLatency $ElapsedMs)" } else { '已中止' }
     }
     if ([object]::ReferenceEquals($Session,$book.Items[$book.Index])) {
         $state.Text=$Text
@@ -37,7 +95,7 @@ function Complete-ModelReply($Session,[string]$Text,[bool]$Success) {
     }
 }
 
-function Start-ModelReply([string]$Text) {
+function Start-ModelReply([string]$Text,[switch]$IsRetry) {
     $item=$book.Items[$book.Index]
     if ($item.Pending) {
         $api.Blocked=$true
@@ -46,44 +104,90 @@ function Start-ModelReply([string]$Text) {
         (Get-DeskPart ModelLabel).Text='·   请等待回复或停止生成'
         return
     }
-    Add-ConversationTurn $Text $true
+    if ($IsRetry) {
+        if ($item.Turns.Count -gt 0 -and !$item.Turns[$item.Turns.Count-1].Mine) {
+            $item.Turns.RemoveAt($item.Turns.Count-1)
+            (Get-DeskPart Messages).Children.Clear()
+            foreach ($turn in $item.Turns) {Add-TurnView $turn}
+        }
+    } else {
+        Add-ConversationTurn $Text $true
+    }
+    $item.LastPrompt=$Text
+    $item.LastSucceeded=$false
     Add-ConversationTurn $state.Text $false
-    $item.Pending=[pscustomobject]@{User=$Text; Place=$item.Turns[$item.Turns.Count-1]; Job=$null}
+    $item.Pending=[pscustomobject]@{User=$Text; Place=$item.Turns[$item.Turns.Count-1]; Job=$null; Streaming=$false; Partial=''}
     $window.FindName('Reply').Text=$state.Text
     $window.FindName('Dialogue').ScrollToTop()
     try {
-        $messages=New-EchoMessages $state.Persona $Text $item.Context
-        $key=if ($api.Profile.Endpoint -ceq $api.KeyEndpoint) {$env:ECHO_API_KEY} else {''}
+        $messages=New-EchoMessages $state.Persona $Text $item.Context $api.Profile.SystemPrompt
+        $key=Get-EchoMemoryKey $api.Profile.Endpoint
         $item.Pending.Job=Start-EchoRequest $api.Client $api.Profile $key $messages $api.Timeout
         Sync-ModelStatus
+        Sync-PollRate
     } catch {
-        Complete-ModelReply $item '请求未发出，请检查模型设置、地址和密钥。' $false
+        Complete-ModelReply $item '请求未发出，请检查模型设置、地址和密钥。' $false -1
     }
+}
+
+function Retry-ModelReply {
+    $item=$book.Items[$book.Index]
+    if (!$api.Profile.Enabled -or $item.Pending -or !$item.LastPrompt) { return }
+    if ($item.LastSucceeded -and $item.Context.Count -gt 0) {
+        $item.Context.RemoveAt($item.Context.Count-1)
+    }
+    $state.Text='正在等待模型回复…'
+    Start-ModelReply $item.LastPrompt -IsRetry
 }
 
 function Stop-ModelReply($Session) {
     if (!$Session.Pending) {return}
+    $elapsed=if ($Session.Pending.Job) { [int]$Session.Pending.Job.Timer.ElapsedMilliseconds } else { -1 }
+    $partial=$Session.Pending.Partial
     Close-EchoRequest $Session.Pending.Job
-    Complete-ModelReply $Session '已停止生成。' $false
+    $text=if ($partial -and $partial.Trim()) { "$($partial.Trim())`n`n（已停止生成）" } else { '已停止生成。' }
+    Complete-ModelReply $Session $text $false $elapsed
+}
+
+function Sync-PollRate {
+    if (!(Get-Variable -Name timer -ErrorAction SilentlyContinue) -or !$timer) { return }
+    $active=[bool]$api.Probe
+    if (!$active) {
+        foreach ($item in $book.Items) {
+            if ($item.Pending) { $active=$true; break }
+        }
+    }
+    $want=if ($active) {80} else {250}
+    if ($timer.Interval.TotalMilliseconds -ne $want) {
+        $timer.Interval=[TimeSpan]::FromMilliseconds($want)
+    }
 }
 
 function Receive-ModelReplies {
     if ($api.Probe) {
         $answer=Read-EchoResult $api.Probe
-        if ($answer) {
+        if ($answer -and $answer.Done) {
             $api.Probe=$null
             Set-ProbeBusy $false
-            (Get-ModelField Feedback).Text=if ($answer.OK) {'连接成功，模型已返回文本。点击保存并应用即可使用。'} else {$answer.Text}
+            (Get-ModelField Feedback).Text=if ($answer.OK) {
+                "连接成功，模型已返回文本（$(Format-EchoLatency $answer.ElapsedMs)）。点击保存并应用即可使用。"
+            } else {$answer.Text}
         }
     }
     foreach ($item in $book.Items) {
         if (!$item.Pending) {continue}
         $answer=Read-EchoResult $item.Pending.Job
-        if ($answer) { Complete-ModelReply $item $answer.Text $answer.OK }
+        if ($answer) {
+            if ($answer.Done) { Complete-ModelReply $item $answer.Text $answer.OK $answer.ElapsedMs }
+            else { Update-ModelReplyChunk $item $answer.Text }
+        }
     }
+    Sync-PollRate
 }
 
+(Get-DeskPart ModelLabel).Add_MouseLeftButtonUp({Show-ModelSettings})
 (Get-DeskPart AbortReply).Add_Click({Stop-ModelReply $book.Items[$book.Index]})
+(Get-DeskPart RetryReply).Add_Click({Retry-ModelReply})
 $window.FindName('StationAbort').Add_Click({Stop-ModelReply $book.Items[$book.Index]})
 $window.Add_Closed({
     foreach ($item in $book.Items) {

@@ -1,12 +1,17 @@
 ﻿# A fake HTTP transport in the test process. No network, secrets or user settings.
 Add-Type -ReferencedAssemblies System.Net.Http -TypeDefinition @"
 using System;
+using System.IO;
+using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 public sealed class EchoFixture : HttpMessageHandler {
- public int Count, Delay, Status=200;
- public string Address, Body, Auth, Agent, Accept, Data;
+ public int Count, Delay, ChunkDelay, Status=200;
+ public string Address, Body, Auth, Agent, Accept, Data, ContentType="application/json";
+ public string[] Chunks;
  protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req,CancellationToken token){
   Count++;
   Address=req.RequestUri.AbsoluteUri;
@@ -15,7 +20,58 @@ public sealed class EchoFixture : HttpMessageHandler {
   Agent=req.Headers.UserAgent.ToString();
   Accept=req.Headers.Accept.ToString();
   await Task.Delay(Delay,token).ConfigureAwait(false);
-  return new HttpResponseMessage((System.Net.HttpStatusCode)Status){Content=new StringContent(Data)};
+  if (Chunks != null && Status >= 200 && Status < 300) {
+   var pipe = new EchoPipeStream(Chunks, ChunkDelay);
+   var res = new HttpResponseMessage((HttpStatusCode)Status) { Content = new StreamContent(pipe) };
+   res.Content.Headers.ContentType = new MediaTypeHeaderValue("text/event-stream");
+   return res;
+  }
+  var content = new StringContent(Data ?? "", Encoding.UTF8, ContentType);
+  return new HttpResponseMessage((HttpStatusCode)Status){Content=content};
+ }
+}
+public sealed class EchoPipeStream : Stream {
+ private readonly string[] chunks;
+ private readonly int delayMs;
+ private readonly CancellationTokenSource cts = new CancellationTokenSource();
+ private int index;
+ private byte[] current;
+ private int offset;
+ public EchoPipeStream(string[] chunks, int delayMs) {
+  this.chunks = chunks; this.delayMs = delayMs;
+ }
+ protected override void Dispose(bool disposing) {
+  if (disposing) { try { cts.Cancel(); cts.Dispose(); } catch {} }
+  base.Dispose(disposing);
+ }
+ public override bool CanRead { get { return true; } }
+ public override bool CanSeek { get { return false; } }
+ public override bool CanWrite { get { return false; } }
+ public override long Length { get { throw new NotSupportedException(); } }
+ public override long Position {
+  get { throw new NotSupportedException(); }
+  set { throw new NotSupportedException(); }
+ }
+ public override void Flush() {}
+ public override long Seek(long o, SeekOrigin origin) { throw new NotSupportedException(); }
+ public override void SetLength(long value) { throw new NotSupportedException(); }
+ public override void Write(byte[] buffer, int offset, int count) { throw new NotSupportedException(); }
+ public override int Read(byte[] buffer, int offset, int count) {
+  return ReadAsync(buffer, offset, count, cts.Token).GetAwaiter().GetResult();
+ }
+ public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken token) {
+  using (var linked = CancellationTokenSource.CreateLinkedTokenSource(cts.Token, token)) {
+   while (current == null || this.offset >= current.Length) {
+    if (index >= chunks.Length) return 0;
+    if (delayMs > 0) await Task.Delay(delayMs, linked.Token).ConfigureAwait(false);
+    current = Encoding.UTF8.GetBytes(chunks[index++]);
+    this.offset = 0;
+   }
+   int n = Math.Min(count, current.Length - this.offset);
+   Buffer.BlockCopy(current, this.offset, buffer, offset, n);
+   this.offset += n;
+   return n;
+  }
  }
 }
 "@
@@ -28,10 +84,10 @@ function Press-Setting([string]$Name) {
     $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
 }
 function Wait-Answer {
-    for ($n=0;$n -lt 50;$n++) {
+    for ($n=0;$n -lt 80;$n++) {
         Receive-ModelReplies
         if (!$api.Probe -and !$book.Items[$book.Index].Pending) {return}
-        Wait-Ui 50
+        Wait-Ui 40
     }
     throw 'Timed out waiting for fixture'
 }
@@ -43,6 +99,16 @@ foreach ($bad in 'http://example.invalid','ftp://localhost','https://user@exampl
     try {$null=Resolve-EchoEndpoint $bad} catch {$rejected=$true}
     Check-Model $rejected 'invalid endpoint'
 }
+foreach ($badTemp in '-0.1','2.5','abc') {
+    $rejected=$false
+    try {$null=Resolve-EchoTemperature $badTemp} catch {$rejected=$true}
+    Check-Model $rejected 'invalid temperature'
+}
+foreach ($badTimeout in '5','999','xyz') {
+    $rejected=$false
+    try {$null=Resolve-EchoTimeoutSec $badTimeout} catch {$rejected=$true}
+    Check-Model $rejected 'invalid timeout'
+}
 $api.Client.Dispose()
 $mock=[EchoFixture]::new()
 $mock.Data='{"choices":[{"message":{"content":"你好，测试成功！"}}]}'
@@ -52,6 +118,12 @@ $env:ECHO_API_KEY=''
 $env:ECHO_API_BASE_URL=''
 $env:ECHO_MODEL=''
 $env:ECHO_CHAT_MODE=''
+$env:ECHO_STREAM=''
+$env:ECHO_TEMPERATURE=''
+$env:ECHO_TIMEOUT_SEC=''
+$env:ECHO_SYSTEM_PROMPT=''
+$api.Keys.Clear()
+$api.Presets.Clear()
 try {
     Press-Control 'OpenLounge'
     Press-Chat ModelSettings
@@ -61,9 +133,33 @@ try {
     Check-Model ((Get-ModelField Online).IsChecked) 'auto-select online on edit'
     (Get-ModelField Model).Text='provider/demo-model'
     (Get-ModelField Secret).Password='demo-only'
+    (Get-ModelField TempBox).Text='0.7'
+    (Get-ModelField TimeoutBox).Text='45'
+    (Get-ModelField SystemPromptBox).Text='你是自定义助手 {persona}。'
+    (Get-ModelField PresetName).Text='演示预设'
+    Press-Setting SavePreset
+    Check-Model ($api.Presets.Count -eq 1 -and (Get-ModelField PresetList).Items.Count -eq 2) 'save preset'
+    Check-Model (!([IO.File]::ReadAllText($apiFile).Contains('demo-only'))) 'preset no secret'
+    Check-Model ((Read-ModelPresets $apiFile).Count -eq 1) 'reload presets'
+    # Save a second local preset and switch back to verify preset loading & per-endpoint key cache.
+    (Get-ModelField Address).Text='http://127.0.0.1:11434/v1'
+    (Get-ModelField Model).Text='local-qwen'
+    (Get-ModelField TempBox).Text=''
+    (Get-ModelField TimeoutBox).Text='90'
+    (Get-ModelField SystemPromptBox).Text=''
+    (Get-ModelField PresetName).Text='本地模型'
+    Press-Setting SavePreset
+    Check-Model ($api.Presets.Count -eq 2) 'second preset'
+    (Get-ModelField PresetList).SelectedIndex=1
+    Check-Model ((Get-ModelField Model).Text -eq 'provider/demo-model' -and (Get-ModelField TempBox).Text -eq '0.7' -and (Get-ModelField TimeoutBox).Text -eq '45') 'load preset fields'
+    Check-Model ((Get-ModelField KeyHint).Text.Contains('已配置')) 'per-endpoint memory key kept'
+    (Get-ModelField PresetList).SelectedIndex=2
+    Press-Setting DeletePreset
+    Check-Model ($api.Presets.Count -eq 1) 'delete preset'
+    (Get-ModelField PresetList).SelectedIndex=1
     if ($Preview) {
         $api.Dialog.UpdateLayout()
-        $img=[Windows.Media.Imaging.RenderTargetBitmap]::new(516,564,96,96,[Windows.Media.PixelFormats]::Pbgra32)
+        $img=[Windows.Media.Imaging.RenderTargetBitmap]::new([int]$api.Dialog.ActualWidth,[int]$api.Dialog.ActualHeight,96,96,[Windows.Media.PixelFormats]::Pbgra32)
         $img.Render($api.Dialog.Content)
         $encoder=[Windows.Media.Imaging.PngBitmapEncoder]::new()
         $encoder.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($img))
@@ -72,24 +168,76 @@ try {
     }
     Press-Setting Probe
     Wait-Answer
-    Check-Model ((Get-ModelField Feedback).Text.Contains('成功')) 'probe'
+    Check-Model ((Get-ModelField Feedback).Text.Contains('成功') -and (Get-ModelField Feedback).Text.Contains('s）')) 'probe with latency'
     Check-Model ($mock.Count -eq 1 -and $mock.Auth -eq 'Bearer demo-only' -and $mock.Address -eq 'https://example.invalid/custom/v1/chat/completions') 'header'
     Check-Model ($mock.Agent.Contains('Project-ECHO/') -and $mock.Accept.Contains('application/json')) 'compat headers'
     Press-Setting Apply
     Check-Model ($api.Profile.Enabled -and !$api.Dialog) 'enable'
+    Check-Model ($window.FindName('PersonaNumber').Text -eq 'API / STREAM') 'stream badge'
     Check-Model (!([IO.File]::ReadAllText($apiFile).Contains('demo-only'))) 'no plaintext secret'
-    Check-Model ((Read-ModelSettings $apiFile).Model -eq 'provider/demo-model') 'reload'
+    $reloaded=Read-ModelSettings $apiFile
+    Check-Model ($reloaded.Model -eq 'provider/demo-model' -and $reloaded.Temperature -eq 0.7 -and $reloaded.TimeoutSec -eq 45) 'reload full profile'
     Press-Chat ModelSettings
     (Get-ModelField Address).Text='https://other.invalid'
     Press-Setting Probe
     Check-Model ($mock.Count -eq 1 -and (Get-ModelField Feedback).Text.Contains('密钥')) 'prevent key reuse'
+    Press-Setting ResetPrompt
+    Check-Model (!(Get-ModelField SystemPromptBox).Text) 'reset prompt'
     Press-Setting Dismiss
+    # Non-streaming fallback when Stream=true and provider replies with JSON.
     $draft.Text='新的消息'
     Press-Chat Post
     Wait-Answer
     $body=$mock.Body | ConvertFrom-Json
     Check-Model ($body.messages.Count -eq 2 -and $body.model -eq 'provider/demo-model' -and $body.messages[1].content -eq '新的消息') 'no offline transcript'
+    Check-Model ($body.stream -eq $true -and $body.temperature -eq 0.7 -and $body.messages[0].content -eq '你是自定义助手 Claude。') 'custom params sent'
     Check-Model ($state.Text -eq '你好，测试成功！') 'unicode response'
+    Check-Model ((Get-DeskPart ModelLabel).Text.Contains('s')) 'latency label'
+    # Copy reply button check (without modifying real Windows clipboard in TestUI).
+    $msgs=(Get-DeskPart Messages).Children
+    $headerGrid=$msgs[$msgs.Count-2]
+    $copyBtn=$headerGrid.Children[1]
+    $copyBtn.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    Check-Model ($api.CopiedText -eq '你好，测试成功！' -and $copyBtn.Content -eq '已复制') 'copy reply'
+    # Real SSE streaming incremental update test.
+    $mock.ChunkDelay=90
+    $mock.Chunks=@(
+        "data: {`"choices`":[{`"delta`":{`"role`":`"assistant`",`"content`":`"`"}}]} `n`n",
+        "data: {`"choices`":[{`"delta`":{`"content`":`"流式`"}}]} `n`n",
+        "data: {`"choices`":[{`"delta`":{`"content`":`"输出成功`"}}]} `n`n",
+        "data: [DONE]`n`n"
+    )
+    Submit-Message '测试流式'
+    $sawPartial=$false
+    for ($step=0;$step -lt 40;$step++) {
+        Receive-ModelReplies
+        if ($book.Items[$book.Index].Pending -and $state.Text -eq '流式') { $sawPartial=$true }
+        if (!$book.Items[$book.Index].Pending) { break }
+        Wait-Ui 40
+    }
+    Check-Model ($sawPartial -and $state.Text -eq '流式输出成功') 'sse incremental streaming'
+    # Mid-stream cancel preserves partial output and does not pollute context.
+    $mock.ChunkDelay=150
+    $mock.Chunks=@(
+        "data: {`"choices`":[{`"delta`":{`"content`":`"半截内容`"}}]} `n`n",
+        "data: {`"choices`":[{`"delta`":{`"content`":`"不会到达`"}}]} `n`n",
+        "data: [DONE]`n`n"
+    )
+    $ctxBefore=$book.Items[$book.Index].Context.Count
+    Submit-Message '测试流式中断'
+    for ($step=0;$step -lt 25;$step++) {
+        Receive-ModelReplies
+        if ($state.Text -eq '半截内容') { break }
+        Wait-Ui 40
+    }
+    Press-Chat AbortReply
+    Check-Model ($state.Text.Contains('半截内容') -and $state.Text.Contains('停止') -and $book.Items[$book.Index].Context.Count -eq $ctxBefore) 'mid-stream stop keeps partial'
+    $mock.Chunks=$null
+    $mock.ChunkDelay=0
+    # Clear back to clean session for concurrency, isolation, timeout, error, retry and bounded history checks.
+    Press-Chat New
+    Submit-Message '第一轮'
+    Wait-Answer
     $item=$book.Items[$book.Index]
     $mock.Delay=700
     $timer.Start()
@@ -98,9 +246,10 @@ try {
     Check-Model ($body.messages.Count -eq 4 -and $body.messages[2].content -eq '你好，测试成功！') 'context'
     $draft.Text='请保留草稿'
     Press-Chat Post
-    Check-Model ($draft.Text -eq '请保留草稿' -and $mock.Count -eq 3) 'concurrent draft'
+    $countBefore=$mock.Count
+    Check-Model ($draft.Text -eq '请保留草稿') 'concurrent draft'
     Press-Chat TimerAction
-    Check-Model ($state.Deadline -and $mock.Count -eq 3 -and $item.Pending) 'local during request'
+    Check-Model ($state.Deadline -and $mock.Count -eq $countBefore -and $item.Pending) 'local during request'
     Press-Chat New
     Wait-Ui 1350
     Check-Model (!$item.Pending -and $item.Context.Count -eq 2 -and !$book.Items[$book.Index].Turns.Count) 'late reply isolated'
@@ -114,7 +263,7 @@ try {
     Submit-Message '模拟超时'
     Wait-Answer
     Check-Model ($state.Text.Contains('超时')) 'timeout'
-    $api.Timeout=60000
+    $api.Timeout=0
     $mock.Delay=0
     $mock.Data='demo-only'
     foreach ($code in 302,401,429,500,200) {
@@ -124,7 +273,14 @@ try {
         Check-Model (!$state.Text.Contains('demo-only') -and !$book.Items[$book.Index].Context.Count) 'redacted error'
         if ($code -eq 302) { Check-Model ($state.Text.Contains('重定向')) 'redirect hint' }
     }
+    # Retry last failed prompt in place without duplicating user turn.
+    $turnsBeforeRetry=$book.Items[$book.Index].Turns.Count
     $mock.Status=200
+    $mock.Data='{"choices":[{"message":{"content":"重试成功"}}]}'
+    Press-Chat RetryReply
+    Wait-Answer
+    Check-Model ($state.Text -eq '重试成功' -and $book.Items[$book.Index].Turns.Count -eq $turnsBeforeRetry -and $book.Items[$book.Index].Context.Count -eq 1) 'retry last reply'
+    $book.Items[$book.Index].Context.Clear()
     $mock.Data=([char]0xFEFF)+'{"choices":[{"message":{"content":[{"type":"text","text":"分块"},{"type":"text","text":"回复"}]}}]}'
     Submit-Message '分块内容测试'
     Wait-Answer

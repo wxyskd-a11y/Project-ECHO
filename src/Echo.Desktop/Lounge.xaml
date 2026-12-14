@@ -67,7 +67,7 @@
    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
     <Path Data="M0 5H4L7 1L10 10L13 4L15 6H22" Stroke="{StaticResource Gold}" StrokeThickness="1.6" VerticalAlignment="Center"/>
     <TextBlock Name="Speaker" Text="Claude" FontFamily="{StaticResource Reading}" FontSize="18" Margin="10,0" VerticalAlignment="Center"/>
-    <TextBlock Name="ModelLabel" MaxWidth="242" TextTrimming="CharacterEllipsis" Text="·   本地对话" Foreground="{StaticResource Faded}" FontSize="12" VerticalAlignment="Center"/>
+    <TextBlock Name="ModelLabel" MaxWidth="252" TextTrimming="CharacterEllipsis" Text="·   本地对话" Foreground="{StaticResource Faded}" FontSize="12" VerticalAlignment="Center" Cursor="Hand"/>
    </StackPanel>
    <TextBlock Name="Date" HorizontalAlignment="Right" Style="{StaticResource Caption}"/>
    <Grid Grid.Row="1" Name="Welcome">
@@ -123,6 +123,7 @@
  </Grid>
  <TextBlock Grid.Row="2" Text="Enter 发送    /    Shift + Enter 换行" Margin="53,0" Foreground="#A2917F" VerticalAlignment="Center" FontSize="11"/>
  <Button Grid.Row="2" Name="AbortReply" HorizontalAlignment="Left" Margin="288,3,0,3" Visibility="Collapsed" Foreground="{StaticResource Gold}" FontSize="13" Content="停止生成"/>
+ <Button Grid.Row="2" Name="RetryReply" HorizontalAlignment="Left" Margin="288,3,0,3" Visibility="Collapsed" Foreground="{StaticResource Gold}" FontSize="12" Content="重试上一条" ToolTip="重新请求上一条模型回复"/>
  <Button Grid.Row="2" Name="Commands" HorizontalAlignment="Left" Margin="500,3,0,3" Foreground="{StaticResource Faded}" FontSize="12" Content="指令帮助"/>
  <Border Name="Shelf" Grid.Row="1" Grid.RowSpan="2" Width="288" HorizontalAlignment="Left" Background="#FF181511" BorderBrush="{StaticResource Rule}" BorderThickness="0,0,1,0" Visibility="Collapsed">
   <DockPanel Margin="16,10,16,20">

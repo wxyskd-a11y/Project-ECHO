@@ -52,9 +52,9 @@ flowchart LR
 
 ## M2 自定义模型
 
-在暮色电台或信号站顶部打开「模型设置」，选择 API 模式。填入地址、模型 ID 和密钥，按「测试连接」或直接「保存并应用」。测试会向指定服务发送一条简短请求，可能计费。
+在暮色电台或信号站顶部打开「模型设置」（或直接点击暮色电台顶部的模型名称），填入地址、模型 ID 和密钥，按「测试连接」或直接「保存并应用」。测试会向指定服务发送一条简短请求，可能计费。
 
-- 使用 OpenAI 兼容的 Chat Completions 接口，非流式。可填 https://api.example.com/v1 或完整的 /chat/completions 地址。只允许 HTTPS，本机回环地址还可以使用 HTTP 和空密钥。
-- 地址、模型与模式保存在 `%LOCALAPPDATA%\EchoDesktop\model.json`。手填密钥只在本次进程内有效，重启后远程服务需重新填写。更换地址会清空密钥输入框。
-- 自动配置时，在启动前同时设置进程环境变量 `ECHO_API_BASE_URL`、`ECHO_MODEL`、`ECHO_API_KEY` 及 `ECHO_CHAT_MODE=api`。环境地址配置优先于本地文件。不要把密钥写入仓库。
-- 仅普通聊天发送给服务商，包括角色提示和本会话最近最多 6 轮成功对话。应用设置会清空模型上下文。等待回复时可停止请求，也可继续使用本地计时和帮助。
+- 使用 OpenAI 兼容的 Chat Completions 接口，默认开启 **SSE 流式输出**（实时逐字显示，服务不支持时自动回退为非流式 JSON）。可填 `https://api.example.com/v1` 或完整的 `/chat/completions` 地址。只允许 HTTPS，本机回环地址还可以使用 HTTP 和空密钥。
+- 支持保存多套**配置预设**（地址、模型、流式开关、温度、超时秒数、自定义系统提示词）并一键切换，保存在 `%LOCALAPPDATA%\EchoDesktop\model.json`，不含任何密钥。手填密钥按接口地址仅保存在当前进程内存，更换到未配置密钥的新地址时会清空输入框。
+- 自动配置时，在启动前设置进程环境变量 `ECHO_API_BASE_URL`、`ECHO_MODEL`、`ECHO_API_KEY` 及 `ECHO_CHAT_MODE=api`（可选 `ECHO_STREAM`、`ECHO_TEMPERATURE`、`ECHO_TIMEOUT_SEC`、`ECHO_SYSTEM_PROMPT`）。环境地址配置优先于本地文件。不要把密钥写入仓库。
+- 仅普通聊天发送给服务商，包括系统提示词和本会话最近最多 6 轮成功对话。支持流式中断（保留已生成内容）、一键「重试上一条」、单条回复「复制」以及模型响应耗时显示，等待期间仍可正常使用本地计时和帮助。
