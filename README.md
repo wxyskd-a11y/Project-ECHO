@@ -71,9 +71,13 @@ flowchart LR
 
 本机安装 Cubism 运行库后，把个人模型包的 `Claude` 目录放在 `runtime/live2d/model/` 下。ECHO 用同目录的 `Claude.model3.json` 和 `Claude.echo.json` 识别专用绑定。标记文件的 `version` 为 1，`palm` 指向张开手掌的 ArtMesh ID。请只给匹配的模型使用该标记。仓库不分发个人模型、图集或 Cubism 运行库。
 
+新版 Claude VTuber 包在标记文件中另有 `"profile": "portrait"`，默认打开近景。通过形象菜单切换「Claude · 全身」和「Claude · 近景」时，镜头会平滑过渡。开启系统减少动态效果后直接切换。旧包保持原来的全身视角与动作映射，手动给旧包添加这个字段会导致手型和关节错位。
+
+近景模式下，点击头部可以轮流触发拨发、挥手和掌心花火。等待回复时 Claude 会托腮，流式回复时会做出说话口型。口型由回复状态驱动，未使用麦克风或摄像头。
+
 在「Claude · 全身」或「Claude · 近景」下打开「Claude · 动作」。除六个基础动作外，「掌心花火」会跟随手掌位置绽放。手臂使用模型内的肩、肘、腕旋转变形器和手形切换，视线、转头与躯干按顺序跟随。模型物理在动作参数写入后计算。减弱动态效果时回到静止姿势。
 
-可以通过形象菜单切换到其他模型，再选 Claude 返回。未安装专用模型时保留原有 WebGL 立绘。运行 `node tests/Motion.js` 检查两套动作控制器。
+可以通过形象菜单切换到其他模型，再选 Claude 返回。未安装专用模型时保留原有 WebGL 立绘。运行 `node tests/Motion.js` 检查各套动作控制器。
 
 ## M2.5 · Echo Motion
 

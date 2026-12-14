@@ -26,6 +26,7 @@
 <script src="https://echo.vendor/pixi.min.js"></script>
 <script src="https://echo.vendor/pixi-live2d-display-cubism4.min.js"></script>
 <script src="claude-cubism.js"></script>
+<script src="claude-portrait.js"></script>
 </head>
 <body>
 <script>
@@ -57,6 +58,34 @@
   var model = null;
   var mouthPhase = 0;
 
+  var zoom = 1, zoomVelocity = 0;
+  function driver() {
+    return config.Portrait ? EchoPortrait : EchoCubism;
+  }
+
+  function framing() {
+    if (config.Full) return 1;
+    return config.Portrait ? 2.36 : 1.95;
+  }
+
+  function advanceCamera(dt) {
+    if (!controller || !config.Portrait) return;
+    const target = framing();
+    if (target === zoom && !zoomVelocity) return;
+    // Critically damped response keeps velocity continuous on a second click.
+    const step = Math.min(dt, 0.05);
+    const decay = Math.exp(-12 * step);
+    const delta = zoom - target;
+    const drift = (zoomVelocity + 12 * delta) * step;
+    zoom = target + (delta + drift) * decay;
+    zoomVelocity = (zoomVelocity - 12 * drift) * decay;
+    if (state.reducedMotion || (Math.abs(target - zoom) < 0.001 && Math.abs(zoomVelocity) < 0.01)) {
+      zoom = target;
+      zoomVelocity = 0;
+    }
+    fitModel();
+  }
+
   function fitModel() {
     if (!app || !model) return;
     var w = app.screen.width;
@@ -65,7 +94,7 @@
     var baseH = model.internalModel ? model.internalModel.height : model.height || 800;
     if (config.EchoClaude) {
       model.anchor.set(0.5,0);
-      model.scale.set(h / baseH * (config.Full ? 1 : 1.95));
+      model.scale.set(h / baseH * zoom);
       model.position.set(w/2,0);
       return;
     }
@@ -136,7 +165,9 @@
       model = await window.PIXI.live2d.Live2DModel.from(modelUrl, {
         autoInteract: false
       });
-      controller = config.EchoClaude ? EchoCubism.bind(model, config.Motion || {}, () => state) : null;
+      controller = config.EchoClaude ? driver().bind(model, config.Motion || {}, () => state) : null;
+      zoom = framing();
+      zoomVelocity = 0;
       app.stage.addChildAt(model,0);
       fitModel();
 
@@ -145,8 +176,9 @@
       flower.visible = false;
       app.stage.addChild(flower);
       app.ticker.add(() => {
+        advanceCamera(app.ticker.deltaMS / 1000);
         if (flower.visible || (controller && controller.bloomTime)) {
-          EchoCubism.sunflower(flower,model,controller && controller.bloomTime,config.Palm,app.screen,config.PalmTip);
+          driver().sunflower(flower,model,controller && controller.bloomTime,config.Palm,app.screen,config.PalmTip);
         }
       });
 
@@ -154,7 +186,7 @@
         if (!model || state.reducedMotion) return;
         if (state.mode === 'silent' || state.mood === 'focus') return;
         if (controller) {
-          controller.setPointer((e.clientX / innerWidth - 0.5)*2,(e.clientY / innerHeight - (config.Full ? 0.13 : 0.24))*2);
+          controller.setPointer((e.clientX / innerWidth - 0.5)*2,(e.clientY / innerHeight - (config.Portrait ? 0.122 * zoom : config.Full ? 0.13 : 0.24))*2);
           return;
         }
         try { model.focus(e.clientX, e.clientY); } catch (_) {}
@@ -169,7 +201,7 @@
         var x = e.clientX - rect.left;
         var y = e.clientY - rect.top;
         if (controller) {
-          const head = y/rect.height < (config.Full ? 0.18 : 0.34);
+          const head = y/rect.height < (config.Portrait ? 0.18 * zoom : config.Full ? 0.18 : 0.34);
           const pick = head ? headTapSeq[headTapIdx++ % headTapSeq.length] : bodyTapSeq[bodyTapIdx++ % bodyTapSeq.length];
           controller.play(pick);
           postHost({type:'tap',area:head ? 'head' : 'body'});
@@ -234,7 +266,9 @@
       model = await window.PIXI.live2d.Live2DModel.from(modelUrl, {
         autoInteract: false
       });
-      controller = config.EchoClaude ? EchoCubism.bind(model, config.Motion || {}, () => state) : null;
+      controller = config.EchoClaude ? driver().bind(model, config.Motion || {}, () => state) : null;
+      zoom = framing();
+      zoomVelocity = 0;
       app.stage.addChildAt(model,0);
       fitModel();
       applyState(state);
@@ -252,7 +286,14 @@
       document.body.style.background = url ? 'center / cover no-repeat url(' + JSON.stringify(url) + ')' : '';
     },
     setPointer: (x,y) => controller && controller.setPointer(x,y),
-    setFraming: full => {config.Full = full;fitModel();},
+    setFraming: full => {
+      config.Full = full;
+      if (!config.Portrait || state.reducedMotion) {
+        zoom = framing();
+        zoomVelocity = 0;
+        fitModel();
+      }
+    },
     play: name => controller && controller.play(name),
     setState: applyState
   };

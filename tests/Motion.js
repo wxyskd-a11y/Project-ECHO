@@ -116,3 +116,5 @@ for (const fps of [30, 60, 120]) {
   assert.equal(values.ParamCheek,0);
 }
 console.log('Echo Cubism OK');
+
+require('./Portrait.js');
