@@ -21,6 +21,21 @@ $live2d.RigReady=$hasWv2 -and ((Get-Variable -Name claudeLive -ErrorAction Silen
 
 $live2d.FullAvailable=$live2d.RigReady -and (Test-Path -LiteralPath (Join-Path $claudeLive.Assets.RootDir 'full.png'))
 $live2d.ShowFull=$live2d.FullAvailable
+$live2d.Layered=$live2d.FullAvailable -and (Test-Path (Join-Path $claudeLive.Assets.RootDir 'body.png')) -and (Test-Path (Join-Path $claudeLive.Assets.RootDir 'arms.png'))
+$live2d.Motion=@{}
+if ($live2d.RigReady) {
+    $motionFile=Join-Path $claudeLive.Assets.RootDir 'motion.json'
+    if (Test-Path -LiteralPath $motionFile) {
+        try {
+            $motionSettings=Get-Content -LiteralPath $motionFile -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+            foreach ($key in 'turn','sway','follow') {
+                if ($motionSettings.PSObject.Properties[$key] -and $motionSettings.$key -is [ValueType]) {
+                    $live2d.Motion[$key]=[double]$motionSettings.$key
+                }
+            }
+        } catch { $live2d.Motion=@{} }
+    }
+}
 
 function Set-ClaudeFraming([bool]$Full) {
     $live2d.ShowFull=$Full -and $live2d.FullAvailable
@@ -121,6 +136,8 @@ function Initialize-EchoLive2DHost {
                                         baseUrl='https://echo.claude/'
                                         fullBodyUrl=if ($live2d.FullAvailable) {'https://echo.claude/full.png'} else {''}
                                         showFull=$live2d.ShowFull
+                                        layered=$live2d.Layered
+                                        motion=$live2d.Motion
                                         wallpaperUrl=$live2d.WallpaperUrl
                                         initialState=(Get-Live2DStatePayload)
                                     } | ConvertTo-Json -Depth 6 -Compress
@@ -182,18 +199,15 @@ function Initialize-EchoLive2DHost {
 }
 
 function Get-Live2DStatePayload {
-    $speaking=$false
-    if (Get-Variable -Name book -ErrorAction SilentlyContinue) {
-        foreach ($s in $book.Items) {
-            if ($s.Pending -and $s.Pending.Streaming) { $speaking=$true; break }
-        }
-    }
+    $pending=if ($book.Index -ge 0) { $book.Items[$book.Index].Pending } else { $null }
+    $speaking=$pending -and $pending.Streaming
     $mode=if ((Get-Variable -Name planner -ErrorAction SilentlyContinue) -and $planner.Proactive) { $planner.Proactive.Mode } else { 'gentle' }
     $prof=Get-EchoPresenceProfile -Mode $mode -Mood $state.Mood -Speaking $speaking -ReducedMotion (!(Test-MotionAllowed))
     return [ordered]@{
         mode=$prof.Mode
         mood=$prof.Mood
         speaking=$prof.Speaking
+        thinking=($null -ne $pending -and !$speaking)
         reducedMotion=$prof.ReducedMotion
         expression=$prof.Live2DExpression
         motion=$prof.Live2DMotionGroup

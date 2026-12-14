@@ -203,6 +203,7 @@ function Select-Conversation([int]$Index) {
         $window.FindName('Reply').Text=$state.Text
         $window.FindName('Dialogue').ScrollToTop()
         Sync-ModelStatus
+        if (Get-Command Sync-CompanionPresence -ErrorAction SilentlyContinue) { Sync-CompanionPresence }
     }
     $draft.Text=$item.Draft
     $draft.CaretIndex=$draft.Text.Length

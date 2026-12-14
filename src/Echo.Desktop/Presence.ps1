@@ -26,10 +26,9 @@ function Get-PresenceMode {
 
 function Test-ModelStreamingNow {
     if (!(Get-Variable -Name book -ErrorAction SilentlyContinue)) { return $false }
-    foreach ($s in $book.Items) {
-        if ($s.Pending -and $s.Pending.Streaming) { return $true }
-    }
-    return $false
+    if ($book.Index -lt 0) { return $false }
+    $pending=$book.Items[$book.Index].Pending
+    return ($pending -and $pending.Streaming)
 }
 
 function Apply-PortraitDifferential($Profile) {
@@ -182,6 +181,27 @@ if ((Get-Variable -Name live2d -ErrorAction SilentlyContinue) -and $live2d.RigRe
         Add-BackgroundOption 'Claude · 全身' { Set-ClaudeFraming $true }
     }
     Add-BackgroundOption 'Claude · 近景' { Set-ClaudeFraming $false }
+    if ($live2d.Layered) {
+        $gestures=[Windows.Controls.MenuItem]::new()
+        $gestures.Header='Claude · 动作'
+        $gestureNames=[ordered]@{wave='挥手';tuck='整理头发';heart='扶胸';think='托腮';fold='双手交叠';stretch='舒展双臂'}
+        foreach ($key in $gestureNames.Keys) {
+            $entry=[Windows.Controls.MenuItem]::new()
+            $entry.Header=$gestureNames[$key]
+            $entry.Tag=$key
+            $entry.Add_Click({
+                param($sender,$eventArgs)
+                if ($live2d.Kind -eq 'claude-rig' -and $live2d.Enabled -and $live2d.Ready) {
+                    [void]$live2d.Control.CoreWebView2.ExecuteScriptAsync("window.echoRig.play('$($sender.Tag)')")
+                }
+            })
+            [void]$gestures.Items.Add($entry)
+        }
+        $menu.Add_Opened({
+            $gestures.IsEnabled=$live2d.Kind -eq 'claude-rig' -and $live2d.Enabled -and $live2d.Ready -and (Test-MotionAllowed) -and !$state.Deadline -and !($book.Index -ge 0 -and $book.Items[$book.Index].Pending)
+        })
+        [void]$menu.Items.Add($gestures)
+    }
 } elseif ((Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) -and $claudeLive.Assets.Ready) {
     Add-BackgroundOption 'Claude 2.5D 动态立绘' { [void](Enable-ClaudeLiveStage $true); Sync-CompanionPresence }
 }

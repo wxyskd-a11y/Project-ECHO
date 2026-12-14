@@ -208,6 +208,7 @@ try {
         "data: [DONE]`n`n"
     )
     Submit-Message '测试流式'
+    Check-Model (Get-Live2DStatePayload).thinking 'pending gesture'
     $sawPartial=$false
     for ($step=0;$step -lt 40;$step++) {
         Receive-ModelReplies
@@ -230,7 +231,9 @@ try {
         if ($state.Text -eq '半截内容') { break }
         Wait-Ui 40
     }
+    Check-Model (Get-Live2DStatePayload).speaking 'stream mouth'
     Press-Chat AbortReply
+    Check-Model (!(Get-Live2DStatePayload).speaking -and !(Get-Live2DStatePayload).thinking) 'stop gesture'
     Check-Model ($state.Text.Contains('半截内容') -and $state.Text.Contains('停止') -and $book.Items[$book.Index].Context.Count -eq $ctxBefore) 'mid-stream stop keeps partial'
     $mock.Chunks=$null
     $mock.ChunkDelay=0
@@ -251,6 +254,7 @@ try {
     Press-Chat TimerAction
     Check-Model ($state.Deadline -and $mock.Count -eq $countBefore -and $item.Pending) 'local during request'
     Press-Chat New
+    Check-Model (!(Get-Live2DStatePayload).thinking) 'inactive chat does not animate'
     Wait-Ui 1350
     Check-Model (!$item.Pending -and $item.Context.Count -eq 2 -and !$book.Items[$book.Index].Turns.Count) 'late reply isolated'
     Check-Model ((Get-DeskPart Time).Text -ne '25:00') 'timer running'

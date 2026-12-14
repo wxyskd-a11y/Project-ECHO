@@ -8,6 +8,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      - name: Test Echo Motion
+        run: node tests/Motion.js
       - name: Run offline workflow and WPF tests
         shell: powershell
         run: powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File tests\Run.ps1

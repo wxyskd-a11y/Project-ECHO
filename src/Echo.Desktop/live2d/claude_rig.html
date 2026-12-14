@@ -40,6 +40,7 @@
   }
 </style>
 <script src="https://echo.vendor/pixi.min.js"></script>
+<script src="motion.js"></script>
 </head>
 <body>
 <script>
@@ -75,6 +76,7 @@
   var SEG_X = 36;
   var SEG_Y = 44;
   var hasFull = false, showFull = false;
+  var motion, drawArms = null;
   // The full sprite extends the 860x1088 upper-body rig down to the boots.
   var torsoFraction = 1;
   function setFraming(full) {
@@ -327,6 +329,10 @@
   }
 
   function triggerTap(area) {
+    if (motion && !state.reducedMotion) {
+      motion.play(area === 'head' ? 'tuck' : 'heart');
+      if (area === 'head' && !state.speaking) blinkPhase = 0;
+    }
     tapHappyTimer = 2.4;
     syncExpressionTexture();
     if (!state.reducedMotion) {
@@ -345,6 +351,7 @@
     pointerX = clamp(Number(nx) || 0, -1, 1);
     pointerY = clamp(Number(ny) || 0, -1, 1);
     pointerAge = 0;
+    if (motion) motion.idle = 0;
   }
 
   function stepFrame(deltaFrames) {
@@ -381,7 +388,10 @@
     // Subtle organic idle gaze wander + responsive cursor tracking
     var wanderX = Math.sin(timeSec * 0.62) * 0.55 + Math.sin(timeSec * 0.25 + 1.3) * 0.42;
     var wanderY = Math.cos(timeSec * 0.47 + 0.7) * 0.42;
-    var trackWeight = reduced ? 0.0 : (isSilent ? 0.30 : (isFocus ? 0.42 : (pointerAge < 5.5 ? 0.98 : 0.35)));
+    var tracking = 1 - smoothstep(2.5, 5.5, pointerAge);
+    var trackWeight = reduced ? 0 : tracking * (isSilent ? 0.30 : isFocus ? 0.42 : 0.98);
+    if (state.thinking) { trackWeight *= 0.18; wanderX = -0.9; wanderY = -0.8; }
+    if (motion.action === 'tuck' || motion.action === 'think') trackWeight *= 0.25;
 
     var targetHX = clamp(pointerX * trackWeight + wanderX * idleAmp, -1, 1);
     var targetHY = clamp(pointerY * trackWeight + wanderY * idleAmp + (isSilent ? 0.24 : 0), -1, 1);
@@ -390,8 +400,8 @@
     if (reduced) { targetHX = 0; targetHY = 0; targetHZ = 0; }
 
     // 2nd-order spring-damper integration for Live2D-like weighted inertia
-    var kHead = isActive ? 42.0 : 30.0;
-    var dHead = isActive ? 8.2 : 7.4;
+    var kHead = (isActive ? 68 : 52) * motion.follow * motion.follow;
+    var dHead = (isActive ? 13 : 12) * motion.follow;
     var prevHeadX = headX, prevHeadZ = headZ;
     headVX += ((targetHX - headX) * kHead - headVX * dHead) * dt;
     headVY += ((targetHY - headY) * kHead - headVY * dHead) * dt;
@@ -399,6 +409,8 @@
     headX += headVX * dt;
     headY += headVY * dt;
     headZ += headVZ * dt;
+    if (reduced) headX = headY = headZ = headVX = headVY = headVZ = 0;
+    motion.update(dt, state, headX);
 
     // Eye tracking reacts faster than head turn (classic Live2D feel!)
     var targetEX = clamp(pointerX * (trackWeight * 1.25) + wanderX * idleAmp * 0.7, -1, 1);
@@ -416,12 +428,17 @@
     var headAccelX = (headX - prevHeadX) / Math.max(dt, 0.001);
     var headAccelZ = (headZ - prevHeadZ) / Math.max(dt, 0.001);
     var breeze = reduced ? 0 : (Math.sin(timeSec * 1.45) * (isActive ? 15.0 : (isSilent ? 3.5 : 8.5)) + Math.sin(timeSec * 2.7 + 1.1) * (isActive ? 6.5 : 3.2));
-    // The sleeve and outer hair share vertices. Limit their travel on fast reversals.
-    var hairDriveX = clamp(breeze - headAccelX * 6.0 - headAccelZ * 7.0, -22, 22);
+    // Limit hair travel on fast reversals. The legacy texture also includes sleeves.
+    var hairLimit = drawArms ? 36 : 22;
+    var hairDriveX = clamp(breeze - headAccelX * 6 - headAccelZ * 7, -hairLimit, hairLimit);
     hairVX += ((hairDriveX - hairX) * 20.0 - hairVX * 4.2) * dt;
     hairVY += ((-bodyBounce * 0.55 - hairY) * 22.0 - hairVY * 4.6) * dt;
     hairX += hairVX * dt;
     hairY += hairVY * dt;
+    if (reduced) {
+      hairX = hairY = hairVX = hairVY = eyeX = eyeY = 0;
+      bodyBounce = bodyBounceV = shoulderLift = shoulderLiftV = 0;
+    }
 
     // Natural smooth blink curve (0 -> 1 -> 0 over 0.17s)
     if (!reduced && textures.blink && blinkPlane) {
@@ -459,7 +476,7 @@
       talkPlane.alpha = mouthLevel > 0.02 ? mouthLevel : 0;
     }
 
-    // Deform 36x44 WebGL vertex buffer!
+    // Body mesh in rest-pose coordinates.
     var posBuf = basePlane.geometry.getBuffer('aVertexPosition');
     var verts = posBuf.data;
     var count = SEG_X * SEG_Y;
@@ -468,9 +485,12 @@
     var pivotY = LANDMARKS.neckV * texH * torsoFraction;
     var waistX = 0.50 * texW;
     var waistY = 0.88 * texH * torsoFraction;
-    var rollRad = headZ * (isActive ? 0.195 : 0.145);
+    // Yaw around the neck and project the curved face forward relative to the hair.
+    var yaw = headX * 0.39 * motion.turn;
+    var sinYaw = Math.sin(yaw), cosYaw = Math.cos(yaw);
+    var rollRad = headZ * 0.092 * motion.turn + motion.tilt;
     var cosR = Math.cos(rollRad), sinR = Math.sin(rollRad);
-    var bodyRad = headX * (isActive ? 0.055 : 0.038);
+    var bodyRad = motion.body * (isActive ? 0.042 : 0.03) * motion.turn;
     var cosB = Math.cos(bodyRad), sinB = Math.sin(bodyRad);
 
     for (var n = 0; n < count; n++) {
@@ -500,21 +520,17 @@
         dx += rotX * hw;
         dy += rotY * hw;
 
-        // Expressive 3D yaw & pitch shift (face sweeps noticeably across head hemisphere)
-        var fd = weights.faceDepth[n];
-        dx += headX * (22.0 * hw + 38.0 * fd);
-        dy += headY * (14.0 * hw + 26.0 * fd);
-
-        // 3D perspective cheek foreshortening & subtle vertical turn arc
-        dx += (u - 0.50) * (-Math.abs(headX) * 26.0 * hw);
-        dy += (u - 0.50) * (-headX * 11.0 * fd);
+        var fd = weights.faceDepth[n] * hw;
+        var depth = 39 * hw + 83 * fd;
+        dx += depth * sinYaw + rx * (cosYaw - 1) * hw;
+        dy += headY * motion.turn * (9 * hw + 18 * fd) - rx * sinYaw * 0.055 * fd;
       }
 
       // 2. Unmistakable golden-amber eye pupil gaze shift inside eye sockets
       var ew = weights.lEye[n] + weights.rEye[n];
       if (ew > 0.01) {
-        dx += eyeX * 13.5 * ew;
-        dy += eyeY * 8.5 * ew;
+        dx += (eyeX * 8.2 - headX * 3.1) * ew;
+        dy += (eyeY * 6 - headY * 2) * ew;
       }
 
       // 3. Chest & shoulder anatomical breathing + tap shoulder lift
@@ -526,7 +542,8 @@
 
       // 4. Whole upper-body gentle breathing follow-through + tap bounce (waist grounded)
       dy += (-breath * (breathAmp * 0.72) + bodyBounce * 0.65) * upperMask;
-      dx += headX * 14.0 * upperMask * (1.0 - hw);
+      dx += motion.body * motion.turn * 10 * upperMask * (1.0 - hw);
+      dx += motion.shift * (1 - smoothstep(0.48, 0.90, by / texH));
 
       // 5. Flowing side hair pendulum sway + micro-ripple
       var hs = weights.hairSide[n];
@@ -555,6 +572,14 @@
     }
 
     posBuf.update();
+    if (drawArms) {
+      // The sleeve pivots ride the deformed shoulders, including breathing and weight shifts.
+      function anchor(col) {
+        var i = (16 * SEG_X + col) * 2;
+        return { x: verts[i], y: verts[i + 1] };
+      }
+      drawArms(anchor(12), anchor(23));
+    }
 
     // Skip the outgoing plane once the new expression is fully opaque.
     basePlane.visible = exprBlend < 1;
@@ -641,6 +666,8 @@
 
       initDustMotes();
 
+      motion = new EchoMotion.Motion(options.motion || {});
+      var armAtlas = null;
       var baseUrl = (options && options.baseUrl) || 'https://echo.claude/';
       var names = ['gentle', 'blink', 'talk', 'silent', 'active', 'focus'];
       var loaded = await Promise.all(names.map(function (n) { return loadTexture(baseUrl + n + '.png'); }));
@@ -650,7 +677,16 @@
       if (!textures.gentle) throw new Error('Claude gentle.png failed to load');
 
       if (options && options.fullBodyUrl) {
-        var body = await loadTexture(options.fullBodyUrl);
+        var body;
+        if (options.layered) {
+          var parts = await Promise.all(['body','arms'].map(n => loadTexture(baseUrl + n + '.png')));
+          if (parts[0] && parts[0].width === 887 && parts[0].height === 1774 &&
+              parts[1] && parts[1].width === 1774 && parts[1].height === 887) {
+            body = parts[0];
+            armAtlas = parts[1];
+          }
+        }
+        if (!body) body = await loadTexture(options.fullBodyUrl);
         if (body && body.width === 887 && body.height === 1774) {
           hasFull = true;
           torsoFraction = 988 / body.height;
@@ -686,6 +722,10 @@
       charContainer.addChild(exprPlane);
       charContainer.addChild(talkPlane);
       charContainer.addChild(blinkPlane);
+      if (armAtlas) {
+        drawArms = EchoMotion.attach(charContainer, armAtlas, motion);
+        drawArms({x:304, y:359}, {x:583, y:359});
+      }
       app.stage.addChild(charContainer);
 
       burstLayer = new window.PIXI.Container();
@@ -742,6 +782,8 @@
     setState: applyState,
     setPointer: setPointer,
     setFraming: setFraming,
+    play: function (name) { if (drawArms && !state.reducedMotion) motion.play(name); },
+    get action() { return drawArms ? motion.current : 'legacy'; },
     setWallpaper: setWallpaper,
     tap: triggerTap
   };
