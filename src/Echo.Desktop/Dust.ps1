@@ -44,17 +44,21 @@ function New-DustPlane([int]$Depth, [bool]$WelcomeOnly) {
     return $plane
 }
 
-$dustState=@{Moving=$false}
+$dustState=@{Moving=$false; Scale=1.0}
 foreach ($name in 'Dust','WelcomeDust') {
     foreach ($depth in 0..2) {
         [void](Get-DeskPart $name).Children.Add((New-DustPlane $depth ($name -eq 'WelcomeDust')))
     }
 }
 function Sync-Dust {
-    $moving=$book.Open -and !$bg.Stopped -and !$state.Deadline -and
+    $prof=if ((Get-Variable -Name presence -ErrorAction SilentlyContinue) -and $presence.Profile) { $presence.Profile } else { $null }
+    $modeAllows=if ($prof) { $prof.DustMoving } else { $true }
+    $scale=if ($prof -and $prof.DustScale -gt 0) { $prof.DustScale } else { 1.0 }
+    $moving=$book.Open -and !$bg.Stopped -and !$state.Deadline -and $modeAllows -and
         $window.WindowState -ne 'Minimized' -and (Test-MotionAllowed)
-    if ($dustState.Moving -eq $moving) {return}
+    if ($dustState.Moving -eq $moving -and $dustState.Scale -eq $scale) {return}
     $dustState.Moving=$moving
+    $dustState.Scale=$scale
     foreach ($name in 'Dust','WelcomeDust') {
         foreach ($plane in (Get-DeskPart $name).Children) {
             $depth=$plane.Tag
@@ -63,8 +67,9 @@ function Sync-Dust {
                 $anim=$null
                 if ($moving) {
                     $anim=[Windows.Media.Animation.DoubleAnimation]::new()
-                    $anim.To=if ($axis -eq 'X') {@(4,-6,7)[$depth]} else {@(-7,-11,-17)[$depth]}
-                    $anim.Duration=[TimeSpan]::FromSeconds($(if ($axis -eq 'X') {11-$depth} else {9-$depth}))
+                    $anim.To=$(if ($axis -eq 'X') {@(4,-6,7)[$depth]} else {@(-7,-11,-17)[$depth]}) * $scale
+                    $dur=$(if ($axis -eq 'X') {11-$depth} else {9-$depth}) / [Math]::Max(0.75,[Math]::Min(1.35,$scale))
+                    $anim.Duration=[TimeSpan]::FromSeconds($dur)
                     $anim.AutoReverse=$true
                     $anim.RepeatBehavior=[Windows.Media.Animation.RepeatBehavior]::Forever
                     $anim.EasingFunction=[Windows.Media.Animation.SineEase]::new()

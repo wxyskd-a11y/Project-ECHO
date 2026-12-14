@@ -87,9 +87,11 @@ function Set-Lounge([bool]$Open) {
         Set-DisplaySize $ui.Large
     }
     $window.FindName('Signal').Opacity=if ($state.Deadline) {0.44} else {0.0}
-    (Get-DeskPart Halo).Opacity=if ($state.Deadline) {0.85} else {0.48}
+    $haloTarget=if ((Get-Variable -Name presence -ErrorAction SilentlyContinue) -and $presence.Profile) { $presence.Profile.HaloOpacity } elseif ($state.Deadline) {0.85} else {0.48}
+    (Get-DeskPart Halo).Opacity=$haloTarget
     Update-Backdrop
     Sync-Lounge
+    if (Get-Command Sync-CompanionPresence -ErrorAction SilentlyContinue) { Sync-CompanionPresence }
 }
 
 function Add-TurnView($Turn) {
@@ -211,6 +213,7 @@ function Open-Sessions {
         $b.Add_Click({ Select-Conversation ([int]$this.Tag) })
         [void]$panel.Children.Add($b)
     }
+    (Get-DeskPart PlanShelf).Visibility='Collapsed'
     (Get-DeskPart Shelf).Visibility='Visible'
 }
 function Send-Draft {
@@ -226,7 +229,7 @@ $draft.Add_PreviewKeyDown({
         Send-Draft
     }
 })
-$lounge.Add_PreviewKeyDown({if ($_.Key -eq 'Escape') {(Get-DeskPart Shelf).Visibility='Collapsed'}})
+$lounge.Add_PreviewKeyDown({if ($_.Key -eq 'Escape') {(Get-DeskPart Shelf).Visibility='Collapsed'; (Get-DeskPart PlanShelf).Visibility='Collapsed'}})
 (Get-DeskPart LoungeHandle).Add_MouseLeftButtonDown({$window.DragMove()})
 (Get-DeskPart New).Add_Click({New-Conversation})
 (Get-DeskPart Post).Add_Click({Send-Draft})

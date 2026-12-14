@@ -47,4 +47,6 @@ Confirm-Result (!$s.Notify -and !$s.Deadline) 'cancel'
 Invoke-CompanionEvent $s message '你好'
 Confirm-Result ($s.Text.Contains('Claude')) 'local chat'
 'Workflow OK'
+. "$PSScriptRoot\PlannerCore.ps1"
+. "$PSScriptRoot\PresenceCore.ps1"
 & "$PSScriptRoot\..\src\Echo.Desktop\Desktop.ps1" -TestUI

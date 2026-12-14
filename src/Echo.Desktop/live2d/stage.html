@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Project ECHO Live2D Stage</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+  }
+</style>
+<script src="https://echo.vendor/live2dcubismcore.min.js"></script>
+<script src="https://echo.vendor/pixi.min.js"></script>
+<script src="https://echo.vendor/pixi-live2d-display-cubism4.min.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  function postHost(payload) {
+    try {
+      if (window.chrome && window.chrome.webview) {
+        window.chrome.webview.postMessage(JSON.stringify(payload));
+      }
+    } catch (_) {}
+  }
+
+  var state = {
+    mode: 'gentle',
+    mood: 'ready',
+    speaking: false,
+    reducedMotion: false,
+    motionSpeed: 1.0
+  };
+  var config = {
+    Scale: 1.0,
+    OffsetX: 0,
+    OffsetY: 0,
+    Expressions: {},
+    Motions: {}
+  };
+  var app = null;
+  var model = null;
+  var mouthPhase = 0;
+
+  function fitModel() {
+    if (!app || !model) return;
+    var w = app.renderer.width;
+    var h = app.renderer.height;
+    var baseW = model.internalModel ? model.internalModel.width : model.width || 600;
+    var baseH = model.internalModel ? model.internalModel.height : model.height || 800;
+    var scale = Math.min(w / Math.max(1, baseW), h / Math.max(1, baseH)) * 0.94 * (Number(config.Scale) || 1.0);
+    model.anchor.set(0.5, 0.5);
+    model.scale.set(scale, scale);
+    model.x = w * 0.5 + (Number(config.OffsetX) || 0);
+    model.y = h * 0.54 + (Number(config.OffsetY) || 0);
+  }
+
+  function applyState(next) {
+    var prevMode = state.mode;
+    var prevMood = state.mood;
+    state = Object.assign({}, state, next || {});
+    if (!model) return;
+
+    var key = state.mood === 'focus' ? 'focus' : (state.mood === 'happy' ? 'happy' : state.mode);
+    var exprMap = config.Expressions || {};
+    var motionMap = config.Motions || {};
+    var exprName = exprMap[key] || state.expression || key;
+    var motionGroup = motionMap[key] || state.motion || 'Idle';
+
+    try {
+      if (exprName && typeof model.expression === 'function') {
+        model.expression(exprName);
+      }
+    } catch (_) {}
+
+    if (prevMode !== state.mode || prevMood !== state.mood) {
+      try {
+        if (motionGroup && typeof model.motion === 'function') {
+          model.motion(motionGroup);
+        }
+      } catch (_) {}
+    }
+  }
+
+  async function init(options) {
+    try {
+      if (!window.PIXI || !window.PIXI.live2d || !window.PIXI.live2d.Live2DModel) {
+        throw new Error('Live2D renderer scripts not loaded');
+      }
+      if (options && options.config) {
+        config = Object.assign(config, options.config);
+      }
+      var modelUrl = options && options.modelUrl;
+      if (!modelUrl) throw new Error('Missing modelUrl');
+
+      app = new window.PIXI.Application({
+        resizeTo: window,
+        backgroundAlpha: 0,
+        transparent: true,
+        antialias: true,
+        autoDensity: true,
+        resolution: Math.min(window.devicePixelRatio || 1, 2)
+      });
+      document.body.appendChild(app.view);
+
+      model = await window.PIXI.live2d.Live2DModel.from(modelUrl, {
+        autoInteract: false
+      });
+      app.stage.addChild(model);
+      fitModel();
+
+      window.addEventListener('resize', fitModel);
+
+      window.addEventListener('pointermove', function (e) {
+        if (!model || state.reducedMotion) return;
+        if (state.mode === 'silent' || state.mood === 'focus') return;
+        try { model.focus(e.clientX, e.clientY); } catch (_) {}
+      });
+
+      app.view.addEventListener('pointerdown', function (e) {
+        if (!model) return;
+        var rect = app.view.getBoundingClientRect();
+        var x = e.clientX - rect.left;
+        var y = e.clientY - rect.top;
+        var area = 'body';
+        try {
+          if (typeof model.hitTest === 'function') {
+            var hits = model.hitTest(x, y);
+            if (hits && hits.length > 0) area = String(hits[0]);
+          }
+          var tapMotion = (config.Motions && config.Motions.tap) || 'TapBody';
+          if (typeof model.tap === 'function') model.tap(x, y);
+          else if (typeof model.motion === 'function') model.motion(tapMotion);
+        } catch (_) {}
+        postHost({ type: 'tap', area: area });
+      });
+
+      app.ticker.add(function (delta) {
+        if (!model || !model.internalModel || !model.internalModel.coreModel) return;
+        var core = model.internalModel.coreModel;
+        if (state.speaking && !state.reducedMotion) {
+          mouthPhase += delta * 0.28;
+          var open = 0.15 + Math.abs(Math.sin(mouthPhase)) * 0.65;
+          try {
+            if (typeof core.setParameterValueById === 'function') {
+              core.setParameterValueById('ParamMouthOpenY', open);
+            }
+          } catch (_) {}
+        } else if (mouthPhase !== 0) {
+          mouthPhase = 0;
+          try {
+            if (typeof core.setParameterValueById === 'function') {
+              core.setParameterValueById('ParamMouthOpenY', 0);
+            }
+          } catch (_) {}
+        }
+      });
+
+      if (options && options.initialState) {
+        applyState(options.initialState);
+      }
+      postHost({ type: 'ready' });
+    } catch (err) {
+      postHost({ type: 'error', message: err && err.message ? err.message : String(err) });
+    }
+  }
+
+  window.echoStage = {
+    init: init,
+    setState: applyState
+  };
+  postHost({ type: 'boot' });
+})();
+</script>
+</body>
+</html>

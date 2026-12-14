@@ -65,21 +65,33 @@ function Update-ModelReplyChunk($Session,[string]$Text) {
         $window.FindName('Reply').Text=$Text
         if ($pending.Place.BodyView) { $pending.Place.BodyView.Text=$Text }
         (Get-DeskPart Transcript).ScrollToEnd()
-        if (!$wasStreaming) { Sync-ModelStatus }
+        if (!$wasStreaming) {
+            Sync-ModelStatus
+            if (Get-Command Sync-CompanionPresence -ErrorAction SilentlyContinue) { Sync-CompanionPresence }
+        }
     }
 }
 
 function Complete-ModelReply($Session,[string]$Text,[bool]$Success,[int]$ElapsedMs=-1) {
     $pending=$Session.Pending
     $Session.Pending=$null
+    $isProactive=($pending.PSObject.Properties['Proactive'] -and $pending.Proactive)
+    if (!$Success -and $isProactive -and $pending.Fallback) {
+        $Text=$pending.Fallback
+        $Success=$true
+    }
     $pending.Place.Text=$Text
-    $Session.LastSucceeded=$Success
+    if (!$isProactive) { $Session.LastSucceeded=$Success }
     if ($ElapsedMs -ge 0) { $Session.LastElapsedMs=$ElapsedMs }
     $base=Get-ActiveModelLabel
     if ($Success) {
-        $pending.Place.Meta=if ($ElapsedMs -ge 0) { "$base · $(Format-EchoLatency $ElapsedMs)" } else { $base }
-        [void]$Session.Context.Add([pscustomobject]@{User=$pending.User;Reply=$Text})
-        if ($Session.Context.Count -gt 6) {$Session.Context.RemoveAt(0)}
+        if ($isProactive) {
+            $pending.Place.Meta=if ($ElapsedMs -ge 0) { "主动陪伴 · $base · $(Format-EchoLatency $ElapsedMs)" } else { '主动陪伴' }
+        } else {
+            $pending.Place.Meta=if ($ElapsedMs -ge 0) { "$base · $(Format-EchoLatency $ElapsedMs)" } else { $base }
+            [void]$Session.Context.Add([pscustomobject]@{User=$pending.User;Reply=$Text})
+            if ($Session.Context.Count -gt 6) {$Session.Context.RemoveAt(0)}
+        }
     } else {
         $pending.Place.Author='ECHO'
         $pending.Place.Meta=if ($ElapsedMs -ge 0) { "未完成 · $(Format-EchoLatency $ElapsedMs)" } else { '已中止' }
@@ -92,6 +104,27 @@ function Complete-ModelReply($Session,[string]$Text,[bool]$Success,[int]$Elapsed
         foreach ($turn in $Session.Turns) {Add-TurnView $turn}
         (Get-DeskPart Transcript).ScrollToEnd()
         Sync-ModelStatus
+        if (Get-Command Sync-CompanionPresence -ErrorAction SilentlyContinue) { Sync-CompanionPresence }
+    }
+}
+
+function Start-ProactiveModelReply([string]$Prompt,[string]$FallbackText) {
+    $item=$book.Items[$book.Index]
+    if ($item.Pending) { return }
+    Add-ConversationTurn '正在打个招呼…' $false '主动陪伴'
+    $item.Pending=[pscustomobject]@{
+        User=''; Place=$item.Turns[$item.Turns.Count-1]; Job=$null
+        Streaming=$false; Partial=''; Proactive=$true; Fallback=$FallbackText
+    }
+    try {
+        $messages=New-EchoMessages $state.Persona $Prompt $item.Context $api.Profile.SystemPrompt
+        $key=Get-EchoMemoryKey $api.Profile.Endpoint
+        $item.Pending.Job=Start-EchoRequest $api.Client $api.Profile $key $messages $api.Timeout
+        Sync-ModelStatus
+        if (Get-Command Sync-CompanionPresence -ErrorAction SilentlyContinue) { Sync-CompanionPresence }
+        Sync-PollRate
+    } catch {
+        Complete-ModelReply $item $FallbackText $true -1
     }
 }
 
@@ -124,6 +157,7 @@ function Start-ModelReply([string]$Text,[switch]$IsRetry) {
         $key=Get-EchoMemoryKey $api.Profile.Endpoint
         $item.Pending.Job=Start-EchoRequest $api.Client $api.Profile $key $messages $api.Timeout
         Sync-ModelStatus
+        if (Get-Command Sync-CompanionPresence -ErrorAction SilentlyContinue) { Sync-CompanionPresence }
         Sync-PollRate
     } catch {
         Complete-ModelReply $item '请求未发出，请检查模型设置、地址和密钥。' $false -1

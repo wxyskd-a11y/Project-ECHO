@@ -3,7 +3,7 @@ $poster=$window.FindName('Poster')
 $motion=$window.FindName('Motion')
 $wall=$window.FindName('Wallpaper')
 $folder=Join-Path $PSScriptRoot '..\..\runtime'
-$bg=@{File=(Join-Path $folder 'field.mp4'); Cover=(Join-Path $folder 'field.jpg')
+$bg=@{File=(Join-Path $folder 'field.mp4'); Cover=(Join-Path $folder 'field.jpg'); VariantFile=''; VariantCover=''
       Still=$null; Stopped=$false; Chibi=$false; Failed=$false; Opened=$false}
 function Read-Backdrop([string]$Path) {
     $image=[Windows.Media.Imaging.BitmapImage]::new()
@@ -21,23 +21,30 @@ if(Test-Path -LiteralPath $bg.Cover) {
 $poster.Source=$bg.Still
 function Update-Backdrop {
     $field=$null -ne $bg.Still -and $poster.Source -eq $bg.Still
-    $hero=$field -and !$bg.Chibi -and $state.Persona.id -eq 'claude'
-    $window.FindName('PortraitPanel').Visibility=if(!$hero -and $state.Persona.view -eq 'portrait'){'Visible'}else{'Collapsed'}
-    $window.FindName('VideoPanel').Visibility=if((!$field -and $poster.Source) -or $hero){'Visible'}else{'Collapsed'}
-    $window.FindName('Shade').Opacity=if($hero){0.04}else{0.58}
-    $possible=$hero -and !$bg.Failed -and (Test-Path -LiteralPath $bg.File) -and (Test-MotionAllowed)
+    $l2dActive=(Get-Variable -Name live2d -ErrorAction SilentlyContinue) -and $live2d.Enabled -and $live2d.Ready -and !$live2d.Failed
+    $hero=$field -and !$bg.Chibi -and !$l2dActive -and $state.Persona.id -eq 'claude'
+    $window.FindName('PortraitPanel').Visibility=if(!$hero -and !$l2dActive -and $state.Persona.view -eq 'portrait'){'Visible'}else{'Collapsed'}
+    $window.FindName('VideoPanel').Visibility=if((!$field -and $poster.Source) -or $hero -or ($l2dActive -and $field)){'Visible'}else{'Collapsed'}
+    $window.FindName('Shade').Opacity=if($hero){0.04}elseif($l2dActive){0.22}else{0.58}
+    $activeVideo=if ($bg.VariantFile -and (Test-Path -LiteralPath $bg.VariantFile)) { $bg.VariantFile } else { $bg.File }
+    $possible=($hero -or ($l2dActive -and $field)) -and !$bg.Failed -and (Test-Path -LiteralPath $activeVideo) -and (Test-MotionAllowed)
     $motion.Visibility=if($possible){'Visible'}else{'Collapsed'}
     $play=$possible -and !$bg.Stopped -and $window.WindowState -ne 'Minimized'
     if ($play) {
-        if (!$movie.Source) {$movie.Source=[uri](Resolve-Path -LiteralPath $bg.File).Path}
+        $targetUri=[uri](Resolve-Path -LiteralPath $activeVideo).Path
+        if (!$movie.Source -or $movie.Source -ne $targetUri) {$movie.Source=$targetUri}
         $movie.Visibility='Visible'
         $movie.Play()
+        if ((Get-Variable -Name presence -ErrorAction SilentlyContinue) -and $presence.Profile) {
+            try { $movie.SpeedRatio=$presence.Profile.VideoSpeed } catch {}
+        }
     } else {
         if ($movie.Source) {$movie.Pause()}
         $movie.Visibility=if($possible -and $bg.Stopped -and $bg.Opened){'Visible'}else{'Collapsed'}
     }
     $motion.ToolTip=if($bg.Stopped){'播放背景'}else{'暂停背景'}
     $window.FindName('MovieIcon').Data=if($bg.Stopped){'M0 0L11 7L0 14Z'}else{'M0 0H4V13H0ZM8 0H12V13H8Z'}
+    if (Get-Command Sync-Live2DState -ErrorAction SilentlyContinue) { Sync-Live2DState }
 }
 $movie.Add_MediaOpened({$bg.Opened=$true})
 $movie.Add_MediaEnded({$movie.Position=[TimeSpan]::Zero; Update-Backdrop})
@@ -53,8 +60,8 @@ function Add-BackgroundOption([string]$Label,[scriptblock]$Action) {
     $item.Add_Click($Action)
     [void]$menu.Items.Add($item)
 }
-if ($bg.Still) { Add-BackgroundOption '麦田视讯' {$poster.Source=$bg.Still; $bg.Chibi=$false; Update-Backdrop} }
-Add-BackgroundOption '显示 Q 版立绘' {$bg.Chibi=$true; Update-Backdrop}
+if ($bg.Still) { Add-BackgroundOption '麦田视讯' {if (Get-Command Enable-EchoLive2D -ErrorAction SilentlyContinue) {[void](Enable-EchoLive2D $false)}; $poster.Source=$bg.Still; $bg.Chibi=$false; Update-Backdrop} }
+Add-BackgroundOption '显示 Q 版立绘' {if (Get-Command Enable-EchoLive2D -ErrorAction SilentlyContinue) {[void](Enable-EchoLive2D $false)}; $bg.Chibi=$true; Update-Backdrop}
 Add-BackgroundOption '选择本机图片…' {
     $dialog=[Microsoft.Win32.OpenFileDialog]::new()
     $dialog.Filter='图片|*.jpg;*.jpeg;*.png;*.bmp'

@@ -50,6 +50,7 @@
   </StackPanel>
  </Grid>
  <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0">
+  <Button Name="PlanToggle" ToolTip="今日计划表与主动陪伴"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M0 3H3 M6 3H15 M0 8H3 M6 8H15 M0 13H3 M6 13H15"/><TextBlock Name="PlanToggleText" Margin="8,0,0,0" Text="计划"/></StackPanel></Button>
   <Button Name="ModelSettings" ToolTip="配置对话服务、地址、密钥和模型"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M0 4H4 M9 4H17 M0 12H10 M15 12H17 M4 2H9V6H4Z M10 10H15V14H10Z"/><TextBlock Margin="8,0,0,0">模型设置</TextBlock></StackPanel></Button>
   <Button Name="History" ToolTip="本次打开的对话"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M1 6 A7 7 0 1 1 2 12 M1 1V6H6 M8 4V9L11 11"/><TextBlock Margin="8,0,0,0" Text="会话"/></StackPanel></Button>
   <Button Name="New" ToolTip="新建对话"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M0 7H14 M7 0V14"/><TextBlock Margin="8,0,0,0" Text="新对话"/></StackPanel></Button>
@@ -130,6 +131,64 @@
    <Button DockPanel.Dock="Top" Name="DismissShelf" Content="本次会话                         ×" Foreground="{StaticResource Gold}" HorizontalContentAlignment="Left" Height="46"/>
    <TextBlock DockPanel.Dock="Bottom" Foreground="{StaticResource Faded}" FontSize="12" Text="退出应用后不保留对话。" Margin="10,12,0,0"/>
    <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Name="Sessions"/></ScrollViewer>
+  </DockPanel>
+ </Border>
+ <Border Name="PlanShelf" Grid.Row="1" Grid.RowSpan="2" Width="346" HorizontalAlignment="Left" Background="#FF181511" BorderBrush="{StaticResource Rule}" BorderThickness="0,0,1,0" Visibility="Collapsed">
+  <DockPanel Margin="16,10,16,16">
+   <Grid DockPanel.Dock="Top" Height="42">
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+     <TextBlock Text="今日计划表" Foreground="{StaticResource Gold}" FontFamily="{StaticResource Reading}" FontSize="17" VerticalAlignment="Center"/>
+     <TextBlock Name="PlanStats" Foreground="{StaticResource Faded}" FontSize="12" Margin="10,2,0,0" VerticalAlignment="Center"/>
+    </StackPanel>
+    <Button Name="DismissPlan" HorizontalAlignment="Right" Content="×" FontSize="18" Padding="8,2" Foreground="{StaticResource Faded}" ToolTip="关闭计划表"/>
+   </Grid>
+   <Border DockPanel.Dock="Top" Background="#231D18" BorderBrush="#4C3D2E" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,4,0,10">
+    <StackPanel>
+     <Grid Height="30">
+      <TextBlock Name="PlanTitleHint" Text="添加今日计划，如：复习 C 语言指针" Foreground="#8E7B67" FontSize="12" VerticalAlignment="Center" Margin="6,0,0,0" IsHitTestVisible="False"/>
+      <TextBox Name="PlanTitle" MaxLength="120" Background="Transparent" Foreground="{StaticResource Paper}" CaretBrush="{StaticResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" Padding="4,0" FontSize="13"/>
+     </Grid>
+     <Border Height="1" Background="#3B2F24" Margin="0,4,0,6"/>
+     <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="86"/><ColumnDefinition Width="8"/><ColumnDefinition Width="52"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <Border Background="#1B1612" BorderBrush="#47382B" BorderThickness="1" CornerRadius="5" Height="28">
+       <Grid>
+        <TextBlock Name="PlanTimeHint" Text="20:30 可选" Foreground="#7D6C5A" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0" IsHitTestVisible="False"/>
+        <TextBox Name="PlanTime" MaxLength="12" Background="Transparent" Foreground="{StaticResource Paper}" CaretBrush="{StaticResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" Padding="5,0" FontSize="12"/>
+       </Grid>
+      </Border>
+      <Border Grid.Column="2" Background="#1B1612" BorderBrush="#47382B" BorderThickness="1" CornerRadius="5" Height="28">
+       <TextBox Name="PlanMinutes" Text="25" MaxLength="3" Background="Transparent" Foreground="{StaticResource Paper}" CaretBrush="{StaticResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" HorizontalContentAlignment="Center" FontSize="12"/>
+      </Border>
+      <TextBlock Grid.Column="3" Text="分钟" Foreground="{StaticResource Faded}" FontSize="11" VerticalAlignment="Center" Margin="5,0,0,0"/>
+      <Button Grid.Column="5" Name="PlanAdd" Background="{StaticResource Gold}" Foreground="#25190F" Padding="12,4" FontSize="12" Content="添加"/>
+     </Grid>
+     <TextBlock Name="PlanFeedback" Foreground="{StaticResource Gold}" FontSize="11" Margin="2,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+    </StackPanel>
+   </Border>
+   <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Rule}" BorderThickness="0,1,0,0" Padding="0,10,0,0" Margin="0,10,0,0">
+    <StackPanel>
+     <Grid Margin="0,0,0,8">
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+       <TextBlock Text="主动陪伴" Foreground="{StaticResource Faded}" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
+       <Button Name="ProSilent" Padding="8,3" FontSize="11" Content="静默"/>
+       <Button Name="ProGentle" Padding="8,3" FontSize="11" Content="柔和" Margin="3,0,0,0"/>
+       <Button Name="ProActive" Padding="8,3" FontSize="11" Content="活跃" Margin="3,0,0,0"/>
+      </StackPanel>
+      <Button Name="ProPing" HorizontalAlignment="Right" Padding="9,3" FontSize="11" BorderBrush="#5A4532" Foreground="{StaticResource Gold}" Content="搭话" ToolTip="让角色现在主动打个招呼"/>
+     </Grid>
+     <Grid>
+      <CheckBox Name="ProUseApi" Content="主动搭话调用 API" Foreground="{StaticResource Faded}" FontSize="11" VerticalContentAlignment="Center" ToolTip="关闭时使用零费用本地主动问候；开启后在 API 模式下由模型生成"/>
+      <TextBlock Name="ProQuiet" HorizontalAlignment="Right" Foreground="#988673" FontSize="11" VerticalAlignment="Center" Text="免打扰 23:30–07:30"/>
+     </Grid>
+    </StackPanel>
+   </Border>
+   <Grid>
+    <TextBlock Name="PlanEmpty" Foreground="#9B8A77" FontSize="12" LineHeight="20" TextWrapping="Wrap" VerticalAlignment="Top" Margin="6,8,6,0" Text="还没有今日计划。可在上方添加，或直接输入「安排 20:30 写代码 30分钟」。"/>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+     <StackPanel Name="PlanItems"/>
+    </ScrollViewer>
+   </Grid>
   </DockPanel>
  </Border>
 </Grid></Viewbox></UserControl>

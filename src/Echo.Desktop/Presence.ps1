@@ -1,0 +1,185 @@
+﻿# Unified companion stage presence: WPF action differentials, tap interactions, and Live2D state sync.
+$presence=@{
+    Profile=$null
+    LastKey=''
+    VariantPortraits=@{}
+    TapCount=0
+    ScaleTx=[Windows.Media.ScaleTransform]::new(1.0,1.0)
+    RotateTx=[Windows.Media.RotateTransform]::new(0.0)
+    MoveTx=[Windows.Media.TranslateTransform]::new(0.0,0.0)
+}
+$portraitPanel=$window.FindName('PortraitPanel')
+$portraitPanel.RenderTransformOrigin=[Windows.Point]::new(0.5,0.82)
+$txGroup=[Windows.Media.TransformGroup]::new()
+[void]$txGroup.Children.Add($presence.ScaleTx)
+[void]$txGroup.Children.Add($presence.RotateTx)
+[void]$txGroup.Children.Add($presence.MoveTx)
+$portraitPanel.RenderTransform=$txGroup
+
+function Get-PresenceMode {
+    if ((Get-Variable -Name planner -ErrorAction SilentlyContinue) -and $planner.Proactive) {
+        return $planner.Proactive.Mode
+    }
+    return 'gentle'
+}
+
+function Test-ModelStreamingNow {
+    if (!(Get-Variable -Name book -ErrorAction SilentlyContinue)) { return $false }
+    foreach ($s in $book.Items) {
+        if ($s.Pending -and $s.Pending.Streaming) { return $true }
+    }
+    return $false
+}
+
+function Apply-PortraitDifferential($Profile) {
+    $allow=(Test-MotionAllowed) -and ($window.WindowState -ne 'Minimized') -and !($live2d.Enabled -and $live2d.Ready)
+    if (!$allow -or $Profile.FloatPx -le 0) {
+        $presence.MoveTx.BeginAnimation([Windows.Media.TranslateTransform]::YProperty,$null)
+        $presence.RotateTx.BeginAnimation([Windows.Media.RotateTransform]::AngleProperty,$null)
+        $presence.ScaleTx.BeginAnimation([Windows.Media.ScaleTransform]::ScaleYProperty,$null)
+        $presence.MoveTx.Y=0.0
+        $presence.RotateTx.Angle=0.0
+        $presence.ScaleTx.ScaleY=1.0
+        return
+    }
+    $ease=[Windows.Media.Animation.SineEase]::new()
+    $ease.EasingMode='EaseInOut'
+
+    $float=[Windows.Media.Animation.DoubleAnimation]::new()
+    $float.From=0.0
+    $float.To=-$Profile.FloatPx
+    $float.Duration=[TimeSpan]::FromSeconds($Profile.BreathSec)
+    $float.AutoReverse=$true
+    $float.RepeatBehavior=[Windows.Media.Animation.RepeatBehavior]::Forever
+    $float.EasingFunction=$ease
+    [Windows.Media.Animation.Timeline]::SetDesiredFrameRate($float,24)
+    $presence.MoveTx.BeginAnimation([Windows.Media.TranslateTransform]::YProperty,$float)
+
+    $breath=[Windows.Media.Animation.DoubleAnimation]::new()
+    $breath.From=1.0
+    $breath.To=if ($Profile.Mode -eq 'active') {1.018} elseif ($Profile.Mode -eq 'silent') {1.005} else {1.011}
+    $breath.Duration=[TimeSpan]::FromSeconds($Profile.BreathSec)
+    $breath.AutoReverse=$true
+    $breath.RepeatBehavior=[Windows.Media.Animation.RepeatBehavior]::Forever
+    $breath.EasingFunction=$ease
+    [Windows.Media.Animation.Timeline]::SetDesiredFrameRate($breath,24)
+    $presence.ScaleTx.BeginAnimation([Windows.Media.ScaleTransform]::ScaleYProperty,$breath)
+
+    if ($Profile.TiltDeg -gt 0) {
+        $tilt=[Windows.Media.Animation.DoubleAnimation]::new()
+        $tilt.From=-$Profile.TiltDeg
+        $tilt.To=$Profile.TiltDeg
+        $tilt.Duration=[TimeSpan]::FromSeconds($Profile.BreathSec * 1.4)
+        $tilt.AutoReverse=$true
+        $tilt.RepeatBehavior=[Windows.Media.Animation.RepeatBehavior]::Forever
+        $tilt.EasingFunction=$ease
+        [Windows.Media.Animation.Timeline]::SetDesiredFrameRate($tilt,20)
+        $presence.RotateTx.BeginAnimation([Windows.Media.RotateTransform]::AngleProperty,$tilt)
+    } else {
+        $presence.RotateTx.BeginAnimation([Windows.Media.RotateTransform]::AngleProperty,$null)
+        $presence.RotateTx.Angle=0.0
+    }
+}
+
+function Apply-StageVariantMedia($Profile) {
+    $variant=Find-EchoStageVariant $folder $state.Persona.id $Profile.Mode
+    if ($state.Persona.view -eq 'portrait') {
+        if ($variant.PortraitPath) {
+            if (!$presence.VariantPortraits.ContainsKey($variant.PortraitPath)) {
+                try {
+                    $bmp=[Windows.Media.Imaging.BitmapImage]::new()
+                    $bmp.BeginInit()
+                    $bmp.CacheOption='OnLoad'
+                    $bmp.DecodePixelHeight=750
+                    $bmp.UriSource=[uri](Resolve-Path -LiteralPath $variant.PortraitPath).Path
+                    $bmp.EndInit()
+                    $bmp.Freeze()
+                    $presence.VariantPortraits[$variant.PortraitPath]=$bmp
+                } catch {}
+            }
+            if ($presence.VariantPortraits.ContainsKey($variant.PortraitPath)) {
+                $window.FindName('PortraitImage').Source=$presence.VariantPortraits[$variant.PortraitPath]
+            }
+        } elseif ($portraits.ContainsKey($state.Persona.id)) {
+            $window.FindName('PortraitImage').Source=$portraits[$state.Persona.id]
+        }
+    }
+    $bg.VariantFile=$variant.VideoPath
+    $bg.VariantCover=$variant.CoverPath
+    if ($movie.Source) {
+        try { $movie.SpeedRatio=$Profile.VideoSpeed } catch {}
+    }
+}
+
+function Sync-CompanionPresence {
+    $mode=Get-PresenceMode
+    $speaking=Test-ModelStreamingNow
+    $reduced=!(Test-MotionAllowed)
+    $prof=Get-EchoPresenceProfile -Mode $mode -Mood $state.Mood -Speaking $speaking -ReducedMotion $reduced
+    $presence.Profile=$prof
+
+    $key="$($prof.Mode)|$($prof.Mood)|$($prof.Speaking)|$($prof.ReducedMotion)|$($window.WindowState)|$($live2d.Enabled -and $live2d.Ready)"
+    if ($key -ne $presence.LastKey) {
+        $presence.LastKey=$key
+        Apply-PortraitDifferential $prof
+        Apply-StageVariantMedia $prof
+        if ($book.Open) {
+            (Get-DeskPart Halo).Opacity=$prof.HaloOpacity
+        }
+    }
+    Sync-Dust
+    Sync-Live2DState
+}
+
+function Play-TapBounce {
+    if (!(Test-MotionAllowed)) { return }
+    $bounce=[Windows.Media.Animation.DoubleAnimation]::new()
+    $bounce.From=1.0
+    $bounce.To=1.045
+    $bounce.Duration=[TimeSpan]::FromMilliseconds(130)
+    $bounce.AutoReverse=$true
+    $bounce.FillBehavior='Stop'
+    $presence.ScaleTx.BeginAnimation([Windows.Media.ScaleTransform]::ScaleXProperty,$bounce)
+}
+
+function Invoke-CompanionStageTap([string]$Area='body') {
+    $presence.TapCount++
+    if ((Get-Variable -Name planner -ErrorAction SilentlyContinue) -and $planner.Proactive) {
+        Touch-EchoUserActivity $planner.Proactive
+    }
+    Play-TapBounce
+    Show-Signal ($null -ne $state.Deadline)
+    $reply=Get-EchoTapReply -Mode (Get-PresenceMode) -Persona $state.Persona -Focusing ($null -ne $state.Deadline) -Area $Area
+    $state.Text=$reply
+    $window.FindName('Reply').Text=$reply
+    $window.FindName('Dialogue').ScrollToTop()
+    Add-ConversationTurn $reply $false '互动'
+}
+
+$portraitPanel.Cursor=[Windows.Input.Cursors]::Hand
+$portraitPanel.Add_MouseLeftButtonUp({
+    param($s,$e)
+    $e.Handled=$true
+    Invoke-CompanionStageTap 'body'
+})
+(Get-DeskPart Scenery).Cursor=[Windows.Input.Cursors]::Hand
+(Get-DeskPart Scenery).Add_MouseLeftButtonUp({
+    param($s,$e)
+    if ($e.OriginalSource -is [Windows.Controls.Button]) { return }
+    $e.Handled=$true
+    Invoke-CompanionStageTap 'body'
+})
+
+if ($live2d.Assets.Ready) {
+    Add-BackgroundOption "Live2D 角色（$($live2d.Assets.ModelName)）" { [void](Enable-EchoLive2D $true); Sync-CompanionPresence }
+} else {
+    Add-BackgroundOption 'Live2D 角色（待配置模型）' {
+        $hint="Live2D 舞台已内置。运行 scripts\Setup-Live2D.ps1 准备运行库，并将 *.model3.json 模型放入 runtime\live2d\model\ 即可自动启用。"
+        $state.Text=$hint
+        $window.FindName('Reply').Text=$hint
+        Add-ConversationTurn $hint $false 'Live2D'
+    }
+}
+
+$window.Add_StateChanged({Sync-CompanionPresence})
+Sync-CompanionPresence

@@ -17,8 +17,14 @@ function Test-MotionAllowed {return !$ReducedMotion -and [Windows.SystemParamete
 . "$PSScriptRoot\Backdrop.ps1"
 . "$PSScriptRoot\Lounge.ps1"
 . "$PSScriptRoot\..\Echo.Core\ChatApi.ps1"
+. "$PSScriptRoot\..\Echo.Core\Planner.ps1"
+. "$PSScriptRoot\..\Echo.Core\Proactive.ps1"
+. "$PSScriptRoot\..\Echo.Core\Presence.ps1"
 . "$PSScriptRoot\ModelSettings.ps1"
 . "$PSScriptRoot\ModelReplies.ps1"
+. "$PSScriptRoot\Planner.ps1"
+. "$PSScriptRoot\Live2D.ps1"
+. "$PSScriptRoot\Presence.ps1"
 
 function Update-Clock {
     $window.FindName('Clock').Text=(Get-Date).ToString('HH:mm')
@@ -103,6 +109,7 @@ function Update-CompanionView {
     Update-Clock
     Sync-Lounge
     Sync-ModelStatus
+    if (Get-Command Sync-CompanionPresence -ErrorAction SilentlyContinue) { Sync-CompanionPresence }
     if ($state.Notify) {Add-ConversationTurn $state.Text $false}
     if ($state.Notify -and !$TestUI) {
         $window.WindowState='Normal'
@@ -112,6 +119,8 @@ function Update-CompanionView {
 function Submit-Message([string]$Text) {
     $api.Blocked=$false
     if (!$Text.Trim()) {return}
+    Touch-EchoUserActivity $planner.Proactive
+    if (Try-HandlePlanMessage $Text) { return }
     $previous=$state.Persona.id
     $before=$state.Deadline
     Invoke-CompanionEvent $state message $Text -UseModel:$api.Profile.Enabled
@@ -121,6 +130,10 @@ function Submit-Message([string]$Text) {
     }
     if (!$before -and $state.Deadline) {
         $ui.Total=[Math]::Round(($state.Deadline-(Get-Date)).TotalSeconds)
+    }
+    if ($before -and !$state.Deadline) {
+        $planner.Store.ActivePlanId=''
+        Render-EchoPlanShelf
     }
     if (!$TestUI -and $previous -ne $state.Persona.id) {
         if (!(Save-EchoPreference $preferencePath $state.Persona.id)) {
@@ -173,8 +186,12 @@ $timer.Add_Tick({
     Receive-ModelReplies
     if ($null -eq $ui.Paused) {
         Invoke-CompanionEvent $state tick
-        if ($state.Notify) {Update-CompanionView}
+        if ($state.Notify) {
+            Complete-ActivePlanIfAny
+            Update-CompanionView
+        }
     }
+    Step-EchoProactiveTick
     Update-Clock
 })
 if ($TestUI) {
