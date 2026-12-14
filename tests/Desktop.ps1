@@ -42,6 +42,27 @@ function Press-Chat($Key) {
     $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
     $window.UpdateLayout()
 }
+# Simulate WebView startup without installing the optional WebView2 runtime.
+$live2d.Enabled=$true
+Update-Backdrop
+$window.UpdateLayout()
+if ($scene.IsVisible -or $movie.IsVisible -or $figure.ActualWidth -ne 272 -or $figure.ActualHeight -ne 306) {
+    throw 'WebGL startup must reserve the arch and hide the video before ready'
+}
+$pick=(Get-DeskPart StagePick).TranslatePoint([Windows.Point]::new(0,0),(Get-DeskPart Portal))
+if ($pick.Y -lt $figure.ActualHeight) {throw 'WebGL overlaps the stage picker'}
+$live2d.Enabled=$false
+Update-Backdrop
+
+# Exercise real Win32 region assignment on an invisible test HWND.
+Add-Type -Path "$PSScriptRoot\..\src\Echo.Desktop\StageRegion.cs"
+$params=[Windows.Interop.HwndSourceParameters]::new('Echo stage region test',408,459)
+$params.WindowStyle=0
+$source=[Windows.Interop.HwndSource]::new($params)
+try {
+    if (![Echo.StageRegion]::Apply($source.Handle,$true)) {throw 'Arch clip failed'}
+    if (![Echo.StageRegion]::Apply($source.Handle,$false)) {throw 'Station reset failed'}
+} finally { $source.Dispose() }
 Wait-Ui 1050
 if (!(Get-DeskPart WelcomeDust).IsVisible -or (Get-DeskPart Dust).IsHitTestVisible) {throw 'Dust layer placement'}
 if ((Get-DeskPart Dust).Children[0].RenderTransform.HasAnimatedProperties -ne (Test-MotionAllowed)) {throw 'Motion preference'}

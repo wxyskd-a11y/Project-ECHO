@@ -24,6 +24,16 @@ $persona=(Get-EchoPersonas)[0]
 Confirm-Presence ((Get-EchoTapReply -Mode 'silent' -Persona $persona -Focusing $false).Contains('安静')) 'silent tap reply'
 Confirm-Presence ((Get-EchoTapReply -Mode 'active' -Persona $persona -Focusing $false -Area 'head').Contains('摸头')) 'active head tap reply'
 Confirm-Presence ((Get-EchoTapReply -Mode 'active' -Persona $persona -Focusing $true).Contains('专注')) 'focus tap reply'
+foreach ($mode in 'silent','gentle','active') {
+    foreach ($areaName in 'head','body') {
+        $recent=@()
+        foreach ($i in 1..12) {
+            $line=Get-EchoTapReply -Mode $mode -Area $areaName -Persona $persona -Recent $recent
+            Confirm-Presence ($line -is [string] -and $line -and $line -notin $recent) 'tap variety'
+            $recent=@($line)+@($recent | Select-Object -First 1)
+        }
+    }
+}
 
 # Temporary runtime folder checks for variant media & Live2D discovery
 $tmpRt=Join-Path ([IO.Path]::GetTempPath()) "echo-rt-$([guid]::NewGuid().ToString('N').Substring(0,8))"

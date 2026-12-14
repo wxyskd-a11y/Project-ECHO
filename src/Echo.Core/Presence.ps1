@@ -75,24 +75,28 @@ function Get-EchoTapReply {
         [string]$Mode='gentle',
         $Persona,
         [bool]$Focusing=$false,
-        [string]$Area=''
+        [string]$Area='',
+        [string[]]$Recent=@()
     )
     $name=if ($Persona -and $Persona.PSObject.Properties['name']) { $Persona.name } else { 'Claude' }
-    if ($Focusing) {
-        return '嘘，还在专注时间里呢。等你到点了我再陪你慢慢聊。'
-    }
-    if ($Area -match 'head|hair') {
+    $lines=if ($Focusing) {
+        '还在专注呢，我帮你看着时间。','专注时间里，先做完手上这一小步吧。','收到，等专注结束再慢慢聊。'
+    } elseif ($Area -match 'head|hair') {
         switch ($Mode) {
-            'silent' { return '嗯，我在呢。静静陪着你。' }
-            'active' { return "嘿嘿，被你摸头啦！$name 电量满格，接下来想一起做什么？" }
-            default  { return '轻轻拍一下收到啦。需要休息还是继续推进计划？' }
+            'silent' { '嗯，我在呢。','轻轻的，刚刚好。','陪你安静一会儿。' }
+            'active' { '摸头收到！花也跟着晃了一下。','嘿，又来摸头啦？','摸头充电成功！换我给你加油。' }
+            default  { '轻轻拍一下，我就知道是你了。','拍得好轻，差点以为是风。','再拍一下，发带就要松啦。' }
+        }
+    } else {
+        switch ($Mode) {
+            'silent' { '我在一旁安静守着。','好，陪你安静坐一会儿。','这会儿很安静，慢慢来。' }
+            'active' { "$name 在呢！想一起做点什么？",'要不要挑个小目标？我来计时。','来啦！今天有什么新鲜事？' }
+            default  { '我在。今天想从哪里继续？','嗯，我听着呢。','想说说刚才在忙什么吗？','歇一会儿也好，我陪你。' }
         }
     }
-    switch ($Mode) {
-        'silent' { return '我在一旁安静守着，有需要随时叫我。' }
-        'active' { return "在呢在呢！$name 随时待命，要不要聊两句或者开一段专注？" }
-        default  { return "我在。今天想从哪里继续？" }
-    }
+    $choices=@($lines | Where-Object {$_ -notin $Recent})
+    if (!$choices.Count) { $choices=$lines }
+    return Get-Random -InputObject $choices
 }
 
 function Find-EchoStageVariant([string]$RuntimeDir,[string]$PersonaId,[string]$Mode) {

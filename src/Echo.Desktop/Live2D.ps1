@@ -9,6 +9,7 @@ $live2d=@{
     Ready=$false
     Failed=$false
     Host=$null
+    ClipQueued=$false
     LastStateJson=''
     LastPointerAt=[datetime]::MinValue
     WallpaperUrl=''
@@ -18,9 +19,38 @@ $pixiFile=Join-Path $live2d.Assets.VendorDir 'pixi.min.js'
 $hasWv2=($live2d.Assets.CoreDll -and $live2d.Assets.WpfDll -and (Test-Path -LiteralPath $pixiFile))
 $live2d.RigReady=$hasWv2 -and ((Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) -and $claudeLive.Assets.Ready)
 
+$live2d.FullAvailable=$live2d.RigReady -and (Test-Path -LiteralPath (Join-Path $claudeLive.Assets.RootDir 'full.png'))
+$live2d.ShowFull=$live2d.FullAvailable
+
+function Set-ClaudeFraming([bool]$Full) {
+    $live2d.ShowFull=$Full -and $live2d.FullAvailable
+    [void](Enable-ClaudeWebGLRig $true)
+    if ($live2d.Ready -and $live2d.Control) {
+        $arg=if ($live2d.ShowFull) {'true'} else {'false'}
+        [void]$live2d.Control.CoreWebView2.ExecuteScriptAsync("window.echoRig && window.echoRig.setFraming($arg);")
+    }
+    Sync-CompanionPresence
+}
+
 function Get-Live2DStageUrl {
     if ($live2d.Kind -eq 'claude-rig') { return 'https://echo.stage/claude_rig.html' }
     return 'https://echo.stage/stage.html'
+}
+
+function Request-StageRegion {
+    if (!$live2d.Control -or $live2d.ClipQueued) { return }
+    $live2d.ClipQueued=$true
+    # Measure the native child after WPF has reparented and scaled it.
+    [void]$window.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::Loaded,[action]{
+        $live2d.ClipQueued=$false
+        $view=$live2d.Control
+        if (!$view -or !$view.IsVisible) { return }
+        if (![Echo.StageRegion]::Apply($view.Handle,$book.Open)) {
+            $live2d.Failed=$true
+            $live2d.Enabled=$false
+            Update-Backdrop
+        }
+    })
 }
 
 function Initialize-EchoLive2DHost {
@@ -34,6 +64,7 @@ function Initialize-EchoLive2DHost {
         }
         Add-Type -Path $live2d.Assets.CoreDll
         Add-Type -Path $live2d.Assets.WpfDll
+        Add-Type -Path (Join-Path $PSScriptRoot 'StageRegion.cs')
 
         $wv=[Microsoft.Web.WebView2.Wpf.WebView2]::new()
         $wv.DefaultBackgroundColor=[System.Drawing.Color]::FromArgb(255,48,32,22)
@@ -42,11 +73,11 @@ function Initialize-EchoLive2DHost {
         $wv.Visibility='Collapsed'
 
         $wvBase=Join-Path $env:LOCALAPPDATA 'EchoDesktop'
-        if (Test-Path -LiteralPath $wvBase) {
-            Get-ChildItem -LiteralPath $wvBase -Directory -Filter 'webview2-*' -ErrorAction SilentlyContinue | ForEach-Object {
-                try { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue } catch {}
-            }
-        }
+        $wv.Add_Loaded({Request-StageRegion})
+        $wv.Add_IsVisibleChanged({Request-StageRegion})
+        $wv.Add_SizeChanged({Request-StageRegion})
+        $window.Add_SizeChanged({Request-StageRegion})
+        $window.Add_DpiChanged({Request-StageRegion})
         $userData=Join-Path $wvBase "webview2-$PID"
         $live2d.UserDataDir=$userData
         $wv.CreationProperties=[Microsoft.Web.WebView2.Wpf.CoreWebView2CreationProperties]::new()
@@ -88,6 +119,8 @@ function Initialize-EchoLive2DHost {
                                 if ($live2d.Kind -eq 'claude-rig') {
                                     $initObj=[ordered]@{
                                         baseUrl='https://echo.claude/'
+                                        fullBodyUrl=if ($live2d.FullAvailable) {'https://echo.claude/full.png'} else {''}
+                                        showFull=$live2d.ShowFull
                                         wallpaperUrl=$live2d.WallpaperUrl
                                         initialState=(Get-Live2DStatePayload)
                                     } | ConvertTo-Json -Depth 6 -Compress
@@ -289,15 +322,19 @@ $window.Add_MouseMove({
     param($s,$e)
     if (!$live2d.Enabled -or !$live2d.Ready -or $live2d.Kind -ne 'claude-rig' -or !$live2d.Control -or !$live2d.Control.CoreWebView2) { return }
     $now=Get-Date
-    if (($now - $live2d.LastPointerAt).TotalMilliseconds -lt 35) { return }
+    if (($now - $live2d.LastPointerAt).TotalMilliseconds -lt 20) { return }
     $live2d.LastPointerAt=$now
     $pos=$e.GetPosition($window)
-    # Character is on the right in Lounge (x ~ 0.80) and left in Station (x ~ 0.27)
-    $centerX=if ($book.Open) { $window.ActualWidth * 0.79 } else { $window.ActualWidth * 0.27 }
-    $centerY=$window.ActualHeight * 0.34
-    $nx=[Math]::Round([Math]::Max(-1.0,[Math]::Min(1.0,($pos.X - $centerX) / [Math]::Max(180.0,$window.ActualWidth * 0.52))),3)
-    $ny=[Math]::Round([Math]::Max(-1.0,[Math]::Min(1.0,($pos.Y - $centerY) / [Math]::Max(160.0,$window.ActualHeight * 0.48))),3)
-    try { [void]$live2d.Control.CoreWebView2.ExecuteScriptAsync("window.echoRig && window.echoRig.setPointer($nx,$ny);") } catch {}
+    $view=$live2d.Control
+    if (!$view.IsVisible) { return }
+    $eyeLine=if ($live2d.ShowFull) {0.14} else {0.27}
+    $origin=$view.TranslatePoint([Windows.Point]::new($view.ActualWidth*0.5,$view.ActualHeight*$eyeLine),$window)
+    $centerX=$origin.X
+    $centerY=$origin.Y
+    $nx=[Math]::Round([Math]::Max(-1.0,[Math]::Min(1.0,($pos.X - $centerX) / [Math]::Max(180.0,$window.ActualWidth * 0.32))),3)
+    $ny=[Math]::Round([Math]::Max(-1.0,[Math]::Min(1.0,($pos.Y - $centerY) / [Math]::Max(160.0,$window.ActualHeight * 0.36))),3)
+    $argsJson=ConvertTo-Json -InputObject @($nx,$ny) -Compress
+    try { [void]$view.CoreWebView2.ExecuteScriptAsync("window.echoRig && window.echoRig.setPointer(...$argsJson);") } catch {}
 })
 
 # Prefer 60 FPS WebGL Claude Rig on startup when available; fall back to WPF Claude 2.5D or Cubism Live2D.

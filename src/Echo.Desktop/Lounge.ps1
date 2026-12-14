@@ -60,7 +60,7 @@ function Sync-Lounge {
 function Sync-LoungeFigureLayout {
     if (!$book.Open) { return }
     $isLiveSprite=(Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) -and $claudeLive.Enabled -and $claudeLive.Assets.Ready
-    $isWebGL=(Get-Variable -Name live2d -ErrorAction SilentlyContinue) -and $live2d.Enabled -and $live2d.Ready
+    $isWebGL=(Get-Variable -Name live2d -ErrorAction SilentlyContinue) -and $live2d.Enabled -and !$live2d.Failed
     if ($isLiveSprite) {
         $figure.Margin=[Windows.Thickness]::new(0,0,0,0)
         $figure.Width=264
@@ -68,9 +68,9 @@ function Sync-LoungeFigureLayout {
         $figure.HorizontalAlignment='Center'
         $figure.VerticalAlignment='Bottom'
     } elseif ($isWebGL) {
-        $figure.Margin=[Windows.Thickness]::new(0,30,0,0)
-        $figure.Width=252
-        $figure.Height=272
+        $figure.Margin=[Windows.Thickness]::new(0)
+        $figure.Width=(Get-DeskPart Portal).Width
+        $figure.Height=306  # Reserve 49 DIPs for the signature and controls.
         $figure.HorizontalAlignment='Center'
         $figure.VerticalAlignment='Top'
     } else {

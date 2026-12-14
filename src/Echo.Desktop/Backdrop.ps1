@@ -21,7 +21,7 @@ if(Test-Path -LiteralPath $bg.Cover) {
 $poster.Source=$bg.Still
 function Update-Backdrop {
     $field=$null -ne $bg.Still -and $poster.Source -eq $bg.Still
-    $l2dActive=(Get-Variable -Name live2d -ErrorAction SilentlyContinue) -and $live2d.Enabled -and $live2d.Ready -and !$live2d.Failed
+    $l2dActive=(Get-Variable -Name live2d -ErrorAction SilentlyContinue) -and $live2d.Enabled -and !$live2d.Failed
     $liveSprite=(Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) -and $claudeLive.Enabled -and $claudeLive.Assets.Ready
     $hero=$field -and !$bg.Chibi -and !$l2dActive -and !$liveSprite -and $state.Persona.id -eq 'claude'
     $window.FindName('PortraitPanel').Visibility=if($liveSprite -or (!$hero -and !$l2dActive -and $state.Persona.view -eq 'portrait')){'Visible'}else{'Collapsed'}

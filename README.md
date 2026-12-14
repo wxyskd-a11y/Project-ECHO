@@ -69,6 +69,10 @@ flowchart LR
 
 ## 动作差分与可选 Live2D 舞台
 
+在暮色电台右下角打开形象菜单，可切换 Claude 的全身和近景。切换视角不会重启计时或清空对话。启用 WebGL 时会暂停并隐藏麦田视讯，避免两个人物重叠。
+
+本地 WebGL 舞台使用 WebView2、PixiJS 和 `runtime/claude-live/` 下的六张 860×1088 透明表情图（gentle、blink、talk、silent、active、focus）。同目录可选的 `full.png` 是与这套表情对齐的 887×1774 全身立绘。它存在时默认显示全身，缺少时沿用近景。表情和骨骼位置按这套图的坐标设计。个人立绘和运行库均不随仓库分发。
+
 - **三档动作与氛围差分**：「静默 / 柔和 / 活跃」会实时联动角色立绘呼吸与摆动幅度、拱门光晕亮度、暖金浮尘节奏与麦田视讯播放倍速；点击暮色电台或信号站的角色画面可触发弹跳反馈与模式专属互动轻语。
 - **本地差分素材槽**：可将自定义差分素材放入 `runtime/`（`field-silent.mp4` / `field-active.mp4` 或 `claude-silent.png` / `claude-active.png`，均不入库），切换模式时自动生效，缺失时无缝回退默认素材。
-- **可选 Live2D 舞台（WebView2）**：支持加载你本机的 Cubism 4/5 模型（`*.model3.json`），支持透明背景叠加麦田、鼠标视线跟随、点击触发 Motion、流式输出口型动效，以及「静默 / 柔和 / 活跃 / 专注」自动切换 Expression 与 Motion。运行 `powershell -ExecutionPolicy Bypass -File scripts\Setup-Live2D.ps1` 准备运行库，再将 `live2dcubismcore.min.js` 放入 `runtime\live2d\vendor\`、模型放入 `runtime\live2d\model\` 即可自动启用；未配置模型时默认使用麦田视讯与动作差分。
+- **可选 Live2D 舞台（WebView2）**：支持加载你本机的 Cubism 4/5 模型（`*.model3.json`），支持鼠标视线跟随、点击触发 Motion、流式输出口型动效，以及「静默 / 柔和 / 活跃 / 专注」自动切换 Expression 与 Motion。运行 `powershell -ExecutionPolicy Bypass -File scripts\Setup-Live2D.ps1` 准备运行库，再将 `live2dcubismcore.min.js` 放入 `runtime\live2d\vendor\`、模型放入 `runtime\live2d\model\` 即可自动启用；未配置模型时默认使用麦田视讯与动作差分。

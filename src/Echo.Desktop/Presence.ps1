@@ -4,6 +4,7 @@ $presence=@{
     LastKey=''
     VariantPortraits=@{}
     TapCount=0
+    RecentTaps=@()
     ScaleTx=[Windows.Media.ScaleTransform]::new(1.0,1.0)
     RotateTx=[Windows.Media.RotateTransform]::new(0.0)
     MoveTx=[Windows.Media.TranslateTransform]::new(0.0,0.0)
@@ -154,7 +155,8 @@ function Invoke-CompanionStageTap([string]$Area='body') {
     Play-TapBounce
     if (Get-Command Trigger-ClaudeLiveTapExpression -ErrorAction SilentlyContinue) { Trigger-ClaudeLiveTapExpression }
     Show-Signal ($null -ne $state.Deadline)
-    $reply=Get-EchoTapReply -Mode (Get-PresenceMode) -Persona $state.Persona -Focusing ($null -ne $state.Deadline) -Area $Area
+    $reply=Get-EchoTapReply -Mode (Get-PresenceMode) -Persona $state.Persona -Focusing ($null -ne $state.Deadline) -Area $Area -Recent $presence.RecentTaps
+    $presence.RecentTaps=@($reply)+@($presence.RecentTaps | Select-Object -First 1)
     $state.Text=$reply
     $window.FindName('Reply').Text=$reply
     $window.FindName('Dialogue').ScrollToTop()
@@ -176,7 +178,10 @@ $portraitPanel.Add_MouseLeftButtonUp({
 })
 
 if ((Get-Variable -Name live2d -ErrorAction SilentlyContinue) -and $live2d.RigReady) {
-    Add-BackgroundOption 'Claude 动态网格（60fps）' { [void](Enable-ClaudeWebGLRig $true); Sync-CompanionPresence }
+    if ($live2d.FullAvailable) {
+        Add-BackgroundOption 'Claude · 全身' { Set-ClaudeFraming $true }
+    }
+    Add-BackgroundOption 'Claude · 近景' { Set-ClaudeFraming $false }
 } elseif ((Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) -and $claudeLive.Assets.Ready) {
     Add-BackgroundOption 'Claude 2.5D 动态立绘' { [void](Enable-ClaudeLiveStage $true); Sync-CompanionPresence }
 }
