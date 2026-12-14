@@ -72,6 +72,10 @@ for (const fps of [30, 60, 120]) {
   assert.ok(values.ParamEyeBallX/0.65 > values.ParamAngleX/22);
   advance(0.8);
   assert.ok(values.ParamAngleX > 18 && values.ParamBodyAngleX > 4);
+  // Living idle contrapposto & shoulder/blush channels should stay active outside reducedMotion.
+  assert.ok(Math.abs(values.ParamBodyAngleY) > 0.05 && Math.abs(values.ParamBodyAngleZ) > 0.05);
+  assert.ok(Math.abs(values.ParamBodyLean) > 0.01 && values.ParamCheek > 0.05);
+  assert.ok(Math.abs(values.ParamEchoShoulderUpR) > 0.05);
   const handExpect = {
     rest: [0, 0], bloom: [1, 1], wave: [1, 0], fold: [0, 0],
     think: [-1, 0], heart: [0, 1], tuck: [0, -1], stretch: [0, 0]
@@ -85,6 +89,8 @@ for (const fps of [30, 60, 120]) {
     assert.ok(Math.abs(values.ParamEchoHandL - expectL) < 0.08, `${name} HandL=${values.ParamEchoHandL}`);
     assert.ok(Math.abs(values.ParamEchoElbowR-poses[name][1]) < 20);
     assert.equal(rig.bloomTime > 0, name==='bloom');
+    if (name === 'stretch') assert.ok(values.ParamEchoShoulderUpR > 4 && values.ParamEchoShoulderUpL > 4);
+    if (name === 'tuck') assert.ok(values.ParamCheek > 0.4);
   }
   state = {thinking:true};
   advance(1);
@@ -93,6 +99,7 @@ for (const fps of [30, 60, 120]) {
   advance(0.4);
   assert.equal(rig.action,'heart');
   assert.ok(values.ParamMouthOpenY>0);
+  assert.ok((values.ParamA + values.ParamE + values.ParamI + values.ParamO + values.ParamU) > 0);
   state = {mood:'focus'};
   advance(1);
   assert.equal(rig.action,'fold');
@@ -105,5 +112,7 @@ for (const fps of [30, 60, 120]) {
   assert.equal(rig.action,'rest');
   assert.equal(values.ParamAngleX,0);
   assert.equal(values.ParamEchoElbowR,0);
+  assert.equal(values.ParamEchoShoulderUpR,0);
+  assert.equal(values.ParamCheek,0);
 }
 console.log('Echo Cubism OK');

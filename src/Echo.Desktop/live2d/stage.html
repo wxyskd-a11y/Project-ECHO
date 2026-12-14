@@ -160,6 +160,9 @@
         try { model.focus(e.clientX, e.clientY); } catch (_) {}
       });
 
+      var headTapSeq = ['tuck', 'wave', 'bloom'];
+      var bodyTapSeq = ['heart', 'wave', 'stretch'];
+      var headTapIdx = 0, bodyTapIdx = 0;
       app.view.addEventListener('pointerdown', function (e) {
         if (!model) return;
         var rect = app.view.getBoundingClientRect();
@@ -167,7 +170,8 @@
         var y = e.clientY - rect.top;
         if (controller) {
           const head = y/rect.height < (config.Full ? 0.18 : 0.34);
-          controller.play(head ? 'tuck' : 'heart');
+          const pick = head ? headTapSeq[headTapIdx++ % headTapSeq.length] : bodyTapSeq[bodyTapIdx++ % bodyTapSeq.length];
+          controller.play(pick);
           postHost({type:'tap',area:head ? 'head' : 'body'});
           return;
         }
