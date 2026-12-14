@@ -225,3 +225,36 @@ function Find-EchoLive2DAssets([string]$RuntimeDir) {
         Missing=@($missing.ToArray())
     }
 }
+
+function Find-EchoLiveSpriteAssets([string]$RuntimeDir) {
+    $dir=Join-Path $RuntimeDir 'claude-live'
+    $frames=@{}
+    if (Test-Path -LiteralPath $dir) {
+        foreach ($name in 'gentle','blink','talk','silent','active','focus') {
+            $path=Join-Path $dir "$name.png"
+            if (Test-Path -LiteralPath $path) { $frames[$name]=$path }
+        }
+    }
+    return [pscustomobject]@{
+        Ready=$frames.ContainsKey('gentle')
+        RootDir=$dir
+        Frames=$frames
+    }
+}
+
+function Get-EchoLiveSpriteFrameName {
+    param(
+        [string]$Mode='gentle',
+        [string]$Mood='ready',
+        [bool]$Blinking=$false,
+        [bool]$MouthOpen=$false,
+        [bool]$TapHappy=$false
+    )
+    if ($Blinking) { return 'blink' }
+    if ($MouthOpen) { return 'talk' }
+    if ($TapHappy -or $Mood -eq 'happy') { return 'active' }
+    if ($Mood -eq 'focus') { return 'focus' }
+    if ($Mode -eq 'silent') { return 'silent' }
+    if ($Mode -eq 'active') { return 'active' }
+    return 'gentle'
+}

@@ -57,6 +57,23 @@ function Sync-Lounge {
     (Get-DeskPart Date).Text=(Get-Date).ToString('MM 月 dd 日  dddd',[Globalization.CultureInfo]::GetCultureInfo('zh-CN'))
     if($book.Open){$window.Title="PROJECT ECHO / 暮色电台 · $($p.name)"}
 }
+function Sync-LoungeFigureLayout {
+    if (!$book.Open) { return }
+    $isLiveSprite=(Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) -and $claudeLive.Enabled -and $claudeLive.Assets.Ready
+    if ($isLiveSprite) {
+        $figure.Margin=[Windows.Thickness]::new(0,0,0,0)
+        $figure.Width=264
+        $figure.Height=292
+        $figure.HorizontalAlignment='Center'
+        $figure.VerticalAlignment='Bottom'
+    } else {
+        $figure.Margin=[Windows.Thickness]::new(0,31,0,0)
+        $figure.Width=261
+        $figure.Height=286
+        $figure.HorizontalAlignment='Center'
+        $figure.VerticalAlignment='Top'
+    }
+}
 function Set-Lounge([bool]$Open) {
     if ($book.Open -eq $Open) {return}
     $book.Open=$Open
@@ -66,10 +83,7 @@ function Set-Lounge([bool]$Open) {
         $window.Content=$lounge
         $scene.Margin=[Windows.Thickness]::new(-167,0,0,0)
         $scene.Width=568
-        $figure.Margin=[Windows.Thickness]::new(0,31,0,0)
-        $figure.Width=261
-        $figure.Height=286
-        $figure.HorizontalAlignment='Center'
+        Sync-LoungeFigureLayout
         [void](Get-DeskPart Scenery).Children.Add($scene)
         [void](Get-DeskPart Figure).Children.Add($figure)
         Resize-Lounge $book.Large
@@ -82,6 +96,7 @@ function Set-Lounge([bool]$Open) {
         $figure.Width=300
         $figure.Height=302
         $figure.HorizontalAlignment='Left'
+        $figure.VerticalAlignment='Top'
         $stage.Children.Insert($sceneIndex,$scene)
         $stage.Children.Insert($figureIndex,$figure)
         Set-DisplaySize $ui.Large
@@ -237,6 +252,11 @@ $lounge.Add_PreviewKeyDown({if ($_.Key -eq 'Escape') {(Get-DeskPart Shelf).Visib
     if ((Get-DeskPart Shelf).IsVisible) {(Get-DeskPart Shelf).Visibility='Collapsed'} else {Open-Sessions}
 })
 (Get-DeskPart DismissShelf).Add_Click({(Get-DeskPart Shelf).Visibility='Collapsed'})
+(Get-DeskPart StagePick).Add_Click({
+    $menu.PlacementTarget=(Get-DeskPart StagePick)
+    $menu.Placement='Top'
+    $menu.IsOpen=$true
+})
 (Get-DeskPart Film).Add_Click({$bg.Stopped=!$bg.Stopped; Update-Backdrop; Sync-Lounge})
 (Get-DeskPart Change).Add_Click({Submit-Message '切换角色'})
 (Get-DeskPart Commands).Add_Click({Submit-Message '帮助'})

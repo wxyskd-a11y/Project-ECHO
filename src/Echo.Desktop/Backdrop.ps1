@@ -4,7 +4,7 @@ $motion=$window.FindName('Motion')
 $wall=$window.FindName('Wallpaper')
 $folder=Join-Path $PSScriptRoot '..\..\runtime'
 $bg=@{File=(Join-Path $folder 'field.mp4'); Cover=(Join-Path $folder 'field.jpg'); VariantFile=''; VariantCover=''
-      Still=$null; Stopped=$false; Chibi=$false; Failed=$false; Opened=$false}
+      Still=$null; Stopped=$false; Chibi=$false; CustomWallpaper=$false; Failed=$false; Opened=$false}
 function Read-Backdrop([string]$Path) {
     $image=[Windows.Media.Imaging.BitmapImage]::new()
     $image.BeginInit()
@@ -22,12 +22,14 @@ $poster.Source=$bg.Still
 function Update-Backdrop {
     $field=$null -ne $bg.Still -and $poster.Source -eq $bg.Still
     $l2dActive=(Get-Variable -Name live2d -ErrorAction SilentlyContinue) -and $live2d.Enabled -and $live2d.Ready -and !$live2d.Failed
-    $hero=$field -and !$bg.Chibi -and !$l2dActive -and $state.Persona.id -eq 'claude'
-    $window.FindName('PortraitPanel').Visibility=if(!$hero -and !$l2dActive -and $state.Persona.view -eq 'portrait'){'Visible'}else{'Collapsed'}
-    $window.FindName('VideoPanel').Visibility=if((!$field -and $poster.Source) -or $hero -or ($l2dActive -and $field)){'Visible'}else{'Collapsed'}
-    $window.FindName('Shade').Opacity=if($hero){0.04}elseif($l2dActive){0.22}else{0.58}
+    $liveSprite=(Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) -and $claudeLive.Enabled -and $claudeLive.Assets.Ready
+    $hero=$field -and !$bg.Chibi -and !$l2dActive -and !$liveSprite -and $state.Persona.id -eq 'claude'
+    $window.FindName('PortraitPanel').Visibility=if($liveSprite -or (!$hero -and !$l2dActive -and $state.Persona.view -eq 'portrait')){'Visible'}else{'Collapsed'}
+    $showCustomBg=(!$field -and $poster.Source -and !$l2dActive)
+    $window.FindName('VideoPanel').Visibility=if($showCustomBg -or $hero){'Visible'}else{'Collapsed'}
+    $window.FindName('Shade').Opacity=if($hero){0.04}elseif($liveSprite -and $showCustomBg){0.22}else{0.58}
     $activeVideo=if ($bg.VariantFile -and (Test-Path -LiteralPath $bg.VariantFile)) { $bg.VariantFile } else { $bg.File }
-    $possible=($hero -or ($l2dActive -and $field)) -and !$bg.Failed -and (Test-Path -LiteralPath $activeVideo) -and (Test-MotionAllowed)
+    $possible=$hero -and !$bg.Failed -and (Test-Path -LiteralPath $activeVideo) -and (Test-MotionAllowed)
     $motion.Visibility=if($possible){'Visible'}else{'Collapsed'}
     $play=$possible -and !$bg.Stopped -and $window.WindowState -ne 'Minimized'
     if ($play) {
@@ -45,6 +47,7 @@ function Update-Backdrop {
     $motion.ToolTip=if($bg.Stopped){'播放背景'}else{'暂停背景'}
     $window.FindName('MovieIcon').Data=if($bg.Stopped){'M0 0L11 7L0 14Z'}else{'M0 0H4V13H0ZM8 0H12V13H8Z'}
     if (Get-Command Sync-Live2DState -ErrorAction SilentlyContinue) { Sync-Live2DState }
+    if (Get-Command Sync-LoungeFigureLayout -ErrorAction SilentlyContinue) { Sync-LoungeFigureLayout }
 }
 $movie.Add_MediaOpened({$bg.Opened=$true})
 $movie.Add_MediaEnded({$movie.Position=[TimeSpan]::Zero; Update-Backdrop})
@@ -60,13 +63,14 @@ function Add-BackgroundOption([string]$Label,[scriptblock]$Action) {
     $item.Add_Click($Action)
     [void]$menu.Items.Add($item)
 }
-if ($bg.Still) { Add-BackgroundOption '麦田视讯' {if (Get-Command Enable-EchoLive2D -ErrorAction SilentlyContinue) {[void](Enable-EchoLive2D $false)}; $poster.Source=$bg.Still; $bg.Chibi=$false; Update-Backdrop} }
-Add-BackgroundOption '显示 Q 版立绘' {if (Get-Command Enable-EchoLive2D -ErrorAction SilentlyContinue) {[void](Enable-EchoLive2D $false)}; $bg.Chibi=$true; Update-Backdrop}
+if ($bg.Still) { Add-BackgroundOption '麦田视讯' {if (Get-Command Enable-EchoLive2D -ErrorAction SilentlyContinue) {[void](Enable-EchoLive2D $false)}; if (Get-Command Enable-ClaudeLiveStage -ErrorAction SilentlyContinue) {[void](Enable-ClaudeLiveStage $false)}; $bg.CustomWallpaper=$false; $poster.Source=$bg.Still; $bg.Chibi=$false; Update-Backdrop} }
+Add-BackgroundOption '显示 Q 版立绘' {if (Get-Command Enable-EchoLive2D -ErrorAction SilentlyContinue) {[void](Enable-EchoLive2D $false)}; if (Get-Command Enable-ClaudeLiveStage -ErrorAction SilentlyContinue) {[void](Enable-ClaudeLiveStage $false)}; $bg.Chibi=$true; Update-Backdrop; if (Get-Command Update-CompanionView -ErrorAction SilentlyContinue) {Update-CompanionView}}
 Add-BackgroundOption '选择本机图片…' {
     $dialog=[Microsoft.Win32.OpenFileDialog]::new()
     $dialog.Filter='图片|*.jpg;*.jpeg;*.png;*.bmp'
     if ($dialog.ShowDialog($window)) {
         try {
+            $bg.CustomWallpaper=$true
             $poster.Source=Read-Backdrop $dialog.FileName
             Update-Backdrop
         } catch {[void][Windows.MessageBox]::Show($window,'图片无法打开，请尝试其他文件。','Project ECHO')}

@@ -23,6 +23,7 @@ function Test-MotionAllowed {return !$ReducedMotion -and [Windows.SystemParamete
 . "$PSScriptRoot\ModelSettings.ps1"
 . "$PSScriptRoot\ModelReplies.ps1"
 . "$PSScriptRoot\Planner.ps1"
+. "$PSScriptRoot\ClaudeStage.ps1"
 . "$PSScriptRoot\Live2D.ps1"
 . "$PSScriptRoot\Presence.ps1"
 
@@ -86,7 +87,11 @@ function Update-CompanionView {
             $bitmap.Freeze()
             $portraits[$p.id]=$bitmap
         }
-        $window.FindName('PortraitImage').Source=$portraits[$p.id]
+        if ((Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) -and $claudeLive.Enabled) {
+            Sync-ClaudeLiveFrame -Force
+        } else {
+            $window.FindName('PortraitImage').Source=$portraits[$p.id]
+        }
     }
     $window.FindName('Reply').Text=$state.Text
     $window.FindName('PersonaNumber').Text='PERSONA / {0:00}' -f ([array]::IndexOf($state.Personas,$p)+1)
@@ -192,6 +197,7 @@ $timer.Add_Tick({
         }
     }
     Step-EchoProactiveTick
+    if (Get-Command Step-ClaudeLiveAnimation -ErrorAction SilentlyContinue) { Step-ClaudeLiveAnimation }
     Update-Clock
 })
 if ($TestUI) {

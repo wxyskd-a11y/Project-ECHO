@@ -11,7 +11,7 @@
     width: 100%;
     height: 100%;
     overflow: hidden;
-    background: transparent;
+    background: radial-gradient(circle at 50% 24%, #7A4C2C 0%, #3E271A 56%, #1A130F 100%);
     user-select: none;
     -webkit-user-select: none;
   }
@@ -61,11 +61,11 @@
     var h = app.renderer.height;
     var baseW = model.internalModel ? model.internalModel.width : model.width || 600;
     var baseH = model.internalModel ? model.internalModel.height : model.height || 800;
-    var scale = Math.min(w / Math.max(1, baseW), h / Math.max(1, baseH)) * 0.94 * (Number(config.Scale) || 1.0);
+    var scale = Math.min(w / Math.max(1, baseW), h / Math.max(1, baseH)) * 0.84 * (Number(config.Scale) || 1.0);
     model.anchor.set(0.5, 0.5);
     model.scale.set(scale, scale);
     model.x = w * 0.5 + (Number(config.OffsetX) || 0);
-    model.y = h * 0.54 + (Number(config.OffsetY) || 0);
+    model.y = h * 0.58 + (Number(config.OffsetY) || 0);
   }
 
   function applyState(next) {

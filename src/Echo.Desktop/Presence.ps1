@@ -82,6 +82,10 @@ function Apply-PortraitDifferential($Profile) {
 }
 
 function Apply-StageVariantMedia($Profile) {
+    if ((Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) -and $claudeLive.Enabled) {
+        Sync-ClaudeLiveFrame -Force
+        return
+    }
     $variant=Find-EchoStageVariant $folder $state.Persona.id $Profile.Mode
     if ($state.Persona.view -eq 'portrait') {
         if ($variant.PortraitPath) {
@@ -148,6 +152,7 @@ function Invoke-CompanionStageTap([string]$Area='body') {
         Touch-EchoUserActivity $planner.Proactive
     }
     Play-TapBounce
+    if (Get-Command Trigger-ClaudeLiveTapExpression -ErrorAction SilentlyContinue) { Trigger-ClaudeLiveTapExpression }
     Show-Signal ($null -ne $state.Deadline)
     $reply=Get-EchoTapReply -Mode (Get-PresenceMode) -Persona $state.Persona -Focusing ($null -ne $state.Deadline) -Area $Area
     $state.Text=$reply
@@ -170,11 +175,15 @@ $portraitPanel.Add_MouseLeftButtonUp({
     Invoke-CompanionStageTap 'body'
 })
 
+if ((Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) -and $claudeLive.Assets.Ready) {
+    Add-BackgroundOption 'Claude 2.5D 动态立绘' { [void](Enable-ClaudeLiveStage $true); Sync-CompanionPresence }
+}
 if ($live2d.Assets.Ready) {
     foreach ($m in $live2d.Assets.Models) {
         $modelId=$m.Name
         Add-BackgroundOption "Live2D · $modelId" ({
             param($s,$e)
+            if (Get-Command Enable-ClaudeLiveStage -ErrorAction SilentlyContinue) { [void](Enable-ClaudeLiveStage $false) }
             [void](Select-EchoLive2DModel $modelId)
             Sync-CompanionPresence
         }.GetNewClosure())

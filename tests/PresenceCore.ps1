@@ -51,6 +51,20 @@ try {
     [IO.File]::WriteAllText((Join-Path $tmpRt 'live2d\config.json'),'{"Model":"mao","Scale":1.2,"OffsetY":10}')
     $ready=Find-EchoLive2DAssets $tmpRt
     Confirm-Presence ($ready.Ready -and $ready.Models.Count -eq 2 -and $ready.ModelName -eq 'mao' -and $ready.ModelRelativeUrl -eq 'alt/mao.model3.json' -and $ready.Config.Scale -eq 1.2) 'live2d multi-model selection'
+
+    # Claude 2.5D live sprite discovery & frame selection
+    Confirm-Presence (!(Find-EchoLiveSpriteAssets $tmpRt).Ready) 'live sprite missing'
+    [void][IO.Directory]::CreateDirectory((Join-Path $tmpRt 'claude-live'))
+    foreach ($fn in 'gentle.png','blink.png','talk.png','silent.png','active.png','focus.png') {
+        [IO.File]::WriteAllText((Join-Path $tmpRt "claude-live\$fn"),'png')
+    }
+    $sp=Find-EchoLiveSpriteAssets $tmpRt
+    Confirm-Presence ($sp.Ready -and $sp.Frames.Count -eq 6) 'live sprite ready'
+    Confirm-Presence ((Get-EchoLiveSpriteFrameName -Mode 'gentle' -Mood 'ready' -Blinking $true) -eq 'blink') 'sprite blink priority'
+    Confirm-Presence ((Get-EchoLiveSpriteFrameName -Mode 'gentle' -Mood 'ready' -MouthOpen $true) -eq 'talk') 'sprite talk priority'
+    Confirm-Presence ((Get-EchoLiveSpriteFrameName -Mode 'silent' -Mood 'ready') -eq 'silent') 'sprite silent'
+    Confirm-Presence ((Get-EchoLiveSpriteFrameName -Mode 'active' -Mood 'ready') -eq 'active') 'sprite active'
+    Confirm-Presence ((Get-EchoLiveSpriteFrameName -Mode 'gentle' -Mood 'focus') -eq 'focus') 'sprite focus'
 } finally {
     if (Test-Path -LiteralPath $tmpRt) { Remove-Item -LiteralPath $tmpRt -Recurse -Force }
 }

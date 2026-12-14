@@ -194,7 +194,7 @@ function Enable-EchoLive2D([bool]$Enable) {
     return $true
 }
 
-if (!$TestUI -and $live2d.Assets.Ready) {
+if (!$TestUI -and $live2d.Assets.Ready -and !((Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) -and $claudeLive.Enabled)) {
     $live2d.Enabled=$true
     [void](Initialize-EchoLive2DHost)
 }
