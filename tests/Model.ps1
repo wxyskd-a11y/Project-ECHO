@@ -10,6 +10,8 @@ using System.Threading;
 using System.Threading.Tasks;
 public sealed class EchoFixture : HttpMessageHandler {
  public int Count, Delay, ChunkDelay, Status=200;
+ public readonly ManualResetEventSlim Sent = new ManualResetEventSlim(false);
+ public TaskCompletionSource<bool> Hold;
  public string Address, Body, Auth, Agent, Accept, Data, ContentType="application/json";
  public string[] Chunks;
  protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req,CancellationToken token){
@@ -19,6 +21,13 @@ public sealed class EchoFixture : HttpMessageHandler {
   Auth=req.Headers.Authorization==null?"":req.Headers.Authorization.ToString();
   Agent=req.Headers.UserAgent.ToString();
   Accept=req.Headers.Accept.ToString();
+  var hold = Hold;
+  Sent.Set();
+  if (hold != null) {
+   using (token.Register(() => hold.TrySetCanceled())) {
+    await hold.Task.ConfigureAwait(false);
+   }
+  }
   await Task.Delay(Delay,token).ConfigureAwait(false);
   if (Chunks != null && Status >= 200 && Status < 300) {
    var pipe = new EchoPipeStream(Chunks, ChunkDelay);
@@ -242,11 +251,15 @@ try {
     Submit-Message '第一轮'
     Wait-Answer
     $item=$book.Items[$book.Index]
-    $mock.Delay=700
+    Check-Model ($item.LastSucceeded -and $item.Context.Count -eq 1) 'first round entered context'
+    # Keep the second response pending until the test explicitly switches sessions.
+    $mock.Sent.Reset()
+    $mock.Hold=[Threading.Tasks.TaskCompletionSource[bool]]::new()
     $timer.Start()
     Submit-Message '继续'
+    Check-Model ($mock.Sent.Wait(3000)) 'second request sent'
     $body=$mock.Body | ConvertFrom-Json
-    Check-Model ($body.messages.Count -eq 4 -and $body.messages[2].content -eq '你好，测试成功！') 'context'
+    Check-Model ($body.messages.Count -eq 4 -and $body.messages[2].content -eq '你好，测试成功！' -and $body.messages[3].content -eq '继续') "context (messages=$($body.messages.Count))"
     $draft.Text='请保留草稿'
     Press-Chat Post
     $countBefore=$mock.Count
@@ -255,11 +268,16 @@ try {
     Check-Model ($state.Deadline -and $mock.Count -eq $countBefore -and $item.Pending) 'local during request'
     Press-Chat New
     Check-Model (!(Get-Live2DStatePayload).thinking) 'inactive chat does not animate'
+    $mock.Hold.SetResult($true)
+    $mock.Hold=$null
     Wait-Ui 1350
     Check-Model (!$item.Pending -and $item.Context.Count -eq 2 -and !$book.Items[$book.Index].Turns.Count) 'late reply isolated'
     Check-Model ((Get-DeskPart Time).Text -ne '25:00') 'timer running'
     Press-Chat Stop
+    $mock.Delay=700
+    $mock.Sent.Reset()
     Submit-Message '不同会话'
+    Check-Model ($mock.Sent.Wait(3000)) 'new conversation sent'
     Check-Model (($mock.Body | ConvertFrom-Json).messages.Count -eq 2) 'new conversation'
     Press-Chat AbortReply
     Check-Model ($state.Text.Contains('停止') -and !$book.Items[$book.Index].Pending) 'cancel'
