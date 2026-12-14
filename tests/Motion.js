@@ -118,3 +118,4 @@ for (const fps of [30, 60, 120]) {
 console.log('Echo Cubism OK');
 
 require('./Portrait.js');
+require('./Original.js');

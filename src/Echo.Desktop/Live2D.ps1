@@ -5,6 +5,7 @@ $live2d=@{
     Palm=''
     PalmTip=-1
     PortraitRig=$false
+    OriginalRig=$false
     StageError=''
     Kind='claude-rig' # 'claude-rig' or 'cubism'
     Control=$null
@@ -48,6 +49,7 @@ if ($live2d.Assets.Ready -and @($live2d.Assets.Models | Where-Object RelativeUrl
         try {
             $bundle=Get-Content -LiteralPath $marker -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
             $live2d.CubismClaude=($bundle.version -eq 1)
+            $live2d.OriginalRig=($bundle.PSObject.Properties['profile'] -and $bundle.profile -eq 'original')
             $live2d.PortraitRig=($bundle.PSObject.Properties['profile'] -and $bundle.profile -eq 'portrait')
             if ($bundle.PSObject.Properties['palm']) { $live2d.Palm=[string]$bundle.palm }
             if ($bundle.PSObject.Properties['palmTip'] -and $bundle.palmTip -is [ValueType]) { $live2d.PalmTip=[int]$bundle.palmTip }
@@ -58,7 +60,7 @@ function Test-ClaudeCubism {
     return $live2d.CubismClaude -and $live2d.Kind -eq 'cubism' -and $live2d.Assets.ModelName -eq 'Claude'
 }
 function Get-StageConfig {
-    if (Test-ClaudeCubism) { return @{EchoClaude=$true;Portrait=$live2d.PortraitRig;Palm=$live2d.Palm;PalmTip=$live2d.PalmTip;Full=$live2d.ShowFull;Motion=$live2d.Motion} }
+    if (Test-ClaudeCubism) { return @{EchoClaude=$true;Original=$live2d.OriginalRig;Portrait=$live2d.PortraitRig;Palm=$live2d.Palm;PalmTip=$live2d.PalmTip;Full=$live2d.ShowFull;Motion=$live2d.Motion} }
     return $live2d.Assets.Config
 }
 
@@ -380,7 +382,7 @@ $window.Add_MouseMove({
     $pos=$e.GetPosition($window)
     $view=$live2d.Control
     if (!$view.IsVisible) { return }
-    $eyeLine=if ($live2d.ShowFull) {0.14} elseif ($live2d.PortraitRig -and (Test-ClaudeCubism)) {0.29} else {0.27}
+    $eyeLine=if ($live2d.ShowFull -and $live2d.OriginalRig -and (Test-ClaudeCubism)) {0.122} elseif ($live2d.ShowFull) {0.14} elseif (($live2d.PortraitRig -or $live2d.OriginalRig) -and (Test-ClaudeCubism)) {0.29} else {0.27}
     $origin=$view.TranslatePoint([Windows.Point]::new($view.ActualWidth*0.5,$view.ActualHeight*$eyeLine),$window)
     $centerX=$origin.X
     $centerY=$origin.Y
@@ -393,7 +395,7 @@ $window.Add_MouseMove({
 # Prefer the local Claude Cubism bundle, retaining the previous fallback stages.
 if (!$TestUI) {
     if ($live2d.CubismClaude) {
-        $live2d.ShowFull=!$live2d.PortraitRig
+        $live2d.ShowFull=!($live2d.PortraitRig -or $live2d.OriginalRig)
         [void](Select-EchoLive2DModel 'Claude' -Transient)
     } elseif ($live2d.RigReady) {
         if (Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) { $claudeLive.Enabled=$false }

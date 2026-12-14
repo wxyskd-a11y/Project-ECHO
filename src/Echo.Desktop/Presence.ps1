@@ -184,8 +184,12 @@ if ((Get-Variable -Name live2d -ErrorAction SilentlyContinue) -and ($live2d.RigR
     if ($live2d.Layered -or $live2d.CubismClaude) {
         $gestures=[Windows.Controls.MenuItem]::new()
         $gestures.Header='Claude · 动作'
-        $gestureNames=[ordered]@{wave='挥手';tuck='整理头发';heart='扶胸';think='托腮';fold='双手交叠';stretch='舒展双臂'}
-        if ($live2d.CubismClaude -and $live2d.Palm) { $gestureNames['bloom']='掌心花火' }
+        if ($live2d.CubismClaude -and $live2d.OriginalRig) {
+            $gestureNames=[ordered]@{nod='轻轻点头';tilt='歪头';wink='眨单眼';shake='摇头';listen='侧耳倾听';stretch='闭眼深呼吸'}
+        } else {
+            $gestureNames=[ordered]@{wave='挥手';tuck='整理头发';heart='扶胸';think='托腮';fold='双手交叠';stretch='舒展双臂'}
+            if ($live2d.CubismClaude -and $live2d.Palm) { $gestureNames['bloom']='掌心花火' }
+        }
         foreach ($key in $gestureNames.Keys) {
             $entry=[Windows.Controls.MenuItem]::new()
             $entry.Header=$gestureNames[$key]

@@ -27,6 +27,7 @@
 <script src="https://echo.vendor/pixi-live2d-display-cubism4.min.js"></script>
 <script src="claude-cubism.js"></script>
 <script src="claude-portrait.js"></script>
+<script src="claude-original.js"></script>
 </head>
 <body>
 <script>
@@ -60,16 +61,18 @@
 
   var zoom = 1, zoomVelocity = 0;
   function driver() {
+    if (config.Original) return EchoOriginal;
     return config.Portrait ? EchoPortrait : EchoCubism;
   }
 
   function framing() {
+    if (config.Original) return config.Full ? 0.94 : 2.74;
     if (config.Full) return 1;
     return config.Portrait ? 2.36 : 1.95;
   }
 
   function advanceCamera(dt) {
-    if (!controller || !config.Portrait) return;
+    if (!controller || !(config.Portrait || config.Original)) return;
     const target = framing();
     if (target === zoom && !zoomVelocity) return;
     // Critically damped response keeps velocity continuous on a second click.
@@ -95,7 +98,7 @@
     if (config.EchoClaude) {
       model.anchor.set(0.5,0);
       model.scale.set(h / baseH * zoom);
-      model.position.set(w/2,0);
+      model.position.set(w/2, config.Original ? h * 0.036 : 0);
       return;
     }
     var scale = Math.min(w / Math.max(1, baseW), h / Math.max(1, baseH)) * 0.84 * (Number(config.Scale) || 1.0);
@@ -177,7 +180,9 @@
       app.stage.addChild(flower);
       app.ticker.add(() => {
         advanceCamera(app.ticker.deltaMS / 1000);
-        if (flower.visible || (controller && controller.bloomTime)) {
+        if (config.Original) {
+          flower.visible = false;
+        } else if (flower.visible || (controller && controller.bloomTime)) {
           driver().sunflower(flower,model,controller && controller.bloomTime,config.Palm,app.screen,config.PalmTip);
         }
       });
@@ -186,7 +191,9 @@
         if (!model || state.reducedMotion) return;
         if (state.mode === 'silent' || state.mood === 'focus') return;
         if (controller) {
-          controller.setPointer((e.clientX / innerWidth - 0.5)*2,(e.clientY / innerHeight - (config.Portrait ? 0.122 * zoom : config.Full ? 0.13 : 0.24))*2);
+          const eyeLine = config.Original ? 0.036 + 0.092 * zoom
+            : config.Portrait ? 0.122 * zoom : config.Full ? 0.13 : 0.24;
+          controller.setPointer((e.clientX / innerWidth - 0.5)*2, (e.clientY / innerHeight - eyeLine)*2);
           return;
         }
         try { model.focus(e.clientX, e.clientY); } catch (_) {}
@@ -201,8 +208,13 @@
         var x = e.clientX - rect.left;
         var y = e.clientY - rect.top;
         if (controller) {
-          const head = y/rect.height < (config.Portrait ? 0.18 * zoom : config.Full ? 0.18 : 0.34);
-          const pick = head ? headTapSeq[headTapIdx++ % headTapSeq.length] : bodyTapSeq[bodyTapIdx++ % bodyTapSeq.length];
+          const chin = config.Original ? 0.036 + 0.14 * zoom
+            : config.Portrait ? 0.18 * zoom : config.Full ? 0.18 : 0.34;
+          const head = y / rect.height < chin;
+          const sequence = config.Original
+            ? (head ? ['tilt', 'wink', 'listen'] : ['nod', 'stretch', 'shake'])
+            : (head ? headTapSeq : bodyTapSeq);
+          const pick = sequence[(head ? headTapIdx++ : bodyTapIdx++) % sequence.length];
           controller.play(pick);
           postHost({type:'tap',area:head ? 'head' : 'body'});
           return;
@@ -288,7 +300,7 @@
     setPointer: (x,y) => controller && controller.setPointer(x,y),
     setFraming: full => {
       config.Full = full;
-      if (!config.Portrait || state.reducedMotion) {
+      if (!(config.Portrait || config.Original) || state.reducedMotion) {
         zoom = framing();
         zoomVelocity = 0;
         fitModel();
