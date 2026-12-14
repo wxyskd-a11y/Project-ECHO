@@ -44,12 +44,13 @@ try {
     }
     foreach ($f in 'live2d\webview2\Microsoft.Web.WebView2.Core.dll','live2d\webview2\Microsoft.Web.WebView2.Wpf.dll',
                    'live2d\vendor\pixi.min.js','live2d\vendor\pixi-live2d-display-cubism4.min.js','live2d\vendor\live2dcubismcore.min.js',
-                   'live2d\model\demo\claude.model3.json') {
+                   'live2d\model\demo\claude.model3.json','live2d\model\alt\mao.model3.json') {
+        [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName((Join-Path $tmpRt $f)))
         [IO.File]::WriteAllText((Join-Path $tmpRt $f),'{}')
     }
-    [IO.File]::WriteAllText((Join-Path $tmpRt 'live2d\config.json'),'{"Scale":1.2,"OffsetY":10}')
+    [IO.File]::WriteAllText((Join-Path $tmpRt 'live2d\config.json'),'{"Model":"mao","Scale":1.2,"OffsetY":10}')
     $ready=Find-EchoLive2DAssets $tmpRt
-    Confirm-Presence ($ready.Ready -and $ready.ModelName -eq 'claude' -and $ready.ModelRelativeUrl -eq 'demo/claude.model3.json' -and $ready.Config.Scale -eq 1.2) 'live2d ready detection'
+    Confirm-Presence ($ready.Ready -and $ready.Models.Count -eq 2 -and $ready.ModelName -eq 'mao' -and $ready.ModelRelativeUrl -eq 'alt/mao.model3.json' -and $ready.Config.Scale -eq 1.2) 'live2d multi-model selection'
 } finally {
     if (Test-Path -LiteralPath $tmpRt) { Remove-Item -LiteralPath $tmpRt -Recurse -Force }
 }

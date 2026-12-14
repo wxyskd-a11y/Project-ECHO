@@ -144,6 +144,38 @@ function Sync-Live2DState([switch]$Force) {
     try { [void]$live2d.Control.CoreWebView2.ExecuteScriptAsync("window.echoStage && window.echoStage.setState($json);") } catch {}
 }
 
+function Select-EchoLive2DModel([string]$ModelName) {
+    if (!$live2d.Assets.Ready) { return $false }
+    $picked=$null
+    foreach ($m in $live2d.Assets.Models) {
+        if ($m.Name -ieq $ModelName) { $picked=$m; break }
+    }
+    if (!$picked) { return $false }
+    $live2d.Assets.ModelName=$picked.Name
+    $live2d.Assets.ModelRelativeUrl=$picked.RelativeUrl
+    $live2d.Assets.ModelFile=$picked.FullName
+    $live2d.Assets.Config.Model=$picked.Name
+    if (!$TestUI -and $live2d.Assets.ConfigPath) {
+        try {
+            $json=$live2d.Assets.Config | ConvertTo-Json -Depth 5
+            [IO.File]::WriteAllText($live2d.Assets.ConfigPath,$json,[Text.UTF8Encoding]::new($false))
+        } catch {}
+    }
+    $live2d.Enabled=$true
+    $live2d.Failed=$false
+    if ($live2d.Control -and $live2d.Control.CoreWebView2 -and $live2d.Ready) {
+        $url='https://echo.model/'+$picked.RelativeUrl
+        $cfgJson=$live2d.Assets.Config | ConvertTo-Json -Depth 5 -Compress
+        $urlJson=ConvertTo-Json $url
+        try { [void]$live2d.Control.CoreWebView2.ExecuteScriptAsync("window.echoStage && window.echoStage.loadModel($urlJson, $cfgJson);") } catch {}
+    } elseif (!$live2d.Initialized) {
+        [void](Initialize-EchoLive2DHost)
+    }
+    Sync-Live2DState -Force
+    Update-Backdrop
+    return $true
+}
+
 function Enable-EchoLive2D([bool]$Enable) {
     if (!$Enable) {
         $live2d.Enabled=$false

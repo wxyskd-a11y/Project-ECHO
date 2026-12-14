@@ -181,8 +181,33 @@
     }
   }
 
+  async function loadModel(modelUrl, nextConfig) {
+    try {
+      if (!app) {
+        return init({ modelUrl: modelUrl, config: nextConfig || config, initialState: state });
+      }
+      if (nextConfig) {
+        config = Object.assign(config, nextConfig);
+      }
+      if (model) {
+        try { app.stage.removeChild(model); model.destroy(); } catch (_) {}
+        model = null;
+      }
+      model = await window.PIXI.live2d.Live2DModel.from(modelUrl, {
+        autoInteract: false
+      });
+      app.stage.addChild(model);
+      fitModel();
+      applyState(state);
+      postHost({ type: 'ready' });
+    } catch (err) {
+      postHost({ type: 'error', message: err && err.message ? err.message : String(err) });
+    }
+  }
+
   window.echoStage = {
     init: init,
+    loadModel: loadModel,
     setState: applyState
   };
   postHost({ type: 'boot' });

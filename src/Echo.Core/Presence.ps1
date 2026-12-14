@@ -114,6 +114,7 @@ function Find-EchoStageVariant([string]$RuntimeDir,[string]$PersonaId,[string]$M
 
 function Get-EchoLive2DDefaultConfig {
     return [pscustomobject]@{
+        Model=''
         Scale=1.0
         OffsetX=0.0
         OffsetY=0.0
@@ -166,26 +167,11 @@ function Find-EchoLive2DAssets([string]$RuntimeDir) {
         [void]$missing.Add('live2dcubismcore.min.js（需从 Live2D 官方 Cubism SDK for Web 放入 runtime\live2d\vendor\）')
     }
 
-    $modelFile=$null
-    $modelRel=''
-    $modelName=''
-    if (Test-Path -LiteralPath $modelDir) {
-        $found=@(Get-ChildItem -LiteralPath $modelDir -Recurse -File -Filter '*.model3.json' -ErrorAction SilentlyContinue | Select-Object -First 1)
-        if ($found.Count -gt 0) {
-            $modelFile=$found[0].FullName
-            $modelName=$found[0].BaseName -replace '\.model3$',''
-            $baseFull=(Resolve-Path -LiteralPath $modelDir).Path.TrimEnd('\','/')
-            $modelRel=$modelFile.Substring($baseFull.Length).TrimStart('\','/').Replace('\','/')
-        }
-    }
-    if (!$modelRel) {
-        [void]$missing.Add('Live2D 模型文件（请将 *.model3.json 及贴图文件夹放入 runtime\live2d\model\）')
-    }
-
     $cfg=Get-EchoLive2DDefaultConfig
     if (Test-Path -LiteralPath $cfgPath) {
         try {
             $raw=Get-Content -LiteralPath $cfgPath -Encoding UTF8 -Raw | ConvertFrom-Json
+            if ($raw.PSObject.Properties['Model'] -and $null -ne $raw.Model) { $cfg.Model=[string]$raw.Model }
             if ($raw.PSObject.Properties['Scale']) { $cfg.Scale=[double]$raw.Scale }
             if ($raw.PSObject.Properties['OffsetX']) { $cfg.OffsetX=[double]$raw.OffsetX }
             if ($raw.PSObject.Properties['OffsetY']) { $cfg.OffsetY=[double]$raw.OffsetY }
@@ -194,18 +180,47 @@ function Find-EchoLive2DAssets([string]$RuntimeDir) {
         } catch {}
     }
 
+    $models=[Collections.Generic.List[object]]::new()
+    if (Test-Path -LiteralPath $modelDir) {
+        $baseFull=(Resolve-Path -LiteralPath $modelDir).Path.TrimEnd('\','/')
+        $found=@(Get-ChildItem -LiteralPath $modelDir -Recurse -File -Filter '*.model3.json' -ErrorAction SilentlyContinue | Sort-Object Name)
+        foreach ($f in $found) {
+            $mName=$f.BaseName -replace '\.model3$',''
+            $mRel=$f.FullName.Substring($baseFull.Length).TrimStart('\','/').Replace('\','/')
+            [void]$models.Add([pscustomobject]@{ Name=$mName; RelativeUrl=$mRel; FullName=$f.FullName })
+        }
+    }
+
+    $selected=$null
+    if ($models.Count -gt 0) {
+        $selected=$models[0]
+        if ($cfg.Model) {
+            foreach ($m in $models) {
+                if ($m.Name -ieq $cfg.Model -or $m.RelativeUrl -ieq $cfg.Model) { $selected=$m; break }
+            }
+        }
+    }
+    $modelFile=if ($selected) { $selected.FullName } else { $null }
+    $modelRel=if ($selected) { $selected.RelativeUrl } else { '' }
+    $modelName=if ($selected) { $selected.Name } else { '' }
+    if (!$modelRel) {
+        [void]$missing.Add('Live2D 模型文件（请将 *.model3.json 及贴图文件夹放入 runtime\live2d\model\）')
+    }
+
     return [pscustomobject]@{
         Ready=($missing.Count -eq 0)
         RootDir=$root
         ModelDir=$modelDir
         VendorDir=$vendorDir
         WebView2Dir=$wv2Dir
+        ConfigPath=$cfgPath
         CoreDll=$coreDll
         WpfDll=$wpfDll
         LoaderDll=$loaderDll
         ModelFile=$modelFile
         ModelRelativeUrl=$modelRel
         ModelName=$modelName
+        Models=@($models.ToArray())
         Config=$cfg
         Missing=@($missing.ToArray())
     }

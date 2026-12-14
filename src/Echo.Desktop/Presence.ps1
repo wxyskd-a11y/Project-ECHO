@@ -171,7 +171,14 @@ $portraitPanel.Add_MouseLeftButtonUp({
 })
 
 if ($live2d.Assets.Ready) {
-    Add-BackgroundOption "Live2D 角色（$($live2d.Assets.ModelName)）" { [void](Enable-EchoLive2D $true); Sync-CompanionPresence }
+    foreach ($m in $live2d.Assets.Models) {
+        $modelId=$m.Name
+        Add-BackgroundOption "Live2D · $modelId" ({
+            param($s,$e)
+            [void](Select-EchoLive2DModel $modelId)
+            Sync-CompanionPresence
+        }.GetNewClosure())
+    }
 } else {
     Add-BackgroundOption 'Live2D 角色（待配置模型）' {
         $hint="Live2D 舞台已内置。运行 scripts\Setup-Live2D.ps1 准备运行库，并将 *.model3.json 模型放入 runtime\live2d\model\ 即可自动启用。"
