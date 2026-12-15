@@ -177,8 +177,33 @@ $portraitPanel.Add_MouseLeftButtonUp({
 })
 
 if ((Get-Variable -Name live2d -ErrorAction SilentlyContinue) -and ($live2d.RigReady -or $live2d.CubismClaude)) {
+    if ($live2d.CubismClaude -and $live2d.FoldedUrl) {
+        $stances=[Windows.Controls.MenuItem]::new()
+        $stances.Header='Claude · 站姿'
+        foreach ($url in $live2d.FoldedUrl,$live2d.OriginalUrl) {
+            $choice=[Windows.Controls.MenuItem]::new()
+            $choice.Header=if ($url -eq $live2d.FoldedUrl) {'双手交叠'} else {'自然垂手'}
+            $choice.Tag=$url
+            $choice.Add_Click({
+                param($sender,$eventArgs)
+                if ((Test-ClaudeCubism) -and $live2d.Enabled -and $sender.Tag -eq $live2d.ClaudeUrl) { return }
+                [void](Select-EchoLive2DModel $sender.Tag -Transient)
+                Sync-CompanionPresence
+            })
+            [void]$stances.Items.Add($choice)
+        }
+        $menu.Add_Opened({
+            foreach ($item in $stances.Items) {
+                $item.IsChecked=(Test-ClaudeCubism) -and $live2d.Enabled -and $item.Tag -eq $live2d.ClaudeUrl
+            }
+        })
+        [void]$menu.Items.Add($stances)
+    }
     if ($live2d.FullAvailable -or $live2d.CubismClaude) {
         Add-BackgroundOption 'Claude · 全身' { Set-ClaudeFraming $true }
+    }
+    if ($live2d.CubismClaude -and $live2d.ArmRig) {
+        Add-BackgroundOption 'Claude · 中景' { Set-ClaudeFraming $false -Medium }
     }
     Add-BackgroundOption 'Claude · 近景' { Set-ClaudeFraming $false }
     if ($live2d.Layered -or $live2d.CubismClaude) {
@@ -186,6 +211,13 @@ if ((Get-Variable -Name live2d -ErrorAction SilentlyContinue) -and ($live2d.RigR
         $gestures.Header='Claude · 动作'
         if ($live2d.CubismClaude -and $live2d.OriginalRig) {
             $gestureNames=[ordered]@{nod='轻轻点头';tilt='歪头';wink='眨单眼';shake='摇头';listen='侧耳倾听';stretch='闭眼深呼吸'}
+            if ($live2d.ArmRig) {
+                $gestureNames['welcome']='展臂欢迎'
+                $gestureNames['offerR']='右手示意'
+                $gestureNames['offerL']='左手示意'
+                if ($live2d.FoldedUrl) { $gestureNames['settle']='轻拢双手' }
+                $gestureNames['curtsy']='欠身致意'
+            }
         } else {
             $gestureNames=[ordered]@{wave='挥手';tuck='整理头发';heart='扶胸';think='托腮';fold='双手交叠';stretch='舒展双臂'}
             if ($live2d.CubismClaude -and $live2d.Palm) { $gestureNames['bloom']='掌心花火' }
@@ -203,6 +235,13 @@ if ((Get-Variable -Name live2d -ErrorAction SilentlyContinue) -and ($live2d.RigR
             [void]$gestures.Items.Add($entry)
         }
         $menu.Add_Opened({
+            if ($live2d.FoldedUrl) {
+                $folded=$live2d.ClaudeUrl -eq $live2d.FoldedUrl
+                foreach ($item in $gestures.Items) {
+                    $hide=($folded -and $item.Tag -in 'welcome','offerR','offerL') -or (!$folded -and $item.Tag -eq 'settle')
+                    $item.Visibility=if ($hide) {'Collapsed'} else {'Visible'}
+                }
+            }
             if ($gestureNames.Contains('bloom')) {
                 $gestures.Items[$gestures.Items.Count-1].Visibility=if (Test-ClaudeCubism) {'Visible'} else {'Collapsed'}
             }
@@ -215,7 +254,7 @@ if ((Get-Variable -Name live2d -ErrorAction SilentlyContinue) -and ($live2d.RigR
 }
 if ($live2d.Assets.Ready) {
     foreach ($m in $live2d.Assets.Models) {
-        if ($live2d.CubismClaude -and $m.Name -eq 'Claude') { continue }
+        if ($live2d.CubismClaude -and $m.RelativeUrl -in @($live2d.OriginalUrl,$live2d.FoldedUrl)) { continue }
         $modelId=$m.Name
         Add-BackgroundOption "Live2D · $modelId" ({
             param($s,$e)

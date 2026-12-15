@@ -6,6 +6,11 @@ $live2d=@{
     PalmTip=-1
     PortraitRig=$false
     OriginalRig=$false
+    ArmRig=$false
+    OriginalUrl='Claude/Claude.model3.json'
+    FoldedUrl=''
+    ClaudeUrl='Claude/Claude.model3.json'
+    ShowMedium=$false
     StageError=''
     Kind='claude-rig' # 'claude-rig' or 'cubism'
     Control=$null
@@ -43,13 +48,20 @@ if ($live2d.RigReady) {
 }
 
 $live2d.CubismClaude=$false
-if ($live2d.Assets.Ready -and @($live2d.Assets.Models | Where-Object RelativeUrl -eq 'Claude/Claude.model3.json').Count -gt 0) {
+if ($live2d.Assets.Ready -and @($live2d.Assets.Models | Where-Object RelativeUrl -eq $live2d.OriginalUrl).Count -gt 0) {
     $marker=Join-Path $live2d.Assets.ModelDir 'Claude\Claude.echo.json'
     if (Test-Path -LiteralPath $marker) {
         try {
             $bundle=Get-Content -LiteralPath $marker -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
             $live2d.CubismClaude=($bundle.version -eq 1)
             $live2d.OriginalRig=($bundle.PSObject.Properties['profile'] -and $bundle.profile -eq 'original')
+            $live2d.ArmRig=($live2d.OriginalRig -and $bundle.PSObject.Properties['armRig'] -and $bundle.armRig -eq 1)
+            $folded='Claude/Folded/ClaudeFolded.model3.json'
+            if ($live2d.ArmRig -and $bundle.PSObject.Properties['folded'] -and $bundle.folded -eq 1 -and
+                ($live2d.Assets.Models.RelativeUrl -contains $folded)) {
+                $live2d.FoldedUrl=$folded
+                $live2d.ClaudeUrl=$folded
+            }
             $live2d.PortraitRig=($bundle.PSObject.Properties['profile'] -and $bundle.profile -eq 'portrait')
             if ($bundle.PSObject.Properties['palm']) { $live2d.Palm=[string]$bundle.palm }
             if ($bundle.PSObject.Properties['palmTip'] -and $bundle.palmTip -is [ValueType]) { $live2d.PalmTip=[int]$bundle.palmTip }
@@ -57,22 +69,32 @@ if ($live2d.Assets.Ready -and @($live2d.Assets.Models | Where-Object RelativeUrl
     }
 }
 function Test-ClaudeCubism {
-    return $live2d.CubismClaude -and $live2d.Kind -eq 'cubism' -and $live2d.Assets.ModelName -eq 'Claude'
+    return $live2d.CubismClaude -and $live2d.Kind -eq 'cubism' -and $live2d.Assets.ModelRelativeUrl -eq $live2d.ClaudeUrl
 }
 function Get-StageConfig {
-    if (Test-ClaudeCubism) { return @{EchoClaude=$true;Original=$live2d.OriginalRig;Portrait=$live2d.PortraitRig;Palm=$live2d.Palm;PalmTip=$live2d.PalmTip;Full=$live2d.ShowFull;Motion=$live2d.Motion} }
+    if (Test-ClaudeCubism) {
+        $folded=$live2d.ClaudeUrl -eq $live2d.FoldedUrl
+        return @{
+            EchoClaude=$true; Original=$live2d.OriginalRig; Portrait=$live2d.PortraitRig
+            Palm=$live2d.Palm; PalmTip=$live2d.PalmTip
+            Full=$live2d.ShowFull; Medium=$live2d.ShowMedium
+            Motion=($live2d.Motion + @{arms=($live2d.ArmRig -and !$folded); folded=$folded})
+        }
+    }
     return $live2d.Assets.Config
 }
 
-function Set-ClaudeFraming([bool]$Full) {
+function Set-ClaudeFraming([bool]$Full,[switch]$Medium) {
     if ($live2d.CubismClaude) {
         $live2d.ShowFull=$Full
+        $live2d.ShowMedium=$live2d.ArmRig -and !$Full -and $Medium.IsPresent
         if (!(Test-ClaudeCubism) -or !$live2d.Enabled) {
-            [void](Select-EchoLive2DModel 'Claude' -Transient)
+            [void](Select-EchoLive2DModel $live2d.ClaudeUrl -Transient)
         }
         if ($live2d.Ready -and $live2d.Control) {
             $arg=if ($Full) {'true'} else {'false'}
-            [void]$live2d.Control.CoreWebView2.ExecuteScriptAsync("window.echoStage && window.echoStage.setFraming($arg);")
+            $mid=if ($live2d.ShowMedium) {'true'} else {'false'}
+            [void]$live2d.Control.CoreWebView2.ExecuteScriptAsync("window.echoStage && window.echoStage.setFraming($arg,$mid);")
         }
         Sync-CompanionPresence
         return
@@ -323,10 +345,13 @@ function Select-EchoLive2DModel([string]$ModelName,[switch]$Transient) {
     if (!$live2d.Assets.Ready) { return $false }
     $picked=$null
     foreach ($m in $live2d.Assets.Models) {
-        if ($m.Name -ieq $ModelName) { $picked=$m; break }
+        if ($m.Name -ieq $ModelName -or $m.RelativeUrl -ieq $ModelName) { $picked=$m; break }
     }
     if (!$picked) { return $false }
     if (Get-Command Enable-ClaudeLiveStage -ErrorAction SilentlyContinue) { $claudeLive.Enabled=$false }
+    if ($picked.RelativeUrl -in @($live2d.OriginalUrl,$live2d.FoldedUrl)) {
+        $live2d.ClaudeUrl=$picked.RelativeUrl
+    }
     $live2d.Assets.ModelName=$picked.Name
     $live2d.Assets.ModelRelativeUrl=$picked.RelativeUrl
     $live2d.Assets.ModelFile=$picked.FullName
@@ -382,7 +407,9 @@ $window.Add_MouseMove({
     $pos=$e.GetPosition($window)
     $view=$live2d.Control
     if (!$view.IsVisible) { return }
-    $eyeLine=if ($live2d.ShowFull -and $live2d.OriginalRig -and (Test-ClaudeCubism)) {0.122} elseif ($live2d.ShowFull) {0.14} elseif (($live2d.PortraitRig -or $live2d.OriginalRig) -and (Test-ClaudeCubism)) {0.29} else {0.27}
+    $eyeLine=if ((Test-ClaudeCubism) -and $live2d.OriginalRig) {
+        if ($live2d.ShowFull) {0.122} elseif ($live2d.ShowMedium) {0.20} else {0.29}
+    } elseif ($live2d.ShowFull) {0.14} elseif ($live2d.PortraitRig -and (Test-ClaudeCubism)) {0.29} else {0.27}
     $origin=$view.TranslatePoint([Windows.Point]::new($view.ActualWidth*0.5,$view.ActualHeight*$eyeLine),$window)
     $centerX=$origin.X
     $centerY=$origin.Y
@@ -396,7 +423,8 @@ $window.Add_MouseMove({
 if (!$TestUI) {
     if ($live2d.CubismClaude) {
         $live2d.ShowFull=!($live2d.PortraitRig -or $live2d.OriginalRig)
-        [void](Select-EchoLive2DModel 'Claude' -Transient)
+        $live2d.ShowMedium=$live2d.ArmRig
+        [void](Select-EchoLive2DModel $live2d.ClaudeUrl -Transient)
     } elseif ($live2d.RigReady) {
         if (Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) { $claudeLive.Enabled=$false }
         $live2d.Kind='claude-rig'

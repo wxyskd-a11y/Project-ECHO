@@ -66,7 +66,7 @@
   }
 
   function framing() {
-    if (config.Original) return config.Full ? 0.94 : 2.74;
+    if (config.Original) return config.Full ? 0.94 : config.Medium ? 1.78 : 2.74;
     if (config.Full) return 1;
     return config.Portrait ? 2.36 : 1.95;
   }
@@ -262,22 +262,31 @@
     }
   }
 
+  let loadId = 0;
+  let pendingConfig;
   async function loadModel(modelUrl, nextConfig) {
+    const request = ++loadId;
     try {
       if (!app) {
         return init({ modelUrl: modelUrl, config: nextConfig || config, initialState: state });
       }
-      if (nextConfig) {
-        config = Object.assign({}, nextConfig);
-      }
-      controller = null;
-      if (model) {
-        try { app.stage.removeChild(model); model.destroy(); } catch (_) {}
-        model = null;
-      }
-      model = await window.PIXI.live2d.Live2DModel.from(modelUrl, {
+      // Keep the current pose on screen while loading. Only the latest
+      // selection can become active, even if two requests finish out of order.
+      pendingConfig = Object.assign({}, nextConfig || config);
+      const incoming = await window.PIXI.live2d.Live2DModel.from(modelUrl, {
         autoInteract: false
       });
+      if (request !== loadId) {
+        incoming.destroy();
+        return;
+      }
+      if (model) {
+        app.stage.removeChild(model);
+        model.destroy();
+      }
+      model = incoming;
+      config = pendingConfig;
+      pendingConfig = null;
       controller = config.EchoClaude ? driver().bind(model, config.Motion || {}, () => state) : null;
       zoom = framing();
       zoomVelocity = 0;
@@ -286,6 +295,8 @@
       applyState(state);
       postHost({ type: 'ready' });
     } catch (err) {
+      if (request !== loadId) return;
+      pendingConfig = null;
       postHost({ type: 'error', message: err && err.message ? err.message : String(err) });
     }
   }
@@ -298,8 +309,13 @@
       document.body.style.background = url ? 'center / cover no-repeat url(' + JSON.stringify(url) + ')' : '';
     },
     setPointer: (x,y) => controller && controller.setPointer(x,y),
-    setFraming: full => {
+    setFraming: (full, medium = false) => {
+      if (pendingConfig) {
+        pendingConfig.Full = full;
+        pendingConfig.Medium = !full && medium;
+      }
       config.Full = full;
+      config.Medium = !full && medium;
       if (!(config.Portrait || config.Original) || state.reducedMotion) {
         zoom = framing();
         zoomVelocity = 0;
