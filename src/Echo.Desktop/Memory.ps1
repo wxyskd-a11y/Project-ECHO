@@ -15,6 +15,9 @@ function Save-EchoMemory {
     if (!$TestUI) {
         try { Write-EchoMemoryStore $memory.Path $memory.Store } catch {}
     }
+    if (Get-Command Queue-EchoMemoryPushToAstrBot -ErrorAction SilentlyContinue) {
+        Queue-EchoMemoryPushToAstrBot
+    }
 }
 
 function Get-ActiveMemoryContext {
@@ -292,6 +295,7 @@ function Try-HandleMemoryMessage([string]$Text) {
     } else {
         (Get-DeskPart Shelf).Visibility='Collapsed'
         (Get-DeskPart PlanShelf).Visibility='Collapsed'
+        (Get-DeskPart BridgeShelf).Visibility='Collapsed'
         $memory.ConfirmClear=$false
         Set-MemoryFeedback ''
         Render-EchoMemoryShelf

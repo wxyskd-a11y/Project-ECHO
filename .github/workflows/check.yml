@@ -10,6 +10,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Test Echo Motion
         run: node tests/Motion.js
+      - name: Set up Python for AstrBot Bridge plugin tests
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test AstrBot Bridge plugin
+        run: |
+          python -m pip install --quiet aiohttp
+          python tests/BridgePlugin.py
       - name: Run offline workflow and WPF tests
         shell: powershell
         run: powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File tests\Run.ps1

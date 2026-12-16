@@ -76,6 +76,15 @@ flowchart LR
 - **严格按角色隔离**：每条记忆绑定所属 `PersonaId`，存储在 `%LOCALAPPDATA%\EchoDesktop\memory.json`（原子写入，不含任何密钥）；切换角色时记忆列表、清空操作与模型注入均互不串扰。
 - **可选模型上下文注入**：勾选抽屉底部的「对话时注入模型上下文」（默认开启）后，在 API 模式下会把当前角色置顶及近期记忆（受条数与字符上限约束）注入系统提示词；关闭后绝不随请求发送。
 
+## QQ 与 AstrBot 桥接（可选）
+
+如果你本机已经通过 AstrBot + NapCat 连接了 QQ，可以在不改动原有 QQ 连接的前提下，将 QQ 消息与 AstrBot 长期记忆桥接到 Project ECHO：
+
+- **安装 AstrBot 桥接插件**：仓库提供 [astrbot_plugin_echo_bridge](integrations/astrbot_plugin_echo_bridge)，运行 `powershell -ExecutionPolicy Bypass -File scripts\Install-AstrBotBridge.ps1 -AstrBotDataDir C:\AstrBot\data` 后在 AstrBot 管理台重启即可。插件仅监听本机回环 `http://127.0.0.1:6189`，通过 `plugin_data\astrbot_plugin_echo_bridge\bridge_token.txt` 的随机本地令牌鉴权。
+- **双向记忆同步**：支持只读拉取 AstrBot「我会永远陪着你」(`companion-v2.sqlite3`) 与「Amadeus 手记本」(`notebook.db`) 的长期记忆到当前角色（自动去重并保留置顶/标签），同时将 Echo 本地新增记忆反向同步给 AstrBot（默认仅注入私聊上下文以保护隐私）。AstrBot 离线时仍可通过本地只读兜底拉取记忆。
+- **QQ 共存联动与可切换接管**：在暮色电台顶部点击「QQ」打开桥接抽屉。默认「共存联动」模式下，AstrBot 继续正常回复 QQ，Echo 同步展示私聊及群内 `@机器人` 对话流并触发 Live2D 反馈；也支持随时切换为「Echo 接管」白名单回复（带心跳租约保护，关闭 Echo 后自动恢复 AstrBot 原回复），以及通过抽屉或对话指令（`同步记忆`、`QQ状态`、`发QQ <QQ号> <内容>`、`发QQ 群 <群号> <内容>`）交互。
+- **独立无界面运行**：纯 PowerShell 核心 [Echo.Bridge](src/Echo.Bridge/AstrBotBridge.ps1) 不依赖 WPF，可运行 `powershell -ExecutionPolicy Bypass -File scripts\Start-EchoQQBridge.ps1`（或加 `-SyncOnly` 仅同步记忆）在命令行后台常驻。配置文件保存在 `%LOCALAPPDATA%\EchoDesktop\bridge.json`，不含任何密钥或令牌。
+
 ## Claude 全身 Cubism 舞台
 
 安装好 Cubism 运行库后，将个人模型包里的 `Claude` 目录放到 `runtime/live2d/model/`。ECHO 通过目录中的 `Claude.model3.json` 和 `Claude.echo.json` 识别专用绑定。标记文件的 `version` 为 1，`profile` 指定控制器。请保留配套的标记文件，不同版本的参数和动作不通用。仓库不分发个人模型、图集或 Cubism 运行库。

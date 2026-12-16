@@ -21,10 +21,12 @@ function Test-MotionAllowed {return !$ReducedMotion -and [Windows.SystemParamete
 . "$PSScriptRoot\..\Echo.Core\Proactive.ps1"
 . "$PSScriptRoot\..\Echo.Core\Presence.ps1"
 . "$PSScriptRoot\..\Echo.Memory\Memory.ps1"
+. "$PSScriptRoot\..\Echo.Bridge\AstrBotBridge.ps1"
 . "$PSScriptRoot\ModelSettings.ps1"
 . "$PSScriptRoot\ModelReplies.ps1"
 . "$PSScriptRoot\Planner.ps1"
 . "$PSScriptRoot\Memory.ps1"
+. "$PSScriptRoot\Bridge.ps1"
 . "$PSScriptRoot\ClaudeStage.ps1"
 . "$PSScriptRoot\Live2D.ps1"
 . "$PSScriptRoot\Presence.ps1"
@@ -131,6 +133,7 @@ function Submit-Message([string]$Text) {
     Touch-EchoUserActivity $planner.Proactive
     if (Try-HandlePlanMessage $Text) { return }
     if (Try-HandleMemoryMessage $Text) { return }
+    if (Try-HandleBridgeMessage $Text) { return }
     $previous=$state.Persona.id
     $before=$state.Deadline
     Invoke-CompanionEvent $state message $Text -UseModel:$api.Profile.Enabled
@@ -207,6 +210,7 @@ $timer.Add_Tick({
         }
     }
     Step-EchoProactiveTick
+    if (Get-Command Step-EchoBridgeTick -ErrorAction SilentlyContinue) { Step-EchoBridgeTick }
     if (Get-Command Step-ClaudeLiveAnimation -ErrorAction SilentlyContinue) { Step-ClaudeLiveAnimation }
     Update-Clock
 })

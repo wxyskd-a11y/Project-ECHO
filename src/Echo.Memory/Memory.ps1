@@ -40,6 +40,15 @@ function Split-EchoMemoryInput([string]$Raw) {
     return [pscustomobject]@{ Tag=$tag; Content=$text }
 }
 
+function Resolve-EchoMemorySource([string]$Source) {
+    if ($null -eq $Source) { return '' }
+    $clean=$Source.Trim()
+    if ($clean.Length -gt 160 -or $clean -match '[\x00-\x1f\s]') {
+        throw '记忆来源标识无效。'
+    }
+    return $clean
+}
+
 function New-EchoMemoryItem {
     param(
         [Parameter(Mandatory)][string]$PersonaId,
@@ -49,11 +58,13 @@ function New-EchoMemoryItem {
         [string]$Id='',
         [string]$CreatedAt='',
         [string]$UpdatedAt='',
+        [string]$Source='',
         [datetime]$Now=(Get-Date)
     )
     $pidClean=Resolve-EchoMemoryPersonaId $PersonaId
     $body=Resolve-EchoMemoryContent $Content
     $tagClean=Resolve-EchoMemoryTag $Tag
+    $sourceClean=Resolve-EchoMemorySource $Source
     $stamp=$Now.ToString('yyyy-MM-ddTHH:mm:ss')
     $created=if ($CreatedAt -and $CreatedAt.Trim()) { $CreatedAt.Trim() } else { $stamp }
     $updated=if ($UpdatedAt -and $UpdatedAt.Trim()) { $UpdatedAt.Trim() } else { $created }
@@ -64,6 +75,7 @@ function New-EchoMemoryItem {
         Content=$body
         Tag=$tagClean
         Pinned=[bool]$Pinned
+        Source=$sourceClean
         CreatedAt=$created
         UpdatedAt=$updated
     }
@@ -109,6 +121,16 @@ function Find-EchoMemoryItem($Store,[string]$PersonaId,[string]$Id) {
     $pidClean=Resolve-EchoMemoryPersonaId $PersonaId
     foreach ($item in $Store.Items) {
         if ($item.PersonaId -eq $pidClean -and $item.Id -eq $Id) { return $item }
+    }
+    return $null
+}
+
+function Find-EchoMemoryBySource($Store,[string]$PersonaId,[string]$Source) {
+    if (!$Source) { return $null }
+    $pidClean=Resolve-EchoMemoryPersonaId $PersonaId
+    foreach ($item in $Store.Items) {
+        $src=if ($item.PSObject.Properties['Source'] -and $null -ne $item.Source) { [string]$item.Source } else { '' }
+        if ($item.PersonaId -eq $pidClean -and $src -eq $Source) { return $item }
     }
     return $null
 }
@@ -207,7 +229,8 @@ function Read-EchoMemoryStore([string]$Path,[datetime]$Now=(Get-Date)) {
                     $idVal=if ($entry.PSObject.Properties['Id']) {[string]$entry.Id} else {''}
                     $createdVal=if ($entry.PSObject.Properties['CreatedAt']) {[string]$entry.CreatedAt} else {''}
                     $updatedVal=if ($entry.PSObject.Properties['UpdatedAt']) {[string]$entry.UpdatedAt} else {''}
-                    $item=New-EchoMemoryItem -PersonaId $pidVal -Content $contentVal -Tag $tagVal -Pinned $pinVal -Id $idVal -CreatedAt $createdVal -UpdatedAt $updatedVal -Now $Now
+                    $sourceVal=if ($entry.PSObject.Properties['Source'] -and $null -ne $entry.Source) {[string]$entry.Source} else {''}
+                    $item=New-EchoMemoryItem -PersonaId $pidVal -Content $contentVal -Tag $tagVal -Pinned $pinVal -Id $idVal -CreatedAt $createdVal -UpdatedAt $updatedVal -Source $sourceVal -Now $Now
                     [void](Add-EchoMemoryItem $store $item)
                 } catch {}
             }
@@ -221,12 +244,14 @@ function Write-EchoMemoryStore([string]$Path,$Store) {
     if (!$Path) { return }
     $items=@()
     foreach ($it in $Store.Items) {
+        $srcVal=if ($it.PSObject.Properties['Source'] -and $null -ne $it.Source) { [string]$it.Source } else { '' }
         $items+=[ordered]@{
             Id=$it.Id
             PersonaId=$it.PersonaId
             Content=$it.Content
             Tag=$it.Tag
             Pinned=[bool]$it.Pinned
+            Source=$srcVal
             CreatedAt=$it.CreatedAt
             UpdatedAt=$it.UpdatedAt
         }

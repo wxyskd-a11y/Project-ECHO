@@ -1,0 +1,59 @@
+{
+  "enabled": {
+    "type": "bool",
+    "description": "启用 Project ECHO 本地桥接",
+    "default": true
+  },
+  "bind_port": {
+    "type": "int",
+    "description": "本机回环 HTTP 桥接端口（仅监听 127.0.0.1）",
+    "default": 6189,
+    "hint": "修改端口后需在 Echo 桌面端的 QQ 桥接设置中填写相同地址。"
+  },
+  "default_mode": {
+    "type": "string",
+    "description": "默认 QQ 协作模式（coexist=共存联动 / takeover=Echo 接管白名单回复）",
+    "default": "coexist",
+    "options": ["coexist", "takeover"]
+  },
+  "qq_platform_id": {
+    "type": "string",
+    "description": "默认 QQ 平台 ID（例如 napcat）",
+    "default": "napcat"
+  },
+  "allow_users": {
+    "type": "string",
+    "description": "允许联动的私聊 QQ 号白名单（逗号分隔，留空表示全部私聊）",
+    "default": ""
+  },
+  "allow_groups": {
+    "type": "string",
+    "description": "允许联动的 QQ 群号白名单（逗号分隔，留空表示全部群聊）",
+    "default": ""
+  },
+  "group_require_at": {
+    "type": "bool",
+    "description": "群聊仅在 @机器人 时联动/回复",
+    "default": true
+  },
+  "inject_echo_memories": {
+    "type": "bool",
+    "description": "将 Echo 桌面端同步过来的长期记忆注入 AstrBot 对话上下文",
+    "default": true
+  },
+  "inject_in_groups": {
+    "type": "bool",
+    "description": "允许在群聊中也注入 Echo 桌面端记忆（默认关闭以保护隐私）",
+    "default": false
+  },
+  "max_inject_items": {
+    "type": "int",
+    "description": "最多注入的 Echo 记忆条数",
+    "default": 12
+  },
+  "max_inject_chars": {
+    "type": "int",
+    "description": "注入 Echo 记忆的最大字符数",
+    "default": 1200
+  }
+}

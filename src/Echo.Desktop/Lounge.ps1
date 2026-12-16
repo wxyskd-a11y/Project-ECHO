@@ -238,6 +238,7 @@ function Open-Sessions {
     }
     (Get-DeskPart PlanShelf).Visibility='Collapsed'
     (Get-DeskPart MemoryShelf).Visibility='Collapsed'
+    (Get-DeskPart BridgeShelf).Visibility='Collapsed'
     (Get-DeskPart Shelf).Visibility='Visible'
 }
 function Send-Draft {
@@ -253,7 +254,7 @@ $draft.Add_PreviewKeyDown({
         Send-Draft
     }
 })
-$lounge.Add_PreviewKeyDown({if ($_.Key -eq 'Escape') {(Get-DeskPart Shelf).Visibility='Collapsed'; (Get-DeskPart PlanShelf).Visibility='Collapsed'}})
+$lounge.Add_PreviewKeyDown({if ($_.Key -eq 'Escape') {(Get-DeskPart Shelf).Visibility='Collapsed'; (Get-DeskPart PlanShelf).Visibility='Collapsed'; (Get-DeskPart MemoryShelf).Visibility='Collapsed'; (Get-DeskPart BridgeShelf).Visibility='Collapsed'}})
 (Get-DeskPart LoungeHandle).Add_MouseLeftButtonDown({$window.DragMove()})
 (Get-DeskPart New).Add_Click({New-Conversation})
 (Get-DeskPart Post).Add_Click({Send-Draft})

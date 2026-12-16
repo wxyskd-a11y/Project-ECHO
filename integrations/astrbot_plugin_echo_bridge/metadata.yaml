@@ -1,0 +1,6 @@
+name: astrbot_plugin_echo_bridge
+display_name: Project ECHO 桥接器
+desc: 将 AstrBot 的 QQ 消息流（私聊/群聊 @机器人）与长期记忆（陪伴记忆、手记本）安全桥接到本地 Project ECHO，支持共存联动、可切换接管模式与双向记忆同步。
+version: 1.0.0
+author: Project ECHO
+astrbot_version: ">=4.29,<5"

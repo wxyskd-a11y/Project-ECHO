@@ -52,6 +52,7 @@
  <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0">
   <Button Name="PlanToggle" ToolTip="今日计划表与主动陪伴"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M0 3H3 M6 3H15 M0 8H3 M6 8H15 M0 13H3 M6 13H15"/><TextBlock Name="PlanToggleText" Margin="8,0,0,0" Text="计划"/></StackPanel></Button>
   <Button Name="MemoryToggle" ToolTip="长期记忆（按角色隔离）"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M2 1H12V14L7 10.8L2 14Z"/><TextBlock Name="MemoryToggleText" Margin="8,0,0,0" Text="记忆"/></StackPanel></Button>
+  <Button Name="BridgeToggle" ToolTip="连接 QQ 与 AstrBot 双向记忆同步"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M2 3H14V11H8L4 14V11H2Z"/><TextBlock Name="BridgeToggleText" Margin="7,0,0,0" Text="QQ"/><Ellipse Name="BridgeDot" Width="6" Height="6" Fill="#7D6C5A" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel></Button>
   <Button Name="ModelSettings" ToolTip="配置对话服务、地址、密钥和模型"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M0 4H4 M9 4H17 M0 12H10 M15 12H17 M4 2H9V6H4Z M10 10H15V14H10Z"/><TextBlock Margin="8,0,0,0">模型设置</TextBlock></StackPanel></Button>
   <Button Name="History" ToolTip="本次打开的对话"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M1 6 A7 7 0 1 1 2 12 M1 1V6H6 M8 4V9L11 11"/><TextBlock Margin="8,0,0,0" Text="会话"/></StackPanel></Button>
   <Button Name="New" ToolTip="新建对话"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M0 7H14 M7 0V14"/><TextBlock Margin="8,0,0,0" Text="新对话"/></StackPanel></Button>
@@ -242,6 +243,115 @@
      <StackPanel Name="MemoryItems"/>
     </ScrollViewer>
    </Grid>
+  </DockPanel>
+ </Border>
+ <Border Name="BridgeShelf" Grid.Row="1" Grid.RowSpan="2" Width="374" HorizontalAlignment="Left" Background="#FF181511" BorderBrush="{StaticResource Rule}" BorderThickness="0,0,1,0" Visibility="Collapsed">
+  <DockPanel Margin="16,10,16,14">
+   <Grid DockPanel.Dock="Top" Height="42">
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+     <TextBlock Text="QQ · AstrBot 桥接" Foreground="{StaticResource Gold}" FontFamily="{StaticResource Reading}" FontSize="17" VerticalAlignment="Center"/>
+     <TextBlock Name="BridgeStatusText" Text="未连接" Foreground="{StaticResource Faded}" FontSize="11.5" Margin="10,2,0,0" VerticalAlignment="Center"/>
+    </StackPanel>
+    <Button Name="DismissBridge" HorizontalAlignment="Right" Content="×" FontSize="18" Padding="8,2" Foreground="{StaticResource Faded}" ToolTip="关闭 QQ 桥接面板"/>
+   </Grid>
+   <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Rule}" BorderThickness="0,1,0,0" Padding="0,10,0,0" Margin="0,8,0,0">
+    <StackPanel>
+     <Grid>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+       <Button Name="BridgeConnectBtn" Background="{StaticResource Gold}" Foreground="#25190F" Padding="14,5" FontSize="12" Content="连接"/>
+       <Button Name="BridgeSyncBtn" BorderBrush="#5A4532" Foreground="{StaticResource Gold}" Padding="11,5" FontSize="12" Margin="6,0,0,0" Content="同步记忆" ToolTip="拉取 AstrBot 记忆并同步 Echo 本地记忆"/>
+      </StackPanel>
+      <Button Name="BridgeSaveBtn" HorizontalAlignment="Right" Padding="10,5" FontSize="12" Foreground="{StaticResource Faded}" Content="保存配置"/>
+     </Grid>
+     <TextBlock Name="BridgeFeedback" Foreground="{StaticResource Gold}" FontSize="11" Margin="2,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+    </StackPanel>
+   </Border>
+   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="0,2,2,0">
+     <Border Background="#231D18" BorderBrush="#4C3D2E" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,8">
+      <StackPanel>
+       <TextBlock Text="桥接地址与协作模式" Foreground="{StaticResource Faded}" FontSize="11.5" Margin="0,0,0,6"/>
+       <Border Background="#1B1612" BorderBrush="#47382B" BorderThickness="1" CornerRadius="5" Height="28" Margin="0,0,0,6">
+        <Grid>
+         <TextBlock Name="BridgeUrlHint" Text="http://127.0.0.1:6189" Foreground="#7D6C5A" FontSize="11.5" VerticalAlignment="Center" Margin="6,0,0,0" IsHitTestVisible="False"/>
+         <TextBox Name="BridgeUrl" MaxLength="200" Background="Transparent" Foreground="{StaticResource Paper}" CaretBrush="{StaticResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" Padding="5,0" FontSize="12" FontFamily="Consolas"/>
+        </Grid>
+       </Border>
+       <Border Background="#1B1612" BorderBrush="#47382B" BorderThickness="1" CornerRadius="5" Height="28" Margin="0,0,0,8">
+        <Grid>
+         <TextBlock Name="BridgeTokenHint" Text="令牌（留空自动读取本机 AstrBot 令牌，不落盘）" Foreground="#7D6C5A" FontSize="10.5" VerticalAlignment="Center" Margin="6,0,0,0" IsHitTestVisible="False"/>
+         <PasswordBox Name="BridgeToken" MaxLength="128" Background="Transparent" Foreground="{StaticResource Paper}" CaretBrush="{StaticResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" Padding="5,0" FontSize="11.5" FontFamily="Consolas"/>
+        </Grid>
+       </Border>
+       <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+        <TextBlock Text="回复协作" Foreground="{StaticResource Faded}" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,8,0"/>
+        <Button Name="BridgeModeCoexist" Padding="9,3" FontSize="11.5" Content="共存联动" ToolTip="AstrBot 继续在 QQ 回复，Echo 同步展示聊天并触发 Live2D 反馈"/>
+        <Button Name="BridgeModeTakeover" Padding="9,3" FontSize="11.5" Margin="4,0,0,0" Content="Echo 接管" ToolTip="白名单私聊/群内 @机器人 由 Echo 接管回复并拦截 AstrBot 原回复；关闭 Echo 自动恢复"/>
+       </StackPanel>
+       <CheckBox Name="BridgeSyncQQ" Content="同步 QQ 聊天流到暮色电台并联动 Live2D" Foreground="{StaticResource Faded}" FontSize="11.5" Margin="0,2,0,3" VerticalContentAlignment="Center"/>
+       <CheckBox Name="BridgeGroupRequireAt" Content="群聊仅在 @机器人 时联动/回复" Foreground="{StaticResource Faded}" FontSize="11.5" VerticalContentAlignment="Center"/>
+      </StackPanel>
+     </Border>
+     <Border Background="#231D18" BorderBrush="#4C3D2E" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,8">
+      <StackPanel>
+       <TextBlock Text="QQ 白名单（留空 = 全部私聊 / 全部群 @机器人）" Foreground="{StaticResource Faded}" FontSize="11.5" Margin="0,0,0,6"/>
+       <Border Background="#1B1612" BorderBrush="#47382B" BorderThickness="1" CornerRadius="5" Height="27" Margin="0,0,0,6">
+        <Grid>
+         <TextBlock Name="BridgeAllowUsersHint" Text="私聊 QQ 号，逗号分隔，例如 100001" Foreground="#7D6C5A" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0" IsHitTestVisible="False"/>
+         <TextBox Name="BridgeAllowUsers" MaxLength="400" Background="Transparent" Foreground="{StaticResource Paper}" CaretBrush="{StaticResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" Padding="5,0" FontSize="11.5" FontFamily="Consolas"/>
+        </Grid>
+       </Border>
+       <Border Background="#1B1612" BorderBrush="#47382B" BorderThickness="1" CornerRadius="5" Height="27">
+        <Grid>
+         <TextBlock Name="BridgeAllowGroupsHint" Text="群号，逗号分隔，例如 200001" Foreground="#7D6C5A" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0" IsHitTestVisible="False"/>
+         <TextBox Name="BridgeAllowGroups" MaxLength="400" Background="Transparent" Foreground="{StaticResource Paper}" CaretBrush="{StaticResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" Padding="5,0" FontSize="11.5" FontFamily="Consolas"/>
+        </Grid>
+       </Border>
+      </StackPanel>
+     </Border>
+     <Border Background="#231D18" BorderBrush="#4C3D2E" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,8">
+      <StackPanel>
+       <Grid Margin="0,0,0,5">
+        <TextBlock Text="双向记忆同步（AstrBot ↔ Echo）" Foreground="{StaticResource Faded}" FontSize="11.5" VerticalAlignment="Center"/>
+        <TextBlock Name="BridgeMemoryStats" HorizontalAlignment="Right" Text="尚未同步" Foreground="#988673" FontSize="10.5" VerticalAlignment="Center"/>
+       </Grid>
+       <CheckBox Name="BridgeSyncCompanion" Content="拉取「我会永远陪着你」长期记忆" Foreground="{StaticResource Faded}" FontSize="11.5" Margin="0,1,0,3" VerticalContentAlignment="Center"/>
+       <CheckBox Name="BridgeSyncNotebook" Content="拉取「Amadeus 手记本」记录" Foreground="{StaticResource Faded}" FontSize="11.5" Margin="0,0,0,3" VerticalContentAlignment="Center"/>
+       <CheckBox Name="BridgePushEcho" Content="将 Echo 新增记忆同步回 AstrBot（双向）" Foreground="{StaticResource Faded}" FontSize="11.5" Margin="0,0,0,3" VerticalContentAlignment="Center"/>
+       <CheckBox Name="BridgeInjectGroups" Content="允许在 QQ 群注入 Echo 记忆（默认仅私聊）" Foreground="#988673" FontSize="11" VerticalContentAlignment="Center"/>
+      </StackPanel>
+     </Border>
+     <Border Background="#231D18" BorderBrush="#4C3D2E" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,4">
+      <StackPanel>
+       <TextBlock Text="从 Echo 主动发送 QQ 消息" Foreground="{StaticResource Faded}" FontSize="11.5" Margin="0,0,0,6"/>
+       <Grid Margin="0,0,0,6">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="6"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+        <StackPanel Orientation="Horizontal">
+         <Button Name="BridgeSendPrivate" Padding="8,3" FontSize="11.5" Content="私聊"/>
+         <Button Name="BridgeSendGroup" Padding="8,3" FontSize="11.5" Margin="3,0,0,0" Content="群聊"/>
+        </StackPanel>
+        <Border Grid.Column="2" Background="#1B1612" BorderBrush="#47382B" BorderThickness="1" CornerRadius="5" Height="27">
+         <Grid>
+          <TextBlock Name="BridgeTargetIdHint" Text="目标 QQ 号或群号" Foreground="#7D6C5A" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0" IsHitTestVisible="False"/>
+          <TextBox Name="BridgeTargetId" MaxLength="24" Background="Transparent" Foreground="{StaticResource Paper}" CaretBrush="{StaticResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" Padding="5,0" FontSize="11.5" FontFamily="Consolas"/>
+         </Grid>
+        </Border>
+       </Grid>
+       <WrapPanel Name="BridgeRecentTargets" Margin="0,0,0,6"/>
+       <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="6"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <Border Background="#1B1612" BorderBrush="#47382B" BorderThickness="1" CornerRadius="5" Height="29">
+         <Grid>
+          <TextBlock Name="BridgeSendTextHint" Text="输入要发送到 QQ 的消息…" Foreground="#7D6C5A" FontSize="11.5" VerticalAlignment="Center" Margin="6,0,0,0" IsHitTestVisible="False"/>
+          <TextBox Name="BridgeSendText" MaxLength="2000" Background="Transparent" Foreground="{StaticResource Paper}" CaretBrush="{StaticResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" Padding="5,0" FontSize="12"/>
+         </Grid>
+        </Border>
+        <Button Grid.Column="2" Name="BridgeSendBtn" Background="{StaticResource Gold}" Foreground="#25190F" Padding="12,4" FontSize="12" Content="发送"/>
+       </Grid>
+      </StackPanel>
+     </Border>
+    </StackPanel>
+   </ScrollViewer>
   </DockPanel>
  </Border>
 </Grid></Viewbox></UserControl>
