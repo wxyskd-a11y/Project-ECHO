@@ -13,3 +13,5 @@ __pycache__/
 !docs/desktop.png
 !site/assets/claude.png
 !site/assets/desktop.png
+!site/live2d/model/Claude/Claude.2048/texture_00.png
+!site/live2d/model/Claude/Folded/Claude.2048/texture_00.png

@@ -164,8 +164,50 @@
   }
 
   /* -------------------------------------------------------------
-     4. Mood Switcher & Hero Character Interaction
+     4. Mood Switcher, Live2D Web Stage & Hero Interaction
      ------------------------------------------------------------- */
+  const live2dBridge = {
+    frame: null,
+    ready: false,
+    mood: 'ready',
+    emotion: 'smile',
+    speakTimer: null,
+    post(msg) {
+      if (!this.ready || !this.frame || !this.frame.contentWindow) return;
+      this.frame.contentWindow.postMessage(Object.assign({ source: 'echo-host' }, msg), '*');
+    },
+    syncState(extra) {
+      const next = Object.assign(
+        {
+          mode: activeMood,
+          mood: this.mood,
+          emotion: this.mood === 'focus' ? 'focus' : this.emotion,
+          reducedMotion: prefersReducedMotion
+        },
+        extra || {}
+      );
+      this.post({ type: 'setState', state: next });
+    },
+    reactReply(text) {
+      if (!this.ready) return;
+      let emo = 'smile';
+      if (/害羞|不好意思|摸头|夸|喜欢|谢谢/.test(text)) emo = 'shy';
+      else if (/辛苦|累|休息|喝口水/.test(text)) emo = 'sad';
+      else if (/开心|太棒|完成|已记住|已加入/.test(text)) emo = 'happy';
+      else if (this.mood === 'focus') emo = 'focus';
+      this.emotion = emo;
+      this.syncState({ speaking: true, emotion: emo });
+      clearTimeout(this.speakTimer);
+      const duration = Math.min(2800, Math.max(950, text.length * 48));
+      this.speakTimer = setTimeout(() => this.syncState({ speaking: false }), duration);
+    },
+    setFocus(active) {
+      this.mood = active ? 'focus' : 'ready';
+      this.emotion = active ? 'focus' : 'smile';
+      this.syncState();
+    }
+  };
+
   function showWhisper(text) {
     const el = document.getElementById('arch-whisper');
     if (!el) return;
@@ -189,17 +231,33 @@
       btn.classList.toggle('is-active', btn.dataset.mood === moodKey);
     });
 
+    live2dBridge.syncState();
     if (notify) {
       showWhisper(profile.whispers[0]);
+      if (live2dBridge.ready && moodKey === 'active') {
+        live2dBridge.post({ type: 'play', action: 'joy' });
+      }
     }
   }
 
   function initHeroInteraction() {
     const archFrame = document.getElementById('arch-frame');
+    const iframe = document.getElementById('live2d-frame');
+    const controls = document.getElementById('stage-controls');
+    live2dBridge.frame = iframe;
     let whisperIdx = 0;
 
+    const TAP_WHISPERS = {
+      pet: ['被轻轻摸头了呢，安心继续手头的事吧。', '诶，这样摸头我会有点不好意思的……', '今天也很认真呀，我一直都在。'],
+      wave: ['你好呀，欢迎来到暮色电台。'],
+      heart: ['收到你的信号了，慢慢来就好。'],
+      wink: ['眨眼——要不要来一轮 25 分钟轻专注？'],
+      joy: ['状态很棒，今天一定能顺利收尾！'],
+      shy: ['突然靠这么近，稍微有点害羞呢……']
+    };
+
     function triggerBoop() {
-      if (!archFrame) return;
+      if (!archFrame || live2dBridge.ready) return;
       archFrame.classList.remove('is-boop');
       void archFrame.offsetWidth;
       archFrame.classList.add('is-boop');
@@ -213,13 +271,96 @@
       archFrame.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          triggerBoop();
+          if (live2dBridge.ready) live2dBridge.post({ type: 'play', action: 'pet' });
+          else triggerBoop();
         }
       });
     }
 
     document.querySelectorAll('.mood-pill').forEach((btn) => {
       btn.addEventListener('click', () => applyMood(btn.dataset.mood, true));
+    });
+
+    // Live2D iframe lifecycle & cross-frame controls
+    if (iframe && window.location.protocol !== 'file:') {
+      archFrame?.classList.add('is-live2d-loading');
+      iframe.src = 'live2d/stage.html';
+
+      window.addEventListener('message', (event) => {
+        const msg = event.data;
+        if (!msg || msg.source !== 'echo-live2d') return;
+        if (msg.type === 'ready') {
+          live2dBridge.ready = true;
+          archFrame?.classList.remove('is-live2d-loading');
+          archFrame?.classList.add('is-live2d-ready');
+          if (controls) controls.hidden = false;
+          live2dBridge.syncState();
+        } else if (msg.type === 'stance' && msg.stance) {
+          document.querySelectorAll('[data-stance]').forEach((b) => {
+            b.classList.toggle('is-active', b.dataset.stance === msg.stance);
+          });
+        } else if (msg.type === 'tap') {
+          const pool = TAP_WHISPERS[msg.action] || MOODS[activeMood].whispers;
+          const idx = msg.action === 'pet'
+            ? Math.min(pool.length - 1, Math.max(0, (msg.affection || 1) - 1))
+            : (whisperIdx++ % pool.length);
+          showWhisper(pool[idx]);
+          if (msg.action === 'pet' || msg.action === 'shy') {
+            live2dBridge.emotion = msg.action === 'shy' ? 'shy' : 'happy';
+            live2dBridge.syncState();
+          }
+        } else if (msg.type === 'error') {
+          archFrame?.classList.remove('is-live2d-loading');
+        }
+      });
+
+      // Forward full-page cursor position to Live2D stage (rAF-throttled)
+      let pointerRaf = 0;
+      let latestPointer = null;
+      window.addEventListener('pointermove', (e) => {
+        if (!live2dBridge.ready || !archFrame || prefersReducedMotion) return;
+        latestPointer = e;
+        if (pointerRaf) return;
+        pointerRaf = requestAnimationFrame(() => {
+          pointerRaf = 0;
+          if (!latestPointer) return;
+          const rect = archFrame.getBoundingClientRect();
+          const cx = rect.left + rect.width * 0.5;
+          const cy = rect.top + rect.height * 0.24;
+          const nx = Math.max(-1.2, Math.min(1.2, (latestPointer.clientX - cx) / Math.max(180, rect.width)));
+          const ny = Math.max(-1.2, Math.min(1.2, (latestPointer.clientY - cy) / Math.max(180, rect.height * 0.85)));
+          live2dBridge.post({ type: 'setPointer', x: nx, y: ny });
+        });
+      }, { passive: true });
+    }
+
+    document.querySelectorAll('[data-framing]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.framing;
+        document.querySelectorAll('[data-framing]').forEach((b) => b.classList.toggle('is-active', b === btn));
+        live2dBridge.post({
+          type: 'setFraming',
+          full: key === 'full',
+          medium: key === 'medium'
+        });
+      });
+    });
+
+    document.querySelectorAll('[data-stance]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const stance = btn.dataset.stance;
+        document.querySelectorAll('[data-stance]').forEach((b) => b.classList.toggle('is-active', b === btn));
+        live2dBridge.post({ type: 'setStance', stance });
+      });
+    });
+
+    document.querySelectorAll('[data-action]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const action = btn.dataset.action;
+        live2dBridge.post({ type: 'play', action });
+        const pool = TAP_WHISPERS[action];
+        if (pool && pool.length) showWhisper(pool[0]);
+      });
     });
 
     applyMood('gentle', false);
@@ -324,6 +465,7 @@
         activePlanEl = null;
       }
       if (taskLabelEl) taskLabelEl.textContent = '专注计时';
+      live2dBridge.setFocus(false);
       syncTimerUI();
       appendMessage('claude', PERSONA.finish);
     }
@@ -345,6 +487,7 @@
       }
 
       timerState = 'running';
+      live2dBridge.setFocus(true);
       syncTimerUI();
       intervalId = setInterval(() => {
         remainSec -= 1;
@@ -365,6 +508,7 @@
       remainSec = totalSec;
       activePlanEl = null;
       if (taskLabelEl) taskLabelEl.textContent = '专注计时';
+      live2dBridge.setFocus(false);
       syncTimerUI();
       if (!silent) {
         appendMessage('claude', '已结束这次专注计时。随时调整好时长再重新开始。');
@@ -437,6 +581,9 @@
       box.appendChild(body);
       chatLog.appendChild(box);
       chatLog.scrollTop = chatLog.scrollHeight;
+      if (role !== 'user') {
+        live2dBridge.reactReply(text);
+      }
     }
 
     function addPlanRow(timeStr, title, minutes) {

@@ -96,6 +96,9 @@
               <div class="arch-frame" id="arch-frame" role="button" tabindex="0" aria-label="轻点 Claude 触发互动轻语">
                 <div class="arch-aura" aria-hidden="true"></div>
                 <img src="assets/claude.png" alt="Project ECHO 角色 Claude 立绘" class="arch-character">
+                <iframe id="live2d-frame" class="arch-live2d" title="Claude Live2D 交互舞台" allow="autoplay"></iframe>
+                <div class="arch-vignette" aria-hidden="true"></div>
+                <span class="arch-loading" id="arch-loading" aria-hidden="true">Live2D 载入中…</span>
                 <span class="arch-name">Claude</span>
               </div>
             </div>
@@ -106,6 +109,32 @@
                 <button type="button" class="mood-pill" data-mood="silent">静默</button>
                 <button type="button" class="mood-pill is-active" data-mood="gentle">柔和</button>
                 <button type="button" class="mood-pill" data-mood="active">活跃</button>
+              </div>
+            </div>
+
+            <div class="stage-controls" id="stage-controls" hidden>
+              <div class="stage-row">
+                <span class="stage-tag">镜头</span>
+                <div class="stage-pills" role="group" aria-label="切换 Live2D 镜头">
+                  <button type="button" class="stage-pill" data-framing="closeup">近景</button>
+                  <button type="button" class="stage-pill is-active" data-framing="medium">中景</button>
+                  <button type="button" class="stage-pill" data-framing="full">全身</button>
+                </div>
+                <span class="stage-sep" aria-hidden="true"></span>
+                <div class="stage-pills" role="group" aria-label="切换 Claude 站姿">
+                  <button type="button" class="stage-pill is-active" data-stance="folded">交叠</button>
+                  <button type="button" class="stage-pill" data-stance="relaxed">垂手</button>
+                </div>
+              </div>
+              <div class="stage-row">
+                <span class="stage-tag">动作</span>
+                <div class="stage-pills stage-actions" role="group" aria-label="触发 Claude 动作">
+                  <button type="button" class="stage-pill" data-action="pet">摸头</button>
+                  <button type="button" class="stage-pill" data-action="wave">招手</button>
+                  <button type="button" class="stage-pill" data-action="heart">扶胸</button>
+                  <button type="button" class="stage-pill" data-action="wink">眨眼</button>
+                  <button type="button" class="stage-pill" data-action="joy">开心</button>
+                </div>
               </div>
             </div>
           </div>

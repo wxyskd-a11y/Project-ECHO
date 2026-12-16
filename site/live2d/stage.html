@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Project ECHO Live2D Web Stage</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+</style>
+<script src="vendor/live2dcubismcore.min.js"></script>
+<script src="vendor/pixi.min.js"></script>
+<script src="vendor/pixi-live2d-display-cubism4.min.js"></script>
+<script src="claude-original.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  'use strict';
+
+  const STANCES = {
+    folded: {
+      url: 'model/Claude/Folded/ClaudeFolded.model3.json',
+      motion: { arms: false, folded: true, rich: true }
+    },
+    relaxed: {
+      url: 'model/Claude/Claude.model3.json',
+      motion: { arms: true, folded: false, rich: true }
+    }
+  };
+
+  function postParent(payload) {
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage(Object.assign({ source: 'echo-live2d' }, payload), '*');
+      }
+    } catch (_) {}
+  }
+
+  let state = {
+    mode: 'gentle',
+    mood: 'ready',
+    emotion: 'smile',
+    speaking: false,
+    reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    motionSpeed: 1.0
+  };
+
+  let config = {
+    EchoClaude: true,
+    Original: true,
+    Full: false,
+    Medium: true,
+    Motion: Object.assign({}, STANCES.folded.motion)
+  };
+
+  let currentStance = 'folded';
+  let controller = null;
+  let app = null;
+  let model = null;
+  let frameTime = 0;
+  let fade = null;
+  let glints = null;
+  let zoom = 1.78;
+  let zoomVelocity = 0;
+  const particles = [];
+  const clock = () => frameTime;
+
+  function framing() {
+    return config.Full ? 0.94 : config.Medium ? 1.78 : 2.74;
+  }
+
+  function spawnSparkles(name, head) {
+    if (state.reducedMotion || !glints || !app) return;
+    const pet = name === 'pet';
+    const aff = controller ? (controller.affection || 0) : 0;
+    const count = pet ? 10 + 4 * aff : 7;
+    const seed = frameTime * 0.013 + particles.length;
+    const unit = app.screen.height * zoom;
+    const radius = Math.min(0.4 * app.screen.width, unit * (head ? 0.101 : 0.16));
+    const cy = app.screen.height * 0.036 + unit * (head ? 0.081 : 0.23);
+    for (let i = 0; i < count; ++i) {
+      const a = seed + i * 2.4;
+      const r = radius * (0.76 + 0.24 * Math.sin(i * 7.8));
+      particles.push({
+        x: app.screen.width / 2 + r * Math.cos(a),
+        y: cy + 0.7 * r * Math.sin(a),
+        size: (pet ? 1.2 : 0.85) * app.screen.height * (0.005 + 0.003 * Math.sin(a * 4)),
+        age: 0,
+        life: 1.08 + 0.14 * Math.sin(a),
+        phase: a,
+        star: i % 3 === 0
+      });
+    }
+    if (particles.length > 80) particles.splice(0, particles.length - 80);
+  }
+
+  function drawSparkles(dt) {
+    if (!particles.length || !glints) return;
+    glints.clear();
+    if (state.reducedMotion) {
+      particles.length = 0;
+      return;
+    }
+    for (let i = particles.length - 1; i >= 0; --i) {
+      const p = particles[i];
+      const u = (p.age += dt) / p.life;
+      if (u >= 1) {
+        particles.splice(i, 1);
+        continue;
+      }
+      const x = p.x + 14 * Math.sin(p.phase + 3 * u);
+      const y = p.y - app.screen.height * u * 0.103;
+      const a = Math.sin(Math.PI * Math.sqrt(u));
+      const s = p.size * (0.7 + 0.3 * a);
+      glints.beginFill(0xffaf47, 0.13 * a).drawCircle(x, y, s * 1.8).endFill();
+      glints.beginFill(0xffce71, 0.34 * a).drawCircle(x, y, s).endFill();
+      if (p.star) {
+        const d = s * 0.27;
+        glints.beginFill(0xfff6cc, 0.98 * a).drawPolygon([
+          x, y - 2 * s, x + d, y - d, x + 1.5 * s, y,
+          x + d, y + d, x, y + 2 * s, x - d, y + d, x - 1.5 * s, y, x - d, y - d
+        ]).endFill();
+      }
+    }
+  }
+
+  function play(name, tap) {
+    if (!controller || !name) return;
+    controller.play(name);
+    if (tap || ['pet', 'happy', 'shy', 'welcome', 'wave', 'heart', 'joy'].includes(name)) {
+      spawnSparkles(name, name === 'pet' || name === 'wink' || name === 'tilt');
+    }
+  }
+
+  function fit(target) {
+    if (!app || !target) return;
+    const w = app.screen.width;
+    const h = app.screen.height;
+    const baseH = target.internalModel ? target.internalModel.height : (target.height || 800);
+    target.anchor.set(0.5, 0);
+    target.scale.set((h / baseH) * zoom);
+    target.position.set(w / 2, h * 0.036);
+  }
+
+  function fitModel() {
+    fit(model);
+    if (fade) fit(fade.outgoing);
+  }
+
+  function advanceCamera(dt) {
+    if (!controller) return;
+    const target = framing();
+    if (target === zoom && !zoomVelocity) return;
+    const step = Math.min(dt, 0.05);
+    const decay = Math.exp(-12 * step);
+    const delta = zoom - target;
+    const drift = (zoomVelocity + 12 * delta) * step;
+    zoom = target + (delta + drift) * decay;
+    zoomVelocity = (zoomVelocity - 12 * drift) * decay;
+    if (state.reducedMotion || (Math.abs(target - zoom) < 0.001 && Math.abs(zoomVelocity) < 0.01)) {
+      zoom = target;
+      zoomVelocity = 0;
+    }
+    fitModel();
+  }
+
+  function setPointer(x, y) {
+    if (!model || state.reducedMotion || state.mode === 'silent' || state.mood === 'focus') return;
+    if (controller) controller.setPointer(x, y);
+    if (fade && fade.controller) fade.controller.setPointer(x, y);
+  }
+
+  function dispose(target) {
+    if (!target) return;
+    if (target.parent) target.parent.removeChild(target);
+    target.destroy();
+  }
+
+  function finishFade() {
+    if (!fade) return;
+    model.alpha = 1;
+    model.filters = null;
+    model.filterArea = null;
+    fade.filter.destroy();
+    dispose(fade.outgoing);
+    fade = null;
+  }
+
+  function stepRig(target, ms) {
+    target.update(ms);
+    target.internalModel.update(target.deltaTime, target.elapsedTime);
+    target.deltaTime = 0;
+  }
+
+  function advance(ms) {
+    if (!model || state.reducedMotion) return;
+    frameTime += ms;
+    advanceCamera(ms / 1000);
+    drawSparkles(ms / 1000);
+    if (fade) {
+      const u = Math.min(1, (frameTime - fade.start) / 260);
+      const a = u * u * (3 - 2 * u);
+      if (u === 1) {
+        finishFade();
+      } else {
+        stepRig(fade.outgoing, ms);
+        const d = fade.outgoing.internalModel.coreModel.getModel().drawables;
+        for (let i = 0; i < d.count; ++i) {
+          if ([300, 305, 310].includes(d.drawOrders[i])) d.opacities[i] *= 1 - a;
+        }
+        model.alpha = fade.filter.alpha = a;
+      }
+    }
+    stepRig(model, ms);
+  }
+
+  function applyState(next) {
+    const prevEmotion = state.emotion;
+    state = Object.assign({}, state, next || {});
+    if (!model) return;
+    if (state.reducedMotion) {
+      finishFade();
+      drawSparkles(0);
+      stepRig(model, 16);
+      zoom = framing();
+      zoomVelocity = 0;
+      fitModel();
+    } else if (state.emotion !== prevEmotion && ['happy', 'shy'].includes(state.emotion)) {
+      spawnSparkles(state.emotion, true);
+    }
+  }
+
+  let loadId = 0;
+  async function switchStance(stanceKey, playAfter) {
+    const spec = STANCES[stanceKey];
+    if (!spec || !app) return;
+    if (stanceKey === currentStance && model && !fade) {
+      if (playAfter) play(playAfter, true);
+      return;
+    }
+    const request = ++loadId;
+    finishFade();
+    let incoming = null;
+    try {
+      incoming = await window.PIXI.live2d.Live2DModel.from(spec.url, {
+        autoInteract: false,
+        autoUpdate: false
+      });
+      if (request !== loadId) {
+        incoming.destroy();
+        return;
+      }
+      const nextMotion = Object.assign({}, spec.motion);
+      const outgoing = model;
+      const previous = controller;
+      const snap = previous && previous.snapshot ? previous.snapshot() : null;
+      const incomingController = window.EchoOriginal.bind(incoming, nextMotion, () => state, clock);
+      const crossfade = !!(outgoing && !state.reducedMotion);
+
+      if (crossfade) {
+        if (incomingController.hydrate && snap) incomingController.hydrate(snap);
+        fit(incoming);
+        stepRig(incoming, 16);
+        stepRig(incoming, 16);
+        const from = outgoing.internalModel.physics && outgoing.internalModel.physics._physicsRig && outgoing.internalModel.physics._physicsRig.particles;
+        const to = incoming.internalModel.physics && incoming.internalModel.physics._physicsRig && incoming.internalModel.physics._physicsRig.particles;
+        if (from && to && from.length === to.length) {
+          from.forEach((p, i) => {
+            for (const key of ['position', 'lastPosition', 'velocity', 'lastGravity', 'force']) {
+              if (p[key] && to[i][key]) Object.assign(to[i][key], p[key]);
+            }
+          });
+        }
+        const filter = new window.PIXI.filters.AlphaFilter(0);
+        filter.resolution = app.renderer.resolution;
+        incoming.filters = [filter];
+        incoming.filterArea = app.screen;
+        incoming.alpha = 0;
+        outgoing.alpha = 1;
+        fade = { outgoing, controller: previous, start: frameTime, filter };
+      } else if (outgoing) {
+        dispose(outgoing);
+      }
+
+      currentStance = stanceKey;
+      config.Motion = nextMotion;
+      model = incoming;
+      controller = incomingController;
+      app.stage.addChildAt(model, crossfade ? 1 : 0);
+      fitModel();
+      applyState(state);
+      if (playAfter) play(playAfter, true);
+      postParent({ type: 'stance', stance: currentStance });
+    } catch (err) {
+      if (incoming && incoming !== model) dispose(incoming);
+      postParent({ type: 'error', message: err && err.message ? err.message : String(err) });
+    }
+  }
+
+  async function boot() {
+    try {
+      if (window.location.protocol === 'file:') {
+        throw new Error('Live2D requires HTTP/HTTPS origin');
+      }
+      if (!window.PIXI || !window.PIXI.live2d || !window.PIXI.live2d.Live2DModel || !window.EchoOriginal) {
+        throw new Error('Live2D runtime scripts not available');
+      }
+      if (typeof window.PIXI.live2d.Live2DModel.registerTicker === 'function' && window.PIXI.Ticker) {
+        window.PIXI.live2d.Live2DModel.registerTicker(window.PIXI.Ticker);
+      }
+
+      app = new window.PIXI.Application({
+        resizeTo: window,
+        backgroundAlpha: 0,
+        transparent: true,
+        antialias: true,
+        autoDensity: true,
+        resolution: Math.min(window.devicePixelRatio || 1, 2)
+      });
+      document.body.appendChild(app.view);
+
+      model = await window.PIXI.live2d.Live2DModel.from(STANCES.folded.url, {
+        autoInteract: false,
+        autoUpdate: false
+      });
+      controller = window.EchoOriginal.bind(model, config.Motion, () => state, clock);
+      zoom = framing();
+      zoomVelocity = 0;
+      app.stage.addChildAt(model, 0);
+      fitModel();
+
+      glints = new window.PIXI.Graphics();
+      app.stage.addChild(glints);
+
+      app.renderer.on('resize', fitModel);
+      app.ticker.add(() => advance(app.ticker.deltaMS));
+      if (state.reducedMotion) stepRig(model, 16);
+
+      window.addEventListener('pointermove', (e) => {
+        const eyeLine = 0.036 + 0.092 * zoom;
+        setPointer((e.clientX / Math.max(1, innerWidth) - 0.5) * 2, (e.clientY / Math.max(1, innerHeight) - eyeLine) * 2);
+      });
+
+      let headTapIdx = 0;
+      let bodyTapIdx = 0;
+      let lastTap = -Infinity;
+      app.view.addEventListener('pointerdown', (e) => {
+        if (!model || !controller) return;
+        const rect = app.view.getBoundingClientRect();
+        const y = e.clientY - rect.top;
+        const chin = 0.036 + 0.14 * zoom;
+        const head = (y / Math.max(1, rect.height)) < chin;
+        let action = '';
+        if (head) {
+          const streak = frameTime - lastTap <= 6500;
+          lastTap = frameTime;
+          const variety = ['pet', 'pet', 'wink', 'pet', 'tilt'];
+          action = streak ? 'pet' : variety[headTapIdx++ % variety.length];
+        } else {
+          const gestures = config.Motion.folded
+            ? ['settle', 'joy', 'nod', 'shy']
+            : ['heart', 'wave', 'offerR', 'joy'];
+          action = gestures[bodyTapIdx++ % gestures.length];
+        }
+        play(action, true);
+        postParent({ type: 'tap', area: head ? 'head' : 'body', action, affection: controller.affection || 0 });
+      });
+
+      window.addEventListener('message', (event) => {
+        const msg = event.data;
+        if (!msg || msg.source !== 'echo-host') return;
+        if (msg.type === 'setState') {
+          applyState(msg.state);
+        } else if (msg.type === 'setPointer') {
+          setPointer(Number(msg.x) || 0, Number(msg.y) || 0);
+        } else if (msg.type === 'setFraming') {
+          config.Full = !!msg.full;
+          config.Medium = !config.Full && !!msg.medium;
+          if (state.reducedMotion) {
+            zoom = framing();
+            zoomVelocity = 0;
+            fitModel();
+          }
+        } else if (msg.type === 'setStance') {
+          switchStance(msg.stance, msg.playAfter);
+        } else if (msg.type === 'play') {
+          const armOnly = ['wave', 'heart', 'welcome', 'offerR', 'offerL'].includes(msg.action);
+          if (armOnly && currentStance !== 'relaxed') {
+            switchStance('relaxed', msg.action);
+          } else if (msg.action === 'settle' && currentStance !== 'folded') {
+            switchStance('folded', 'settle');
+          } else {
+            play(msg.action, true);
+          }
+        }
+      });
+
+      postParent({ type: 'ready', stance: currentStance });
+    } catch (err) {
+      postParent({ type: 'error', message: err && err.message ? err.message : String(err) });
+    }
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>
