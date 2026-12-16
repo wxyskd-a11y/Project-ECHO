@@ -58,7 +58,7 @@
             </h1>
             <p class="hero-subtitle">安静留在桌面一角，陪你把今天的事做完。</p>
             <p class="hero-lead">
-              从 Windows 桌面起步的本地陪伴助手。内置「暮色电台」与「信号站」双视图，融合专注计时、今日计划表、克制的主动陪伴、可选 OpenAI 兼容流式对话以及本地 Live2D / Echo Motion 舞台——开箱断网可用，你的记录和密钥只留在自己手里。
+              从 Windows 桌面起步的本地陪伴助手。内置「暮色电台」与「信号站」双视图，融合专注计时、今日计划表、M3 按角色隔离长期记忆、可选 OpenAI 流式对话、Live2D / Echo Motion 表情动作舞台以及可选 QQ · AstrBot 本地回环桥接——开箱断网可用，记录与密钥只留在你本机。
             </p>
 
             <div class="hero-cta">
@@ -162,20 +162,21 @@
                   <div class="quick-prompts" aria-label="快捷试玩指令">
                     <button type="button" class="prompt-chip" data-prompt="你好">你好</button>
                     <button type="button" class="prompt-chip" data-prompt="我在学循环">陪我学循环</button>
-                    <button type="button" class="prompt-chip" data-prompt="想休息一会儿">想休息一会儿</button>
                     <button type="button" class="prompt-chip" data-prompt="安排 20:30 复习循环 30分钟">安排 20:30 复习循环 30分钟</button>
+                    <button type="button" class="prompt-chip" data-prompt="记住 #偏好 喜欢晚上 9 点后专注">记住 #偏好 晚上专注</button>
+                    <button type="button" class="prompt-chip" data-prompt="查看记忆">查看记忆</button>
                     <button type="button" class="prompt-chip" data-prompt="专注 5">专注 5</button>
                   </div>
 
                   <form class="chat-composer" id="chat-form">
-                    <input type="text" id="chat-input" placeholder="给 Claude 写一条消息，或输入「专注 5」「取消」…" autocomplete="off">
+                    <input type="text" id="chat-input" placeholder="给 Claude 写一条消息，或输入「记住 …」「专注 5」「取消」…" autocomplete="off">
                     <button type="submit" class="send-btn" aria-label="发送消息">
                       <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 13V3m0 0L4 7m4-4 4 4"/></svg>
                     </button>
                   </form>
                   <div class="composer-hint">
                     <span>Enter 发送 · 网页端仅模拟本地规则</span>
-                    <span>支持：你好 / 专注 N / 安排 … / 取消</span>
+                    <span>支持：你好 / 专注 N / 安排 … / 记住 … / 查看记忆 / 取消</span>
                   </div>
                 </div>
 
@@ -280,21 +281,21 @@
             </article>
 
             <article class="feature-card">
-              <div class="feature-index">04 · PRIVACY FIRST</div>
-              <h3>边界清晰的数据策略</h3>
-              <p>聊天记录与草稿随关闭窗口清空，仅持久化角色 ID 与本地计划；不启用麦克风、不写入开机自启、不附带任何云端遥测服务。</p>
+              <div class="feature-index">04 · ECHO MEMORY</div>
+              <h3>M3 按角色隔离的长期记忆</h3>
+              <p>抽屉与对话指令均支持保存、搜索、标签、置顶、修改与删除记忆，默认按角色严格隔离并原子保存于本机；可随时开关 API 上下文注入，绝不落盘聊天流水或密钥。</p>
             </article>
 
             <article class="feature-card">
               <div class="feature-index">05 · ECHO MOTION</div>
-              <h3>动作差分与可选 Live2D 舞台</h3>
-              <p>支持 WebView2 + PixiJS 表情差分、双骨骼手臂逆向运动学，以及本地 Cubism 4/5 专用绑定，系统开启减少动态效果时自动静帧回退。</p>
+              <h3>表情联动与可选 Live2D 舞台</h3>
+              <p>支持 WebView2 + PixiJS 表情差分、双骨骼手臂 IK 与本地 Cubism 4/5 专用绑定，对话文本与互动轻点可自动联动 7 种表情与多组姿态，尊重系统减少动态效果设置。</p>
             </article>
 
             <article class="feature-card">
-              <div class="feature-index">06 · ZERO DEPS</div>
-              <h3>Windows 原生零依赖运行</h3>
-              <p>基于 Windows PowerShell 5.1 与 WPF 打造，无需安装 Python 或 Node.js 运行环境，下载解压双击 start.cmd 即可使用，并配备自动化测试。</p>
+              <div class="feature-index">06 · QQ &amp; ASTRBOT BRIDGE</div>
+              <h3>可选 QQ 与 AstrBot 本地回环桥接</h3>
+              <p>通过仅监听 127.0.0.1 的本地插件连接 AstrBot，支持私聊与群内 @机器人 共存联动、心跳租约保护的接管回复以及双向记忆同步，也提供无界面命令行后台模式。</p>
             </article>
           </div>
         </div>
@@ -376,8 +377,8 @@
             </div>
             <div class="roadmap-step is-done">
               <div class="roadmap-phase">STAGE 03 · 已落地</div>
-              <h4>Echo Memory 长期记忆</h4>
-              <p>主动保存/搜索/修改/置顶/删除、按角色严格隔离、本机原子持久化与可控 API 上下文注入。</p>
+              <h4>Echo Memory 与 QQ 本地桥接</h4>
+              <p>按角色严格隔离的长期记忆管理与可控上下文注入，以及可选 127.0.0.1 本地回环 AstrBot / QQ 双向联动适配器。</p>
             </div>
             <div class="roadmap-step">
               <div class="roadmap-phase">STAGE 04 – 06 · 持续演进</div>
@@ -437,8 +438,9 @@ git clone https://github.com/wxyskd-a11y/Project-ECHO.git
 cd Project-ECHO
 .\start.cmd
 
-<span class="code-comment"># 2. 开发验证（离线规则、WPF 与动作控制器测试）</span>
+<span class="code-comment"># 2. 开发验证（动作控制器、Python 桥接插件与 WPF 全量测试）</span>
 node tests/Motion.js
+python tests/BridgePlugin.py
 powershell -NoProfile -STA -ExecutionPolicy Bypass -File tests\Run.ps1</code></pre>
               </div>
 

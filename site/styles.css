@@ -752,6 +752,10 @@ input:focus-visible {
   letter-spacing: 0.04em;
 }
 
+.chat-msg span {
+  white-space: pre-line;
+}
+
 .quick-prompts {
   display: flex;
   flex-wrap: wrap;

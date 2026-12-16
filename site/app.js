@@ -417,10 +417,13 @@
     }
     planList?.querySelectorAll('.plan-item').forEach(bindPlanPlayButton);
 
-    // Chat log & local workflow rules
+    // Chat log & local workflow rules (including M3 Memory preview)
     const chatLog = document.getElementById('chat-log');
     const chatForm = document.getElementById('chat-form');
     const chatInput = document.getElementById('chat-input');
+    const demoMemories = [
+      { tag: '学习', content: '正在循序渐进练习 C 语言循环与指针' }
+    ];
 
     function appendMessage(role, text) {
       if (!chatLog) return;
@@ -491,6 +494,45 @@
         addPlanRow(timeStr, title, mins);
         appendMessage('claude', `已加入今日计划：${timeStr} ${title}（${mins} 分钟）。点击右侧 ▶ 可以立刻进入专注。`);
         return;
+      }
+
+      // 3b. M3 Memory commands: 查看记忆 / 记住 / 删除记忆
+      if (/^(?:查看|我的)?(?:长期)?记忆(?:列表)?[？?]?$/.test(text)) {
+        if (!demoMemories.length) {
+          appendMessage('claude', 'Claude 还没有保存长期记忆，试试输入「记住 #偏好 喜欢晚上 9 点后专注」。');
+        } else {
+          const lines = demoMemories.map((m, i) => `${i + 1}. ${m.tag ? `[${m.tag}] ` : ''}${m.content}`);
+          appendMessage('claude', `Claude 的长期记忆（共 ${demoMemories.length} 条，按角色隔离）：\n${lines.join('\n')}`);
+        }
+        return;
+      }
+
+      const memDel = text.match(/^(?:删除|忘掉)记忆\s*(?:第)?\s*(\d{1,2})\s*(?:条|项)?$/);
+      if (memDel) {
+        const idx = Number(memDel[1]) - 1;
+        if (idx >= 0 && idx < demoMemories.length) {
+          const [removed] = demoMemories.splice(idx, 1);
+          appendMessage('claude', `已从 Claude 的长期记忆中删除：「${removed.content}」。`);
+        } else {
+          appendMessage('claude', '没有找到对应序号的记忆，输入「查看记忆」可核对序号。');
+        }
+        return;
+      }
+
+      const memAdd = text.match(/^(?:请|帮我)?(?:记住|记一下|保存记忆)\s*[:：]?\s*(.+)$/);
+      if (memAdd) {
+        let body = memAdd[1].trim();
+        let tag = '';
+        const tagMatch = body.match(/^#([^\s#]{1,24})\s+(.+)$/);
+        if (tagMatch) {
+          tag = tagMatch[1];
+          body = tagMatch[2].trim();
+        }
+        if (body) {
+          demoMemories.unshift({ tag, content: body });
+          appendMessage('claude', `已记住${tag ? ` [${tag}]` : ''}：「${body}」（网页预览仅留在本次页面，桌面端按角色隔离保存于本机）。`);
+          return;
+        }
       }
 
       // 4. Local persona replies
