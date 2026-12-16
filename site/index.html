@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Project ECHO · 回响计划 — Windows 桌面个人陪伴助手</title>
+  <meta name="description" content="Project ECHO（回响计划）是一款从 Windows 桌面起步的个人陪伴助手。默认离线运行，内置暮色电台与信号站双视图、专注计时、今日计划表、可选模型流式对话与 Live2D 舞台。">
+  <meta property="og:title" content="Project ECHO · 回响计划">
+  <meta property="og:description" content="安静留在桌面一角，陪你把今天的事做完。默认离线运行的 Windows 桌面陪伴助手。">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/desktop.png">
+  <meta name="theme-color" content="#131210">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <canvas id="dust-canvas" aria-hidden="true"></canvas>
+  <div class="grain-overlay" aria-hidden="true"></div>
+
+  <div class="page-shell">
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="#top" class="brand" aria-label="Project ECHO 首页">
+          <img src="assets/emblem.svg" alt="" class="brand-mark" width="38" height="38">
+          <span class="brand-word">ECHO</span>
+          <span class="brand-sep" aria-hidden="true"></span>
+          <span class="brand-sub">暮色电台</span>
+        </a>
+
+        <nav class="nav-links" aria-label="主导航">
+          <a href="#preview">在线试玩</a>
+          <a href="#features">核心特性</a>
+          <a href="#architecture">模块架构</a>
+          <a href="#quickstart">快速上手</a>
+        </nav>
+
+        <div class="header-actions">
+          <a class="btn btn-ghost" href="https://github.com/wxyskd-a11y/Project-ECHO" target="_blank" rel="noopener noreferrer">
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+            GitHub
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main id="top">
+      <!-- Hero -->
+      <section class="hero">
+        <div class="container hero-grid">
+          <div>
+            <div class="eyebrow">
+              <span class="eyebrow-dot" aria-hidden="true"></span>
+              <span>Windows 桌面个人陪伴助手 · 默认离线 · 零第三方依赖</span>
+            </div>
+
+            <h1 class="hero-title">
+              回响计划 <span class="accent">Project ECHO</span>
+            </h1>
+            <p class="hero-subtitle">安静留在桌面一角，陪你把今天的事做完。</p>
+            <p class="hero-lead">
+              从 Windows 桌面起步的本地陪伴助手。内置「暮色电台」与「信号站」双视图，融合专注计时、今日计划表、克制的主动陪伴、可选 OpenAI 兼容流式对话以及本地 Live2D / Echo Motion 舞台——开箱断网可用，你的记录和密钥只留在自己手里。
+            </p>
+
+            <div class="hero-cta">
+              <a class="btn btn-primary" href="https://github.com/wxyskd-a11y/Project-ECHO/archive/refs/heads/main.zip" rel="noopener noreferrer">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 2v8m0 0 3-3m-3 3L5 7M2.5 12.5h11"/></svg>
+                下载最新版 ZIP
+              </a>
+              <a class="btn btn-secondary" href="#preview">在浏览器试玩暮色电台</a>
+              <a class="btn btn-ghost" href="https://github.com/wxyskd-a11y/Project-ECHO" target="_blank" rel="noopener noreferrer">查看源码</a>
+            </div>
+
+            <div class="hero-facts">
+              <div class="fact-item">
+                <strong>零依赖即启</strong>
+                <span>PowerShell 5.1 + WPF，双击 start.cmd</span>
+              </div>
+              <div class="fact-item">
+                <strong>默认完全离线</strong>
+                <span>聊天不落盘、无麦克风、无云端追踪</span>
+              </div>
+              <div class="fact-item">
+                <strong>模型与舞台可选</strong>
+                <span>OpenAI SSE 流式 + Cubism 4/5 绑定</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-stage">
+            <div class="whisper-slot">
+              <div class="arch-whisper is-visible" id="arch-whisper" aria-live="polite">今天想先完成哪件小事？</div>
+            </div>
+
+            <div class="arch-wrapper">
+              <svg class="arch-dial" id="arch-dial" viewBox="0 0 360 220" aria-hidden="true"></svg>
+              <div class="arch-frame" id="arch-frame" role="button" tabindex="0" aria-label="轻点 Claude 触发互动轻语">
+                <div class="arch-aura" aria-hidden="true"></div>
+                <img src="assets/claude.png" alt="Project ECHO 角色 Claude 立绘" class="arch-character">
+                <span class="arch-name">Claude</span>
+              </div>
+            </div>
+
+            <div class="mood-bar" role="group" aria-label="切换三档陪伴氛围">
+              <span class="mood-label">陪伴氛围</span>
+              <div class="mood-pills">
+                <button type="button" class="mood-pill" data-mood="silent">静默</button>
+                <button type="button" class="mood-pill is-active" data-mood="gentle">柔和</button>
+                <button type="button" class="mood-pill" data-mood="active">活跃</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Interactive Preview -->
+      <section class="section" id="preview">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <p class="section-kicker">Interactive Preview</p>
+              <h2 class="section-title">先听一段「暮色电台」</h2>
+              <p class="section-desc">
+                下方还原了 Project ECHO 的本地规则对话、今日计划指令与 25 分钟专注计时，你也可以一键切换到真实 Windows 桌面截图。
+              </p>
+            </div>
+          </div>
+
+          <div class="radio-window">
+            <div class="radio-topbar">
+              <div class="radio-brand">
+                <img src="assets/emblem.svg" alt="" width="26" height="26">
+                <strong>ECHO</strong>
+                <span>暮色电台 · 在线预览</span>
+              </div>
+              <div class="view-tabs" role="tablist" aria-label="切换预览视图">
+                <button type="button" class="view-tab is-active" role="tab" aria-selected="true" data-tab="sandbox">互动体验</button>
+                <button type="button" class="view-tab" role="tab" aria-selected="false" data-tab="screenshot">实机画面</button>
+              </div>
+            </div>
+
+            <!-- Interactive Sandbox Tab -->
+            <div class="radio-panel is-active" id="panel-sandbox" role="tabpanel">
+              <div class="sandbox-layout">
+                <div class="sandbox-chat">
+                  <div class="chat-meta">
+                    <span class="signal-tag"><span class="signal-wave" aria-hidden="true">~^~</span> Claude · 本地规则</span>
+                    <span id="live-date">--</span>
+                  </div>
+
+                  <div class="chat-welcome">
+                    <h3 id="time-greeting">晚上好。</h3>
+                    <p>今天，想从哪里聊起？</p>
+                  </div>
+
+                  <div class="chat-log" id="chat-log" aria-live="polite">
+                    <div class="chat-msg is-claude">
+                      <small>Claude</small>
+                      今天想先完成哪件小事？选好时间，剩下的交给我。
+                    </div>
+                  </div>
+
+                  <div class="quick-prompts" aria-label="快捷试玩指令">
+                    <button type="button" class="prompt-chip" data-prompt="你好">你好</button>
+                    <button type="button" class="prompt-chip" data-prompt="我在学循环">陪我学循环</button>
+                    <button type="button" class="prompt-chip" data-prompt="想休息一会儿">想休息一会儿</button>
+                    <button type="button" class="prompt-chip" data-prompt="安排 20:30 复习循环 30分钟">安排 20:30 复习循环 30分钟</button>
+                    <button type="button" class="prompt-chip" data-prompt="专注 5">专注 5</button>
+                  </div>
+
+                  <form class="chat-composer" id="chat-form">
+                    <input type="text" id="chat-input" placeholder="给 Claude 写一条消息，或输入「专注 5」「取消」…" autocomplete="off">
+                    <button type="submit" class="send-btn" aria-label="发送消息">
+                      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 13V3m0 0L4 7m4-4 4 4"/></svg>
+                    </button>
+                  </form>
+                  <div class="composer-hint">
+                    <span>Enter 发送 · 网页端仅模拟本地规则</span>
+                    <span>支持：你好 / 专注 N / 安排 … / 取消</span>
+                  </div>
+                </div>
+
+                <aside class="sandbox-side">
+                  <div class="focus-card">
+                    <div class="focus-head">
+                      <span id="focus-task-label">专注计时</span>
+                      <span class="state-badge" id="timer-badge">待机</span>
+                    </div>
+                    <div class="timer-display" id="timer-display">25:00</div>
+                    <div class="timer-track" aria-hidden="true">
+                      <div class="timer-progress" id="timer-progress"></div>
+                    </div>
+                    <div class="timer-controls">
+                      <button type="button" class="timer-step" id="timer-less" title="减少 5 分钟" aria-label="减少 5 分钟">−</button>
+                      <button type="button" class="timer-step" id="timer-more" title="增加 5 分钟" aria-label="增加 5 分钟">+</button>
+                      <button type="button" class="timer-main-btn" id="timer-toggle">开始专注</button>
+                      <button type="button" class="timer-reset-btn" id="timer-reset">结束</button>
+                    </div>
+                  </div>
+
+                  <div class="plan-card">
+                    <h4>
+                      <span>今日计划表预览</span>
+                      <span style="font-family: var(--font-mono); font-size: 11px; color: var(--muted);">点击 ▶ 联动计时</span>
+                    </h4>
+                    <ul class="plan-list" id="plan-list">
+                      <li class="plan-item" data-minutes="25" data-title="通读 Project ECHO 文档">
+                        <span><em class="plan-time">19:30</em>通读 ECHO 架构文档 · 25m</span>
+                        <button type="button" class="plan-play" aria-label="开始该计划专注">▶ 25m</button>
+                      </li>
+                      <li class="plan-item" data-minutes="15" data-title="整理今日代码笔记">
+                        <span><em class="plan-time">21:00</em>整理今日代码笔记 · 15m</span>
+                        <button type="button" class="plan-play" aria-label="开始该计划专注">▶ 15m</button>
+                      </li>
+                    </ul>
+                  </div>
+                </aside>
+              </div>
+            </div>
+
+            <!-- Real Screenshot Tab -->
+            <div class="radio-panel" id="panel-screenshot" role="tabpanel">
+              <div class="screenshot-panel">
+                <div class="screenshot-frame">
+                  <img src="assets/desktop.png" alt="Project ECHO Windows 桌面端「暮色电台」界面截图">
+                </div>
+                <div class="screenshot-caption">
+                  <div class="caption-chip">
+                    <strong>暮色电台主视图</strong>
+                    <span>暖金浮尘、多会话切换、流式回复与复制重试。</span>
+                  </div>
+                  <div class="caption-chip">
+                    <strong>信号站紧凑视图</strong>
+                    <span>一键切回桌面角落悬浮窗，共用计时与视讯状态。</span>
+                  </div>
+                  <div class="caption-chip">
+                    <strong>拱门角色舞台</strong>
+                    <span>支持立绘、麦田视讯、WebGL 差分与 Cubism 4/5。</span>
+                  </div>
+                  <div class="caption-chip">
+                    <strong>专注与计划联动</strong>
+                    <span>倒计时结束自动勾选计划、恢复窗口并响起提示音。</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Features -->
+      <section class="section" id="features">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <p class="section-kicker">Core Design</p>
+              <h2 class="section-title">克制、离线优先的桌面陪伴设计</h2>
+              <p class="section-desc">
+                不强求联网，不喧宾夺主，把每一项能力都拆成清晰可控的本地模块。
+              </p>
+            </div>
+          </div>
+
+          <div class="features-grid">
+            <article class="feature-card">
+              <div class="feature-index">01 · DUAL VIEW</div>
+              <h3>暮色电台 &amp; 信号站双视图</h3>
+              <p>需要聊一聊或拆解任务时留在「暮色电台」；专注干活时一键切去「信号站」紧凑悬浮窗，视频画面与倒计时全程同步不中断。</p>
+            </article>
+
+            <article class="feature-card">
+              <div class="feature-index">02 · PLANNER &amp; PRESENCE</div>
+              <h3>今日计划表与克制的主动陪伴</h3>
+              <p>直接输入「安排 20:30 复习循环 30分钟」建立日程，点击 ▶ 即按任务时长开始专注；提供静默 / 柔和 / 活跃三档与默认 23:30–07:30 免打扰，绝不连续刷屏。</p>
+            </article>
+
+            <article class="feature-card">
+              <div class="feature-index">03 · OPTIONAL LLM</div>
+              <h3>默认离线，按需接通任意模型</h3>
+              <p>无需联网也能用本地规则与计时；接入任意 OpenAI 兼容接口即可获得 SSE 流式逐字输出与多套预设切换，密钥仅留当前进程内存，绝不写盘。</p>
+            </article>
+
+            <article class="feature-card">
+              <div class="feature-index">04 · PRIVACY FIRST</div>
+              <h3>边界清晰的数据策略</h3>
+              <p>聊天记录与草稿随关闭窗口清空，仅持久化角色 ID 与本地计划；不启用麦克风、不写入开机自启、不附带任何云端遥测服务。</p>
+            </article>
+
+            <article class="feature-card">
+              <div class="feature-index">05 · ECHO MOTION</div>
+              <h3>动作差分与可选 Live2D 舞台</h3>
+              <p>支持 WebView2 + PixiJS 表情差分、双骨骼手臂逆向运动学，以及本地 Cubism 4/5 专用绑定，系统开启减少动态效果时自动静帧回退。</p>
+            </article>
+
+            <article class="feature-card">
+              <div class="feature-index">06 · ZERO DEPS</div>
+              <h3>Windows 原生零依赖运行</h3>
+              <p>基于 Windows PowerShell 5.1 与 WPF 打造，无需安装 Python 或 Node.js 运行环境，下载解压双击 start.cmd 即可使用，并配备自动化测试。</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Architecture & Roadmap -->
+      <section class="section" id="architecture">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <p class="section-kicker">Architecture &amp; Roadmap</p>
+              <h2 class="section-title">七大模块分离与六阶段演进</h2>
+              <p class="section-desc">
+                界面不直接改写核心状态，先在单进程里把桌面、角色与核心逻辑解耦，再向记忆、语音、移动端与实体设备延展。
+              </p>
+            </div>
+          </div>
+
+          <div class="arch-modules">
+            <div class="module-box">
+              <div class="module-top">
+                <strong>Echo Desktop</strong>
+                <span class="module-tag">已接通</span>
+              </div>
+              <p>Windows WPF 悬浮窗、暮色电台与信号站视图切换、系统提示音与本地 Live2D 舞台宿主。</p>
+            </div>
+            <div class="module-box">
+              <div class="module-top">
+                <strong>Echo Core</strong>
+                <span class="module-tag">已接通</span>
+              </div>
+              <p>本地规则、事件路由（start / message / tick / due）、专注状态机、计划表与可选模型流式回复。</p>
+            </div>
+            <div class="module-box">
+              <div class="module-top">
+                <strong>Echo Persona</strong>
+                <span class="module-tag">已接通</span>
+              </div>
+              <p>角色配置清单、立绘完整性校验与本地角色偏好读写，支持热扩展更多陪伴角色。</p>
+            </div>
+            <div class="module-box">
+              <div class="module-top">
+                <strong>Echo Memory</strong>
+                <span class="module-tag">M3 已接通</span>
+              </div>
+              <p>用户主动保存、搜索、修改、置顶与删除的长期记忆，默认按角色严格隔离并支持可选模型上下文注入。</p>
+            </div>
+          </div>
+
+          <div class="arch-planned">
+            <div class="module-box is-planned">
+              <div class="module-top">
+                <strong>Echo Voice</strong>
+                <span class="module-tag">规划中</span>
+              </div>
+              <p>可选语音合成与按键说话，支持随时中断，默认关闭麦克风。</p>
+            </div>
+            <div class="module-box is-planned">
+              <div class="module-top">
+                <strong>Echo Mobile</strong>
+                <span class="module-tag">规划中</span>
+              </div>
+              <p>手机端安全配对、撤销授权与跨端消息同步，复用核心事件。</p>
+            </div>
+            <div class="module-box is-planned">
+              <div class="module-top">
+                <strong>Echo Robotics</strong>
+                <span class="module-tag">远期</span>
+              </div>
+              <p>先用模拟设备验证表情与状态同步，再接入实体陪伴硬件。</p>
+            </div>
+          </div>
+
+          <div class="roadmap-list">
+            <div class="roadmap-step is-done">
+              <div class="roadmap-phase">STAGE 01 – 02 · 已落地</div>
+              <h4>核心三模块、模型流式与 Echo Motion</h4>
+              <p>断网可运行、双视图同步计时、OpenAI SSE 流式输出、今日计划表、主动陪伴与 Cubism 舞台。</p>
+            </div>
+            <div class="roadmap-step is-done">
+              <div class="roadmap-phase">STAGE 03 · 已落地</div>
+              <h4>Echo Memory 长期记忆</h4>
+              <p>主动保存/搜索/修改/置顶/删除、按角色严格隔离、本机原子持久化与可控 API 上下文注入。</p>
+            </div>
+            <div class="roadmap-step">
+              <div class="roadmap-phase">STAGE 04 – 06 · 持续演进</div>
+              <h4>Voice → Mobile → Robotics</h4>
+              <p>不建立空壳实现，按验收条件逐阶段推进语音、移动端与实体陪伴设备。</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Quick Start -->
+      <section class="section" id="quickstart">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <p class="section-kicker">Quick Start</p>
+              <h2 class="section-title">三步在 Windows 桌面启动 ECHO</h2>
+              <p class="section-desc">
+                需要 Windows 10 / 11（自带 PowerShell 5.1 与 WPF），无需安装任何第三方运行库。
+              </p>
+            </div>
+          </div>
+
+          <div class="quickstart-grid">
+            <div class="steps-stack">
+              <div class="step-card">
+                <div class="step-num">1</div>
+                <div>
+                  <h3>下载或克隆仓库</h3>
+                  <p>从 GitHub 直接下载完整 ZIP 压缩包并解压，或使用 Git 克隆到本地目录。</p>
+                </div>
+              </div>
+              <div class="step-card">
+                <div class="step-num">2</div>
+                <div>
+                  <h3>双击 start.cmd 启动</h3>
+                  <p>默认直接进入「暮色电台」。输入「你好」「专注 25」即可离线体验，顶部可随时打开「模型设置」接入你自己的 API。</p>
+                </div>
+              </div>
+              <div class="step-card">
+                <div class="step-num">3</div>
+                <div>
+                  <h3>可选：配置个人素材与运行测试</h3>
+                  <p>可将私人立绘或 Cubism 模型放入本地 runtime/ 目录（默认被 .gitignore 保护，不入库）；开发修改后可一键运行自动化校验。</p>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div class="code-panel">
+                <div class="code-bar">
+                  <span>PowerShell · 快速启动与测试</span>
+                  <button type="button" class="copy-btn" data-copy="git clone https://github.com/wxyskd-a11y/Project-ECHO.git&#10;cd Project-ECHO&#10;.\start.cmd">复制启动命令</button>
+                </div>
+                <pre><code><span class="code-comment"># 1. 克隆并启动 Project ECHO</span>
+git clone https://github.com/wxyskd-a11y/Project-ECHO.git
+cd Project-ECHO
+.\start.cmd
+
+<span class="code-comment"># 2. 开发验证（离线规则、WPF 与动作控制器测试）</span>
+node tests/Motion.js
+powershell -NoProfile -STA -ExecutionPolicy Bypass -File tests\Run.ps1</code></pre>
+              </div>
+
+              <div class="doc-links">
+                <a class="btn btn-secondary" href="https://github.com/wxyskd-a11y/Project-ECHO/blob/main/docs/architecture.md" target="_blank" rel="noopener noreferrer">架构与实施顺序</a>
+                <a class="btn btn-secondary" href="https://github.com/wxyskd-a11y/Project-ECHO/blob/main/docs/spec.md" target="_blank" rel="noopener noreferrer">运行与测试规范</a>
+                <a class="btn btn-ghost" href="https://github.com/wxyskd-a11y/Project-ECHO/actions" target="_blank" rel="noopener noreferrer">GitHub Actions 测试状态</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div class="brand">
+          <img src="assets/emblem.svg" alt="" width="24" height="24">
+          <span>Project ECHO · 回响计划</span>
+        </div>
+        <div class="footer-links">
+          <a href="https://github.com/wxyskd-a11y/Project-ECHO" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
+          <a href="https://github.com/wxyskd-a11y/Project-ECHO/issues" target="_blank" rel="noopener noreferrer">反馈建议</a>
+          <span>纯静态呈现 · 无追踪脚本</span>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -9,3 +9,5 @@ runtime/
 .idea/
 !assets/claude.png
 !docs/desktop.png
+!site/assets/claude.png
+!site/assets/desktop.png
