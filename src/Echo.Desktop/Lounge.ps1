@@ -237,6 +237,7 @@ function Open-Sessions {
         [void]$panel.Children.Add($b)
     }
     (Get-DeskPart PlanShelf).Visibility='Collapsed'
+    (Get-DeskPart MemoryShelf).Visibility='Collapsed'
     (Get-DeskPart Shelf).Visibility='Visible'
 }
 function Send-Draft {

@@ -58,6 +58,65 @@
   var app = null;
   var model = null;
   var mouthPhase = 0;
+  let manual = false, frameTime = 0, fade = null, glints;
+  const particles = [];
+  const isOriginal = c => c.EchoClaude && c.Original;
+  const isRich = () => isOriginal(config) && config.Motion?.rich;
+  const clock = () => frameTime;
+
+  function bindController(target, c) {
+    if (!c.EchoClaude) return null;
+    if (c.Original) return EchoOriginal.bind(target, c.Motion || {}, () => state, clock);
+    return driver().bind(target, c.Motion || {}, () => state);
+  }
+
+  function spawnSparkles(name, head = false) {
+    if (!isRich() || state.reducedMotion || !glints) return;
+    const pet = name === 'pet';
+    const count = pet ? 10 + 4 * controller.affection : 7;
+    const seed = frameTime * .013 + particles.length;
+    const unit = app.screen.height * zoom;
+    const radius = Math.min(.4 * app.screen.width, unit * (head ? .101 : .16));
+    const cy = app.screen.height * .036 + unit * (head ? .081 : .23);
+    for (let i = 0; i < count; ++i) {
+      const a = seed + i * 2.4;
+      const r = radius * (.76 + .24 * Math.sin(i * 7.8));
+      particles.push({ x: app.screen.width / 2 + r * Math.cos(a), y: cy + .7 * r * Math.sin(a),
+        size: (pet ? 1.2 : .85) * app.screen.height * (.005 + .003 * Math.sin(a * 4)),
+        age: 0, life: 1.08 + .14 * Math.sin(a), phase: a, star: i % 3 === 0 });
+    }
+    if (particles.length > 80) particles.splice(0, particles.length - 80);
+  }
+
+  function drawSparkles(dt) {
+    if (!particles.length) return;
+    glints.clear();
+    if (state.reducedMotion || !isRich()) { particles.length = 0; return; }
+    for (let i = particles.length - 1; i >= 0; --i) {
+      const p = particles[i];
+      const u = (p.age += dt) / p.life;
+      if (u >= 1) { particles.splice(i, 1); continue; }
+      const x = p.x + 14 * Math.sin(p.phase + 3 * u);
+      const y = p.y - app.screen.height * u * .103;
+      const a = Math.sin(Math.PI * Math.sqrt(u));
+      const s = p.size * (.7 + .3 * a);
+      glints.beginFill(0xffaf47, .13 * a).drawCircle(x, y, s * 1.8).endFill();
+      glints.beginFill(0xffce71, .34 * a).drawCircle(x, y, s).endFill();
+      if (p.star) {
+        const d = s * .27;
+        glints.beginFill(0xfff6cc, .98 * a).drawPolygon([x,y-2*s, x+d,y-d, x+1.5*s,y,
+          x+d,y+d, x,y+2*s, x-d,y+d, x-1.5*s,y, x-d,y-d]).endFill();
+      }
+    }
+  }
+
+  function play(name, tap = false) {
+    if (!controller) return;
+    controller.play(name);
+    if (tap || ['pet','happy','shy','welcome','wave','heart','joy'].includes(name)) {
+      spawnSparkles(name, name === 'pet' || name === 'wink' || name === 'tilt');
+    }
+  }
 
   var zoom = 1, zoomVelocity = 0;
   function driver() {
@@ -90,6 +149,11 @@
   }
 
   function fitModel() {
+    fit(model);
+    if (fade) fit(fade.outgoing);
+  }
+
+  function fit(model) {
     if (!app || !model) return;
     var w = app.screen.width;
     var h = app.screen.height;
@@ -109,13 +173,23 @@
   }
 
   function applyState(next) {
+    const previousEmotion = state.emotion;
     var prevMode = state.mode;
     var prevMood = state.mood;
     state = Object.assign({}, state, next || {});
     if (!model) return;
     if (controller) {
-      model.autoUpdate = !state.reducedMotion;
-      if (state.reducedMotion) model.update(16);
+      model.autoUpdate = !manual && !isOriginal(config) && !state.reducedMotion;
+      if (state.reducedMotion) {
+        finishFade();
+        drawSparkles(0);
+        model.update(16);
+        zoom = framing();
+        zoomVelocity = 0;
+        fitModel();
+      } else if (state.emotion !== previousEmotion && ['happy','shy'].includes(state.emotion)) {
+        spawnSparkles(state.emotion, true);
+      }
       return;
     }
 
@@ -154,21 +228,22 @@
       var modelUrl = options && options.modelUrl;
       if (!modelUrl) throw new Error('Missing modelUrl');
 
+      manual = !!options.manual;
       app = new window.PIXI.Application({
-        resizeTo: window,
+        ...(manual ? {width: 720, height: 810, autoStart: false, preserveDrawingBuffer: true} : {resizeTo: window}),
         backgroundAlpha: 0,
         transparent: true,
         antialias: true,
         autoDensity: true,
-        resolution: Math.min(window.devicePixelRatio || 1, 2)
+        resolution: manual ? 1 : Math.min(window.devicePixelRatio || 1, 2)
       });
       document.body.appendChild(app.view);
       if (options.wallpaperUrl) window.echoStage.setWallpaper(options.wallpaperUrl);
 
       model = await window.PIXI.live2d.Live2DModel.from(modelUrl, {
-        autoInteract: false
+        autoInteract: false, autoUpdate: !manual && !isOriginal(config)
       });
-      controller = config.EchoClaude ? driver().bind(model, config.Motion || {}, () => state) : null;
+      controller = bindController(model, config);
       zoom = framing();
       zoomVelocity = 0;
       app.stage.addChildAt(model,0);
@@ -178,8 +253,10 @@
       const flower = new PIXI.Graphics();
       flower.visible = false;
       app.stage.addChild(flower);
-      app.ticker.add(() => {
-        advanceCamera(app.ticker.deltaMS / 1000);
+      glints = new PIXI.Graphics();
+      app.stage.addChild(glints);
+      if (!manual) app.ticker.add(() => {
+        advance(app.ticker.deltaMS);
         if (config.Original) {
           flower.visible = false;
         } else if (flower.visible || (controller && controller.bloomTime)) {
@@ -188,12 +265,12 @@
       });
 
       window.addEventListener('pointermove', function (e) {
-        if (!model || state.reducedMotion) return;
+        if (!model || manual || state.reducedMotion) return;
         if (state.mode === 'silent' || state.mood === 'focus') return;
         if (controller) {
           const eyeLine = config.Original ? 0.036 + 0.092 * zoom
             : config.Portrait ? 0.122 * zoom : config.Full ? 0.13 : 0.24;
-          controller.setPointer((e.clientX / innerWidth - 0.5)*2, (e.clientY / innerHeight - eyeLine)*2);
+          setPointer((e.clientX / innerWidth - 0.5)*2, (e.clientY / innerHeight - eyeLine)*2);
           return;
         }
         try { model.focus(e.clientX, e.clientY); } catch (_) {}
@@ -202,6 +279,7 @@
       var headTapSeq = ['tuck', 'wave', 'bloom'];
       var bodyTapSeq = ['heart', 'wave', 'stretch'];
       var headTapIdx = 0, bodyTapIdx = 0;
+      let lastTap = -Infinity;
       app.view.addEventListener('pointerdown', function (e) {
         if (!model) return;
         var rect = app.view.getBoundingClientRect();
@@ -211,6 +289,19 @@
           const chin = config.Original ? 0.036 + 0.14 * zoom
             : config.Portrait ? 0.18 * zoom : config.Full ? 0.18 : 0.34;
           const head = y / rect.height < chin;
+          if (isRich()) {
+            if (head) {
+              const streak = frameTime - lastTap <= 6500;
+              lastTap = frameTime;
+              const variety = ['pet','pet','wink','pet','tilt'];
+              play(streak ? 'pet' : variety[headTapIdx++ % variety.length], true);
+            } else {
+              const gestures = config.Motion.folded ? ['settle','joy','nod','shy'] : ['heart','wave','offerR','joy'];
+              play(gestures[bodyTapIdx++ % gestures.length], true);
+            }
+            postHost({type:'tap',area:head ? 'head' : 'body'});
+            return;
+          }
           const sequence = config.Original
             ? (head ? ['tilt', 'wink', 'listen'] : ['nod', 'stretch', 'shake'])
             : (head ? headTapSeq : bodyTapSeq);
@@ -262,10 +353,65 @@
     }
   }
 
+  function setPointer(x, y) {
+    controller?.setPointer(x, y);
+    fade?.controller.setPointer(x, y);
+  }
+
+  function dispose(target) {
+    if (target.parent) target.parent.removeChild(target);
+    target.destroy();
+  }
+
+  function finishFade() {
+    if (!fade) return;
+    model.alpha = 1;
+    model.filters = null;
+    model.filterArea = null;
+    fade.filter.destroy();
+    dispose(fade.outgoing);
+    fade = null;
+  }
+
+  // Live2DModel.update only queues time. Flush it before compositing so
+  // each rig (including its native physics) advances exactly once per step.
+  function stepRig(target, ms) {
+    target.update(ms);
+    target.internalModel.update(target.deltaTime, target.elapsedTime);
+    target.deltaTime = 0;
+  }
+
+  function advance(ms) {
+    if (!model || state.reducedMotion) return;
+    frameTime += ms;
+    advanceCamera(ms / 1000);
+    drawSparkles(ms / 1000);
+    if (!isOriginal(config)) return;
+    if (fade) {
+      const u = Math.min(1, (frameTime - fade.start) / 260);
+      const a = u * u * (3 - 2 * u);
+      if (u === 1) finishFade();
+      else {
+        stepRig(fade.outgoing, ms);
+        // Retire uncovered sleeve pixels too. The shared base stays opaque.
+        if (isRich()) {
+          const d = fade.outgoing.internalModel.coreModel.getModel().drawables;
+          for (let i = 0; i < d.count; ++i) {
+            if ([300,305,310].includes(d.drawOrders[i])) d.opacities[i] *= 1 - a;
+          }
+        }
+        model.alpha = fade.filter.alpha = a;
+      }
+    }
+    stepRig(model, ms);
+  }
+
   let loadId = 0;
   let pendingConfig;
   async function loadModel(modelUrl, nextConfig) {
     const request = ++loadId;
+    finishFade();
+    let incoming;
     try {
       if (!app) {
         return init({ modelUrl: modelUrl, config: nextConfig || config, initialState: state });
@@ -273,28 +419,59 @@
       // Keep the current pose on screen while loading. Only the latest
       // selection can become active, even if two requests finish out of order.
       pendingConfig = Object.assign({}, nextConfig || config);
-      const incoming = await window.PIXI.live2d.Live2DModel.from(modelUrl, {
-        autoInteract: false
+      incoming = await window.PIXI.live2d.Live2DModel.from(modelUrl, {
+        autoInteract: false, autoUpdate: false
       });
       if (request !== loadId) {
         incoming.destroy();
         return;
       }
-      if (model) {
-        app.stage.removeChild(model);
-        model.destroy();
-      }
+      const outgoing = model;
+      const crossfade = outgoing && isOriginal(config) && isOriginal(pendingConfig) && !state.reducedMotion;
+      const snap = controller?.snapshot?.();
+      const previous = controller;
+      const incomingController = pendingConfig.Original ? bindController(incoming, pendingConfig) : null;
+      if (crossfade) {
+        incomingController.hydrate?.(snap);
+        fit(incoming);
+        stepRig(incoming, 16);
+        stepRig(incoming, 16);
+        // Copy particle vectors by value so shared hair/eye chains continue
+        // with their previous velocity. The two rigs have distinct inputs.
+        const from = outgoing.internalModel.physics?._physicsRig?.particles;
+        const to = incoming.internalModel.physics?._physicsRig?.particles;
+        if (from && from.length === to?.length) {
+          from.forEach((p, i) => {
+            for (const key of ['position','lastPosition','velocity','lastGravity','force']) {
+              if (p[key] && to[i][key]) Object.assign(to[i][key], p[key]);
+            }
+          });
+        }
+        // Cubism bypasses Pixi worldAlpha. Apply alpha once to the
+        // composited layer, never separately to its overlapping meshes.
+        const filter = new PIXI.filters.AlphaFilter(0);
+        filter.resolution = app.renderer.resolution;
+        incoming.filters = [filter];
+        incoming.filterArea = app.screen;
+        incoming.alpha = 0;
+        outgoing.alpha = 1;
+        fade = { outgoing, controller: previous, start: frameTime, filter };
+      } else if (outgoing) dispose(outgoing);
       model = incoming;
       config = pendingConfig;
       pendingConfig = null;
-      controller = config.EchoClaude ? driver().bind(model, config.Motion || {}, () => state) : null;
-      zoom = framing();
-      zoomVelocity = 0;
-      app.stage.addChildAt(model,0);
+      controller = config.Original ? incomingController : bindController(model, config);
+      if (!crossfade) {
+        zoom = framing();
+        zoomVelocity = 0;
+      }
+      if (!controller) model.autoUpdate = !manual;
+      app.stage.addChildAt(model, crossfade ? 1 : 0);
       fitModel();
       applyState(state);
       postHost({ type: 'ready' });
     } catch (err) {
+      if (incoming && incoming !== model) dispose(incoming);
       if (request !== loadId) return;
       pendingConfig = null;
       postHost({ type: 'error', message: err && err.message ? err.message : String(err) });
@@ -308,7 +485,14 @@
     setWallpaper: url => {
       document.body.style.background = url ? 'center / cover no-repeat url(' + JSON.stringify(url) + ')' : '';
     },
-    setPointer: (x,y) => controller && controller.setPointer(x,y),
+    setPointer,
+    // Fixed-step studio capture uses the same stage and controller as live playback.
+    renderFrame(ms) {
+      if (!manual || !model) throw Error('Stage is not ready for manual capture');
+      advance(ms);
+      app.render();
+      return { view: app.view, alpha: model.alpha, affection: controller.affection, zoom };
+    },
     setFraming: (full, medium = false) => {
       if (pendingConfig) {
         pendingConfig.Full = full;
@@ -322,7 +506,7 @@
         fitModel();
       }
     },
-    play: name => controller && controller.play(name),
+    play,
     setState: applyState
   };
   postHost({ type: 'boot' });

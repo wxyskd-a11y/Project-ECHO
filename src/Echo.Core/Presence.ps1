@@ -1,6 +1,19 @@
 ﻿# Companion presence state, action differentials, and local Live2D/media asset discovery. No WPF dependency.
 Set-StrictMode -Version Latest
 
+function Get-EchoTextEmotion([string]$Text='', [string]$Mood='ready') {
+    if ($Mood -eq 'focus') { return 'focus' }
+    if ($Mood -eq 'happy') { return 'happy' }
+    if ([string]::IsNullOrWhiteSpace($Text)) { return '' }
+    if ($Text -match '居然|竟然|真的吗|不会吧|天哪|没想到|诶|咦|哇|？！|！？|\b(wow|whoa)\b|\breally\?') { return 'surprised' }
+    if ($Text -match '害羞|不好意思|脸红|摸头|发带|夸我|谢谢你|多谢|喜欢你|乖|红了脸|\b(blush|shy|thank you)\b') { return 'shy' }
+    if ($Text -match '哼|气鼓鼓|不准|讨厌|生气|别熬夜|快去睡|不行哦|\b(hmph|angry)\b') { return 'angry' }
+    if ($Text -match '辛苦|难过|抱歉|对不起|抱抱|委屈|累了|失落|叹气|别太勉强|难受|歇一会儿|\b(sorry|tired|sad)\b') { return 'sad' }
+    if ($Text -match '开心|太棒|太好了|恭喜|加油|哈哈|嘿嘿|嘻嘻|太厉害|完成|真棒|耶|庆祝|\b(happy|awesome|great|yay)\b') { return 'happy' }
+    # Greetings and all remaining conversational text share the gentle smile.
+    return 'smile'
+}
+
 function Get-EchoPresenceProfile {
     param(
         [string]$Mode='gentle',

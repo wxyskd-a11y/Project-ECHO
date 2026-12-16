@@ -51,6 +51,7 @@
  </Grid>
  <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0">
   <Button Name="PlanToggle" ToolTip="今日计划表与主动陪伴"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M0 3H3 M6 3H15 M0 8H3 M6 8H15 M0 13H3 M6 13H15"/><TextBlock Name="PlanToggleText" Margin="8,0,0,0" Text="计划"/></StackPanel></Button>
+  <Button Name="MemoryToggle" ToolTip="长期记忆（按角色隔离）"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M2 1H12V14L7 10.8L2 14Z"/><TextBlock Name="MemoryToggleText" Margin="8,0,0,0" Text="记忆"/></StackPanel></Button>
   <Button Name="ModelSettings" ToolTip="配置对话服务、地址、密钥和模型"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M0 4H4 M9 4H17 M0 12H10 M15 12H17 M4 2H9V6H4Z M10 10H15V14H10Z"/><TextBlock Margin="8,0,0,0">模型设置</TextBlock></StackPanel></Button>
   <Button Name="History" ToolTip="本次打开的对话"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M1 6 A7 7 0 1 1 2 12 M1 1V6H6 M8 4V9L11 11"/><TextBlock Margin="8,0,0,0" Text="会话"/></StackPanel></Button>
   <Button Name="New" ToolTip="新建对话"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M0 7H14 M7 0V14"/><TextBlock Margin="8,0,0,0" Text="新对话"/></StackPanel></Button>
@@ -189,6 +190,56 @@
     <TextBlock Name="PlanEmpty" Foreground="#9B8A77" FontSize="12" LineHeight="20" TextWrapping="Wrap" VerticalAlignment="Top" Margin="6,8,6,0" Text="还没有今日计划。可在上方添加，或直接输入「安排 20:30 写代码 30分钟」。"/>
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
      <StackPanel Name="PlanItems"/>
+    </ScrollViewer>
+   </Grid>
+  </DockPanel>
+ </Border>
+ <Border Name="MemoryShelf" Grid.Row="1" Grid.RowSpan="2" Width="356" HorizontalAlignment="Left" Background="#FF181511" BorderBrush="{StaticResource Rule}" BorderThickness="0,0,1,0" Visibility="Collapsed">
+  <DockPanel Margin="16,10,16,16">
+   <Grid DockPanel.Dock="Top" Height="42">
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+     <TextBlock Text="长期记忆" Foreground="{StaticResource Gold}" FontFamily="{StaticResource Reading}" FontSize="17" VerticalAlignment="Center"/>
+     <TextBlock Name="MemoryStats" Foreground="{StaticResource Faded}" FontSize="12" Margin="10,2,0,0" VerticalAlignment="Center"/>
+    </StackPanel>
+    <Button Name="DismissMemory" HorizontalAlignment="Right" Content="×" FontSize="18" Padding="8,2" Foreground="{StaticResource Faded}" ToolTip="关闭长期记忆"/>
+   </Grid>
+   <Border DockPanel.Dock="Top" Background="#1D1813" BorderBrush="#47382B" BorderThickness="1" CornerRadius="7" Height="30" Margin="0,2,0,8">
+    <Grid>
+     <TextBlock Name="MemorySearchHint" Text="搜索当前角色的记忆内容或标签…" Foreground="#7D6C5A" FontSize="11.5" VerticalAlignment="Center" Margin="9,0,0,0" IsHitTestVisible="False"/>
+     <TextBox Name="MemorySearch" MaxLength="80" Background="Transparent" Foreground="{StaticResource Paper}" CaretBrush="{StaticResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" Padding="7,0" FontSize="12"/>
+    </Grid>
+   </Border>
+   <Border DockPanel.Dock="Top" Background="#231D18" BorderBrush="#4C3D2E" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,10">
+    <StackPanel>
+     <Grid MinHeight="38">
+      <TextBlock Name="MemoryContentHint" Text="添加一条长期记忆，如：我正在复习 C 语言指针" Foreground="#8E7B67" FontSize="12" VerticalAlignment="Top" Margin="6,5,0,0" IsHitTestVisible="False"/>
+      <TextBox Name="MemoryContent" MaxLength="300" TextWrapping="Wrap" MaxHeight="76" VerticalScrollBarVisibility="Auto" Background="Transparent" Foreground="{StaticResource Paper}" CaretBrush="{StaticResource Gold}" BorderThickness="0" Padding="4,4" FontSize="12.5"/>
+     </Grid>
+     <Border Height="1" Background="#3B2F24" Margin="0,4,0,6"/>
+     <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="116"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <Border Background="#1B1612" BorderBrush="#47382B" BorderThickness="1" CornerRadius="5" Height="28">
+       <Grid>
+        <TextBlock Name="MemoryTagHint" Text="标签 可选" Foreground="#7D6C5A" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0" IsHitTestVisible="False"/>
+        <TextBox Name="MemoryTag" MaxLength="24" Background="Transparent" Foreground="{StaticResource Paper}" CaretBrush="{StaticResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" Padding="5,0" FontSize="12"/>
+       </Grid>
+      </Border>
+      <Button Grid.Column="2" Name="MemoryCancelEdit" Padding="9,4" FontSize="12" Foreground="{StaticResource Faded}" Content="取消" Margin="0,0,4,0" Visibility="Collapsed"/>
+      <Button Grid.Column="3" Name="MemorySave" Background="{StaticResource Gold}" Foreground="#25190F" Padding="12,4" FontSize="12" Content="保存"/>
+     </Grid>
+     <TextBlock Name="MemoryFeedback" Foreground="{StaticResource Gold}" FontSize="11" Margin="2,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+    </StackPanel>
+   </Border>
+   <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Rule}" BorderThickness="0,1,0,0" Padding="0,10,0,0" Margin="0,10,0,0">
+    <Grid>
+     <CheckBox Name="MemoryInjectApi" Content="对话时注入模型上下文" Foreground="{StaticResource Faded}" FontSize="11" VerticalContentAlignment="Center" ToolTip="仅注入当前角色的已保存记忆，关闭后不会随 API 请求发送"/>
+     <Button Name="MemoryClear" HorizontalAlignment="Right" Padding="8,2" FontSize="11" Foreground="#988673" Content="清空" ToolTip="清空当前角色的长期记忆"/>
+    </Grid>
+   </Border>
+   <Grid>
+    <TextBlock Name="MemoryEmpty" Foreground="#9B8A77" FontSize="12" LineHeight="20" TextWrapping="Wrap" VerticalAlignment="Top" Margin="6,8,6,0" Text="当前角色还没有长期记忆。可在上方添加，或直接输入「记住 我在学 C 语言」。"/>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+     <StackPanel Name="MemoryItems"/>
     </ScrollViewer>
    </Grid>
   </DockPanel>

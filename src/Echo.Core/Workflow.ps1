@@ -46,7 +46,7 @@ function Invoke-CompanionEvent {
                         "我是$($State.Persona.name)，专注计时还在继续。"
                     } else { $State.Persona.greeting }
                 }
-                'help' { $State.Text='指令：「专注 5」「取消」「几点了」「今日计划」「安排 20:30 写代码 30分钟」。' }
+                'help' { $State.Text='指令：「专注 5」「取消」「今日计划」「安排 20:30 写代码」「记住 …」「查看记忆」。' }
                 'clock' { $State.Text='现在是 '+$Now.ToString('HH:mm')+'。' }
                 'chat' {
                     if ($UseModel) {

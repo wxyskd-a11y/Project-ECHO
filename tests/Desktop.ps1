@@ -198,6 +198,7 @@ $window.WindowState='Normal'
 Wait-Ui 100
 . "$PSScriptRoot\Model.ps1"
 . "$PSScriptRoot\PlannerUI.ps1"
+. "$PSScriptRoot\MemoryUI.ps1"
 Press-Control 'CloseApp'
 if ($window.IsVisible) {throw 'Close failed'}
 'UI OK'

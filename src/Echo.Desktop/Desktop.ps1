@@ -12,7 +12,7 @@ $window.Left=[Math]::Max($area.Left,$area.Right-$window.Width-18)
 $window.Top=[Math]::Max($area.Top,$area.Bottom-$window.Height-18)
 $inputBox=$window.FindName('MessageBox')
 $portraits=@{}
-$ui=@{Minutes=25; Total=0; Large=$false; Paused=$null; Running=$false; LastRole=''; Signals=0}
+$ui=@{Minutes=25; Total=0; Large=$false; Paused=$null; Running=$false; LastRole=''; Signals=0; EmotionTick=0}
 function Test-MotionAllowed {return !$ReducedMotion -and [Windows.SystemParameters]::ClientAreaAnimation}
 . "$PSScriptRoot\Backdrop.ps1"
 . "$PSScriptRoot\Lounge.ps1"
@@ -20,9 +20,11 @@ function Test-MotionAllowed {return !$ReducedMotion -and [Windows.SystemParamete
 . "$PSScriptRoot\..\Echo.Core\Planner.ps1"
 . "$PSScriptRoot\..\Echo.Core\Proactive.ps1"
 . "$PSScriptRoot\..\Echo.Core\Presence.ps1"
+. "$PSScriptRoot\..\Echo.Memory\Memory.ps1"
 . "$PSScriptRoot\ModelSettings.ps1"
 . "$PSScriptRoot\ModelReplies.ps1"
 . "$PSScriptRoot\Planner.ps1"
+. "$PSScriptRoot\Memory.ps1"
 . "$PSScriptRoot\ClaudeStage.ps1"
 . "$PSScriptRoot\Live2D.ps1"
 . "$PSScriptRoot\Presence.ps1"
@@ -75,6 +77,7 @@ function Update-CompanionView {
     if ($ui.LastRole -ne $p.id) {
         $ui.LastRole=$p.id
         Update-Backdrop
+        if (Get-Command Render-EchoMemoryShelf -ErrorAction SilentlyContinue) { Render-EchoMemoryShelf }
     }
     if ($isPortrait) {
         if (!$portraits.ContainsKey($p.id)) {
@@ -93,6 +96,7 @@ function Update-CompanionView {
             $window.FindName('PortraitImage').Source=$portraits[$p.id]
         }
     }
+    Set-EchoLive2DEmotion $state.Text
     $window.FindName('Reply').Text=$state.Text
     $window.FindName('PersonaNumber').Text='PERSONA / {0:00}' -f ([array]::IndexOf($state.Personas,$p)+1)
     $window.FindName('Hint').Text="给 $($p.name) 发送消息…"
@@ -126,6 +130,7 @@ function Submit-Message([string]$Text) {
     if (!$Text.Trim()) {return}
     Touch-EchoUserActivity $planner.Proactive
     if (Try-HandlePlanMessage $Text) { return }
+    if (Try-HandleMemoryMessage $Text) { return }
     $previous=$state.Persona.id
     $before=$state.Deadline
     Invoke-CompanionEvent $state message $Text -UseModel:$api.Profile.Enabled
@@ -189,6 +194,11 @@ $timer=[Windows.Threading.DispatcherTimer]::new()
 $timer.Interval=[TimeSpan]::FromMilliseconds(250)
 $timer.Add_Tick({
     Receive-ModelReplies
+    $ui.EmotionTick=($ui.EmotionTick+1)%4
+    if (!$ui.EmotionTick -and !$live2d.EmotionPin -and $live2d.Emotion -and (Get-Date) -ge $live2d.EmotionUntil) {
+        $live2d.Emotion=''
+        Sync-Live2DState
+    }
     if ($null -eq $ui.Paused) {
         Invoke-CompanionEvent $state tick
         if ($state.Notify) {

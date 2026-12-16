@@ -62,6 +62,7 @@ function Update-ModelReplyChunk($Session,[string]$Text) {
     $pending.Place.Text=$Text
     if ([object]::ReferenceEquals($Session,$book.Items[$book.Index])) {
         $state.Text=$Text
+        Set-EchoLive2DEmotion $Text
         $window.FindName('Reply').Text=$Text
         if ($pending.Place.BodyView) { $pending.Place.BodyView.Text=$Text }
         (Get-DeskPart Transcript).ScrollToEnd()
@@ -98,6 +99,7 @@ function Complete-ModelReply($Session,[string]$Text,[bool]$Success,[int]$Elapsed
     }
     if ([object]::ReferenceEquals($Session,$book.Items[$book.Index])) {
         $state.Text=$Text
+        Set-EchoLive2DEmotion $Text
         $window.FindName('Reply').Text=$Text
         $window.FindName('Dialogue').ScrollToTop()
         (Get-DeskPart Messages).Children.Clear()
@@ -117,7 +119,8 @@ function Start-ProactiveModelReply([string]$Prompt,[string]$FallbackText) {
         Streaming=$false; Partial=''; Proactive=$true; Fallback=$FallbackText
     }
     try {
-        $messages=New-EchoMessages $state.Persona $Prompt $item.Context $api.Profile.SystemPrompt
+        $memCtx=if (Get-Command Get-ActiveMemoryContext -ErrorAction SilentlyContinue) { Get-ActiveMemoryContext } else { '' }
+        $messages=New-EchoMessages $state.Persona $Prompt $item.Context $api.Profile.SystemPrompt $memCtx
         $key=Get-EchoMemoryKey $api.Profile.Endpoint
         $item.Pending.Job=Start-EchoRequest $api.Client $api.Profile $key $messages $api.Timeout
         Sync-ModelStatus
@@ -153,7 +156,8 @@ function Start-ModelReply([string]$Text,[switch]$IsRetry) {
     $window.FindName('Reply').Text=$state.Text
     $window.FindName('Dialogue').ScrollToTop()
     try {
-        $messages=New-EchoMessages $state.Persona $Text $item.Context $api.Profile.SystemPrompt
+        $memCtx=if (Get-Command Get-ActiveMemoryContext -ErrorAction SilentlyContinue) { Get-ActiveMemoryContext } else { '' }
+        $messages=New-EchoMessages $state.Persona $Text $item.Context $api.Profile.SystemPrompt $memCtx
         $key=Get-EchoMemoryKey $api.Profile.Endpoint
         $item.Pending.Job=Start-EchoRequest $api.Client $api.Profile $key $messages $api.Timeout
         Sync-ModelStatus

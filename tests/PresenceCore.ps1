@@ -5,6 +5,28 @@ function Confirm-Presence($Condition,[string]$Name) {
     if (!$Condition) { throw "Presence check failed: $Name" }
 }
 
+Confirm-Presence ((Get-EchoTextEmotion) -ceq '') 'default empty emotion'
+Confirm-Presence ((Get-EchoTextEmotion " `r`n`t") -ceq '') 'whitespace emotion'
+Confirm-Presence ((Get-EchoTextEmotion 'Wow! 开心' focus) -ceq 'focus') 'focus overrides text'
+Confirm-Presence ((Get-EchoTextEmotion '哇！' happy) -ceq 'happy') 'happy overrides text'
+Confirm-Presence ((Get-EchoTextEmotion '' focus) -ceq 'focus') 'mood before empty'
+$emotionCases=@{
+    surprised='居然|竟然|真的吗|不会吧|天哪|没想到|诶|咦|哇|？！|！？|WOW|Really?|whoa'
+    shy='害羞|不好意思|脸红|摸头收到！|再拍一下，发带就要松啦。|夸我|谢谢你|多谢|喜欢你|乖|红了脸|blush|shy|Thank you!'
+    angry='哼|气鼓鼓|不准|讨厌|生气|别熬夜|快去睡|不行哦|hmph|ANGRY'
+    sad='辛苦|难过|抱歉|对不起|抱抱|委屈|累了|失落|叹气|别太勉强|难受|歇一会儿|sorry|tired|Sad.'
+    happy='开心|太棒|太好了|恭喜|加油|哈哈|嘿嘿|嘻嘻|太厉害|完成|真棒|耶|庆祝|happy|Awesome!|great|yay'
+    smile='你好|早安|晚安|我在|听着呢|陪你|慢慢来|没关系|嗯|！|hello|hi|welcome|普通对话|sadness|unhappy|really|wowzer'
+}
+$lowerPriority=''
+foreach ($emotion in 'smile','happy','sad','angry','shy','surprised') {
+    foreach ($phrase in $emotionCases[$emotion].Split('|')) {
+        Confirm-Presence ((Get-EchoTextEmotion $phrase) -ceq $emotion) "emotion $emotion for $phrase"
+        Confirm-Presence ((Get-EchoTextEmotion "$lowerPriority $phrase") -ceq $emotion) "priority $emotion for $phrase"
+    }
+    $lowerPriority+=' '+$emotionCases[$emotion].Split('|')[0]
+}
+
 $pSilent=Get-EchoPresenceProfile -Mode 'silent' -Mood 'ready' -Speaking $false -ReducedMotion $false
 $pGentle=Get-EchoPresenceProfile -Mode 'gentle' -Mood 'ready' -Speaking $false -ReducedMotion $false
 $pActive=Get-EchoPresenceProfile -Mode 'active' -Mood 'ready' -Speaking $false -ReducedMotion $false

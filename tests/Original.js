@@ -180,3 +180,216 @@ for (const fps of [24, 30, 60, 120]) {
   for (const key of contact) assert.equal(values[key], 0);
 }
 console.log('Echo folded hands OK');
+
+// Rich rigs own all non-physics parameters. The second event fires after the
+// native solver, so record its writes separately from the animation pass.
+const richPhysics = ['HairFront','HairSideL','HairSideR','HairBackL','HairBackR','HairY',
+  'Ribbon','Sash','Skirt','SleeveR','SleeveL','EyeBounceL','EyeBounceR'].map(k => 'Phys' + k);
+function richStage(fps, folded) {
+  let time = 0, state = {}, native = false;
+  const events = {}, values = {}, overrides = {};
+  const expected = {...limits, AngleZ:15, BodyAngleY:10, BodyAngleZ:10, EchoBow:1,
+    MouthForm:.85, MouthOpenY:.9, EyeLSmile:1, EyeRSmile:1, Cheek:1,
+    BrowLY:1, BrowRY:1, BrowLAngle:1, BrowRAngle:1};
+  const joints = folded ? ['JoinX','JoinY','Grip','FoldR','FoldL'] :
+    ['Rest','Clavicle','UpperArm','Elbow','Reach','Wrist','Sleeve','Hand'].flatMap(k => [k+'R',k+'L']);
+  for (const joint of joints) expected['Echo' + joint] = 1;
+  const internalModel = {
+    on(event, fn) { events[event] = fn; },
+    coreModel: {setParameterValueById(id, value) {
+      const key = id.slice(5);
+      if (native) {
+        assert.ok(state.reducedMotion && richPhysics.includes(key), key);
+        assert.equal(value, 0);
+        overrides[key] = value;
+        return;
+      }
+      const min = /Open|Smile|Cheek|Breath|Bow/.test(key) ? 0 : -expected[key];
+      assert.ok(value >= min && value <= expected[key], key + '=' + value);
+      values[key] = value;
+    }}
+  };
+  const driver = bind({internalModel}, {folded, arms:!folded, rich:true}, () => state, () => time);
+  function advance(seconds, test) {
+    for (let i = 0; i < Math.round(seconds * fps); i++) {
+      time += 1000 / fps;
+      events.afterMotionUpdate();
+      native = true;
+      events.beforeModelUpdate();
+      native = false;
+      if (test) test(values);
+    }
+  }
+  advance(1);
+  assert.deepEqual(Object.keys(values).sort(), Object.keys(expected).sort());
+  return {driver, values, advance, overrides, set: next => { state = next; }};
+}
+
+for (const folded of [false, true]) for (const fps of [24, 30, 60, 120]) {
+  const {driver, values:v, advance, overrides, set} = richStage(fps, folded);
+  const rest = folded ? () => {} : hanging;
+  const idle = [];
+  advance(4, x => { rest(x); idle.push({...x}); });
+  for (const key of ['BodyAngleX','BodyAngleY','BodyAngleZ','Breath','EchoBow','EyeBallX','EyeBallY']) {
+    const series = idle.map(x => x[key]);
+    assert.ok(Math.max(...series) - Math.min(...series) > .01, key);
+  }
+  driver.setPointer(1, -1);
+  advance(.09, rest);
+  assert.ok(v.EyeBallX > .6 && v.AngleX < 14 && v.BodyAngleX < 3);
+  advance(.83, rest);
+  assert.ok(v.AngleX > 20 && v.BodyAngleX > 3 && v.AngleY > 13);
+  set({speaking:true});
+  const speech = [];
+  advance(3, x => { rest(x); speech.push({...x}); });
+  assert.ok(speech.some(x => x.MouthOpenY > .68 && x.MouthForm > .4 && x.BrowLY > .1));
+  assert.ok(speech.some(x => x.MouthOpenY > .49 && x.MouthForm < -.55));
+  assert.ok(speech.slice(Math.ceil(2.55 * fps), Math.floor(2.8 * fps)).every(x => x.MouthOpenY < .01));
+  assert.ok(v.Cheek > .1 && v.EyeLSmile > .15);
+  set({thinking:true});
+  advance(1, rest);
+  assert.ok(v.EyeBallX < -.3 && v.EyeBallY > .2 && v.MouthForm < -.2 && v.BrowRAngle > .2);
+  set({mood:'focus', speaking:true});
+  advance(1, rest);
+  assert.equal(driver.action, 'focus');
+  assert.ok(v.MouthOpenY < .01 && v.BrowLY < 0);
+  set({mode:'silent'});
+  advance(1.5, rest);
+  assert.ok(Math.abs(v.BodyAngleZ) < .8);
+  set({mode:'active'});
+  advance(1, rest);
+  assert.ok(v.MouthForm > .22);
+  set({});
+  for (const name of [...actions, ...(folded ? ['settle','curtsy'] : armActions)]) {
+    driver.play(name);
+    advance(name === 'wink' ? .56 : name === 'nod' ? .42 : 1.12);
+    assert.equal(driver.action, name);
+    if (actions.includes(name)) rest(v);
+    if (name === 'wink') {
+      assert.ok(v.EyeLOpen < .05 && v.EyeROpen > .95 && v.Cheek > .5 && v.BrowLY > v.BrowRY);
+    }
+    if (name === 'tilt') assert.ok(v.AngleZ > 6 && v.BrowRY > .35);
+    if (name === 'nod') assert.ok(v.AngleY < -5 && v.MouthForm > .28);
+    if (name === 'shake') assert.ok(v.BrowLAngle > .2 && v.MouthForm < 0);
+    if (name === 'listen') assert.ok(v.EyeBallX < -.3 && v.EyeBallY > .2 && v.MouthForm < 0);
+    if (name === 'stretch') assert.ok(v.EyeROpen < .05 && v.EyeLSmile > .5);
+    if (name === 'welcome') {
+      for (const side of ['L','R']) {
+        assert.ok(v['EchoUpperArm'+side] > .78 && v['EchoElbow'+side] > .43 && v['EchoRest'+side] < .17);
+      }
+      assert.ok(v.MouthOpenY > .55 && v.Cheek > .39);
+    }
+    if (name.startsWith('offer')) {
+      const side = name.slice(-1);
+      assert.ok(v['EchoElbow'+side] > .72 && v['EchoWrist'+side] > .77 && v['EchoReach'+side] > .88);
+      assert.ok(v['EchoRest'+(side === 'L' ? 'R' : 'L')] > .99);
+      assert.ok(v.EyeBallX * (side === 'L' ? 1 : -1) > .38 && v.MouthForm > .5);
+    }
+    if (name === 'settle') assert.ok(v.EchoGrip > .75 && v.EchoJoinY > .55 && v.Cheek > .3);
+    if (name === 'curtsy') assert.ok(v.EchoBow > .9 && v.EyeLOpen < .08 && v.EyeROpen < .08 && v.MouthForm > .4);
+    advance(3.2);
+    rest(v);
+  }
+  assert.deepEqual(overrides, {});
+  driver.play(folded ? 'settle' : 'welcome');
+  advance(.94);
+  set({reducedMotion:true});
+  advance(1 / fps);
+  assert.deepEqual(Object.keys(overrides).sort(), [...richPhysics].sort());
+  const frozen = {...v};
+  rest(v);
+  driver.play('shake');
+  advance(2);
+  assert.deepEqual(v, frozen);
+  set({speaking:true});
+  advance(1, rest);
+  assert.ok(v.MouthOpenY > 0);
+}
+console.log('Echo rich Relaxed and Folded channels, speech, gestures and physics ownership OK');
+
+// Phase 2B living companion tests: wave, heart, pet affection streak, joy, shy, 7 emotions, snapshot/hydrate.
+const { richActions, richArmActions, emotions } = globalThis.EchoOriginal;
+assert.ok(richActions.includes('pet') && richActions.includes('joy') && richActions.includes('shy'));
+assert.ok(richArmActions.includes('wave') && richArmActions.includes('heart'));
+assert.deepEqual([...emotions].sort(), ['angry','focus','happy','sad','shy','smile','surprised']);
+
+for (const folded of [false, true]) for (const fps of [24, 30, 60, 120]) {
+  const {driver, values:v, advance, set} = richStage(fps, folded);
+  const rest = folded ? () => {} : hanging;
+
+  // All 7 emotion overlays (idle + speaking overlay)
+  for (const emo of emotions) {
+    set({emotion: emo});
+    advance(0.8, rest);
+    if (emo === 'happy') assert.ok(v.EyeLSmile > 0.5 && v.MouthForm > 0.5 && v.Cheek > 0.35);
+    if (emo === 'shy') assert.ok(v.Cheek > 0.6 && v.BrowLAngle > 0.25);
+    if (emo === 'surprised') assert.ok(v.BrowLY > 0.5 && v.MouthOpenY > 0.35 && v.MouthForm < -0.3);
+    if (emo === 'sad') assert.ok(v.BrowLAngle > 0.45 && v.MouthForm < -0.25);
+    if (emo === 'angry') assert.ok(v.BrowLAngle < -0.4 && v.BrowLY < -0.2);
+    if (emo === 'focus') assert.ok(v.BrowLY < 0 && v.MouthOpenY < 0.05);
+  }
+  set({emotion: 'happy', speaking: true});
+  advance(0.6, rest);
+  assert.ok(v.MouthOpenY > 0 && v.EyeLSmile > 0.4 && v.Cheek > 0.35);
+
+  // Consecutive head-petting affection streak (1 -> 2 -> 3)
+  set({});
+  driver.play('pet');
+  advance(0.95, rest);
+  assert.equal(driver.action, 'pet');
+  assert.equal(driver.affection, 1);
+  const cheek1 = v.Cheek;
+  assert.ok(v.EyeLOpen < 0.08 && v.EyeROpen < 0.08 && v.EyeLSmile > 0.6);
+  driver.play('pet');
+  advance(0.95, rest);
+  assert.equal(driver.affection, 2);
+  assert.ok(v.Cheek >= cheek1 - 0.02 && v.Cheek > 0.65);
+  driver.play('pet');
+  advance(0.95, rest);
+  assert.equal(driver.affection, 3);
+  assert.ok(v.Cheek > 0.78);
+  advance(3.2, rest);
+
+  // Joy & Shy gestures
+  driver.play('joy');
+  advance(0.9, rest);
+  assert.equal(driver.action, 'joy');
+  assert.ok(v.EyeLSmile > 0.5 && v.MouthForm > 0.4);
+  advance(3.2, rest);
+
+  driver.play('shy');
+  advance(0.9, rest);
+  assert.equal(driver.action, 'shy');
+  assert.ok(v.Cheek > 0.65 && v.AngleY < -2);
+  advance(3.2, rest);
+
+  // Relaxed-only wave & heart gestures + smooth return to hanging rest
+  if (!folded) {
+    driver.play('wave');
+    advance(0.95);
+    assert.equal(driver.action, 'wave');
+    assert.ok(v.EchoUpperArmR > 0.45 && v.EchoElbowR > 0.75 && v.EchoRestR < 0.15 && v.EchoRestL > 0.99);
+    advance(2.6);
+    hanging(v);
+
+    driver.play('heart');
+    advance(0.95);
+    assert.equal(driver.action, 'heart');
+    assert.ok(v.EchoUpperArmR < -0.7 && v.EchoElbowR < -0.7 && v.EchoReachR > 0.75 && v.EchoRestL > 0.99);
+    advance(2.6);
+    hanging(v);
+  }
+
+  // Snapshot / Hydrate preserves pose & affection across stance crossfade
+  set({emotion: 'shy'});
+  driver.setPointer(0.6, -0.3);
+  advance(0.5, rest);
+  const snap = driver.snapshot();
+  const other = richStage(fps, !folded);
+  other.set({emotion: 'shy'});
+  other.driver.hydrate(snap);
+  other.advance(1 / fps);
+  assert.ok(Math.abs(other.values.AngleX - v.AngleX) < 3.5);
+  assert.ok(Math.abs(other.values.EyeBallX - v.EyeBallX) < 0.15);
+}
+console.log('Echo Phase 2B emotions, petting affection, wave/heart/joy/shy and crossfade hydrate OK');

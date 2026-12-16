@@ -1,11 +1,15 @@
 ﻿# Optional WebView2-hosted stage bridge supporting both 60 FPS Claude WebGL Rig and Live2D Cubism models.
 $live2d=@{
+    Emotion=''
+    EmotionUntil=[datetime]::MinValue
+    EmotionPin=''
     Assets=Find-EchoLive2DAssets (Join-Path $PSScriptRoot '..\..\runtime')
     RigReady=$false
     Palm=''
     PalmTip=-1
     PortraitRig=$false
     OriginalRig=$false
+    RichRig=$false
     ArmRig=$false
     OriginalUrl='Claude/Claude.model3.json'
     FoldedUrl=''
@@ -55,6 +59,7 @@ if ($live2d.Assets.Ready -and @($live2d.Assets.Models | Where-Object RelativeUrl
             $bundle=Get-Content -LiteralPath $marker -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
             $live2d.CubismClaude=($bundle.version -eq 1)
             $live2d.OriginalRig=($bundle.PSObject.Properties['profile'] -and $bundle.profile -eq 'original')
+            $live2d.RichRig=($live2d.OriginalRig -and $bundle.PSObject.Properties['rich'] -and $bundle.rich -eq 1)
             $live2d.ArmRig=($live2d.OriginalRig -and $bundle.PSObject.Properties['armRig'] -and $bundle.armRig -eq 1)
             $folded='Claude/Folded/ClaudeFolded.model3.json'
             if ($live2d.ArmRig -and $bundle.PSObject.Properties['folded'] -and $bundle.folded -eq 1 -and
@@ -78,7 +83,7 @@ function Get-StageConfig {
             EchoClaude=$true; Original=$live2d.OriginalRig; Portrait=$live2d.PortraitRig
             Palm=$live2d.Palm; PalmTip=$live2d.PalmTip
             Full=$live2d.ShowFull; Medium=$live2d.ShowMedium
-            Motion=($live2d.Motion + @{arms=($live2d.ArmRig -and !$folded); folded=$folded})
+            Motion=($live2d.Motion + @{arms=($live2d.ArmRig -and !$folded); folded=$folded; rich=$live2d.RichRig})
         }
     }
     return $live2d.Assets.Config
@@ -265,6 +270,25 @@ function Initialize-EchoLive2DHost {
     }
 }
 
+function Get-EchoActiveEmotion {
+    if ($live2d.EmotionPin) { return $live2d.EmotionPin }
+    if ($live2d.Emotion -and (Get-Date) -lt $live2d.EmotionUntil) { return $live2d.Emotion }
+    return ''
+}
+
+function Set-EchoLive2DEmotion([string]$Text, [string]$Mood=$state.Mood, [int]$HoldSeconds=7) {
+    $previous=Get-EchoActiveEmotion
+    $live2d.Emotion=Get-EchoTextEmotion -Text $Text -Mood $Mood
+    $live2d.EmotionUntil=(Get-Date).AddSeconds($HoldSeconds)
+    if ($previous -ne (Get-EchoActiveEmotion)) { Sync-Live2DState }
+}
+
+function Set-EchoLive2DExpressionPin([string]$Name) {
+    if ($Name -cnotin '','smile','happy','shy','surprised','sad','angry','focus') { return }
+    $live2d.EmotionPin=$Name
+    Sync-Live2DState -Force
+}
+
 function Get-Live2DStatePayload {
     $pending=if ($book.Index -ge 0) { $book.Items[$book.Index].Pending } else { $null }
     $speaking=$pending -and $pending.Streaming
@@ -273,6 +297,8 @@ function Get-Live2DStatePayload {
     return [ordered]@{
         mode=$prof.Mode
         mood=$prof.Mood
+        emotion=(Get-EchoActiveEmotion)
+        emotionPinned=[bool]$live2d.EmotionPin
         speaking=$prof.Speaking
         thinking=($null -ne $pending -and !$speaking)
         reducedMotion=$prof.ReducedMotion

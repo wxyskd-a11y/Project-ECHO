@@ -94,9 +94,11 @@ function Get-EchoDefaultSystemPrompt($Persona) {
     return "你是 Project ECHO 中的桌面陪伴角色 $($Persona.name)。用用户使用的语言自然、简洁地回答。讲解学习问题时循序渐进。没有系统操作能力，不要声称已经执行设备操作。"
 }
 
-function New-EchoMessages($Persona,[string]$Text,$Context,[string]$SystemPrompt='') {
+function New-EchoMessages($Persona,[string]$Text,$Context,[string]$SystemPrompt='',[string]$MemoryContext='') {
     $custom=if ($null -eq $SystemPrompt) {''} else {$SystemPrompt.Trim()}
     $system=if ($custom) { $custom.Replace('{persona}',$Persona.name) } else { Get-EchoDefaultSystemPrompt $Persona }
+    $mem=if ($null -eq $MemoryContext) {''} else {$MemoryContext.Trim()}
+    if ($mem) { $system="$system`n`n$mem" }
     $messages=@([ordered]@{role='system';content=$system})
     $history=@()
     $remaining=12000
