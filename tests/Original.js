@@ -363,20 +363,36 @@ for (const folded of [false, true]) for (const fps of [24, 30, 60, 120]) {
   assert.ok(v.Cheek > 0.65 && v.AngleY < -2);
   advance(3.2, rest);
 
-  // Relaxed-only wave & heart gestures + smooth return to hanging rest
+  // Relaxed-only wave & heart gestures + hierarchical arcs, palm/wrist follow-through, and smooth return to rest
   if (!folded) {
     driver.play('wave');
-    advance(0.95);
+    advance(0.25);
+    assert.ok(v.EchoClavicleR > v.EchoElbowR && v.EchoWristR < -0.08, 'wave onset lag & wrist drag');
+    const waveFrames = [];
+    advance(0.70, x => waveFrames.push({...x})); // t = 0.95s
     assert.equal(driver.action, 'wave');
     assert.ok(v.EchoUpperArmR > 0.45 && v.EchoElbowR > 0.75 && v.EchoRestR < 0.15 && v.EchoRestL > 0.99);
-    advance(2.6);
+    advance(0.95, x => waveFrames.push({...x})); // t = 1.90s
+    const wavePlateau = waveFrames.slice(Math.round(0.45 * fps));
+    const span = key => Math.max(...wavePlateau.map(x => x[key])) - Math.min(...wavePlateau.map(x => x[key]));
+    assert.ok(span('EchoElbowR') > 0.08, 'wave forearm sway');
+    assert.ok(span('EchoWristR') > 0.70, 'wave wrist sweep');
+    assert.ok(Math.max(...wavePlateau.map(x => x.EchoHandR)) > 0.75 && span('EchoHandR') > 0.12, 'wave open hand pulse');
+    assert.ok(Math.max(...wavePlateau.map(x => x.EchoSleeveR)) > 0.08 && Math.min(...wavePlateau.map(x => x.EchoSleeveR)) < -0.08, 'wave sleeve trail');
+    advance(1.65); // t = 3.55s
     hanging(v);
 
     driver.play('heart');
-    advance(0.95);
+    advance(0.25);
+    assert.ok(v.EchoClavicleR > 0.10 && v.EchoReachR > 0.05 && v.EchoWristR > 0.10 && v.EchoHandR > 0.06, 'heart curved entry arc');
+    advance(0.70); // t = 0.95s
     assert.equal(driver.action, 'heart');
     assert.ok(v.EchoUpperArmR < -0.7 && v.EchoElbowR < -0.7 && v.EchoReachR > 0.75 && v.EchoRestL > 0.99);
-    advance(2.6);
+    const heartHold = [];
+    advance(0.55, x => heartHold.push({...x})); // t = 1.50s
+    assert.ok(Math.min(...heartHold.map(x => x.EchoHandR)) < -0.32 && Math.min(...heartHold.map(x => x.EchoWristR)) < -0.22, 'heart soft palm settle');
+    assert.ok(Math.max(...heartHold.map(x => x.EchoClavicleR)) - Math.min(...heartHold.map(x => x.EchoClavicleR)) > 0.008, 'heart breathing micro-motion');
+    advance(2.05); // t = 3.55s
     hanging(v);
   }
 

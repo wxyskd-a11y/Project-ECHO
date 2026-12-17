@@ -108,43 +108,79 @@
       const offer = lead ? envelope(t, 0.05, 0.7, 1, 2.05) : 0;
       const returning = lead ? envelope(t, 0.92, 1.28, 1.37, 1.87) : 0;
       // RefineRig's upper-arm key at 1 is reserved for the high wave.
-      // Stage A right arm targets (upper, elbow, wrist, reach, clavicle)
-      // are (1,1,1,0,.72) and (-1,-1,-.23,1,1) respectively.
-      const wave = rich && side === 'R' && action === 'wave' ? envelope(t, 0, .57, 1.75, 2.48) : 0;
-      const heart = rich && side === 'R' && action === 'heart' ? envelope(t, 0, .65, 1.48, 2.38) : 0;
+      // Right-arm wave & heart use staggered shoulder -> upper -> elbow -> wrist -> hand
+      // envelopes, curved entry/exit arcs, and phase-lagged follow-through.
+      const isWave = rich && side === 'R' && action === 'wave';
+      const isHeart = rich && side === 'R' && action === 'heart';
+      const waveSh = isWave ? envelope(t, 0, .46, 1.82, 2.44) : 0;
+      const waveUp = isWave ? envelope(t, .04, .52, 1.78, 2.42) : 0;
+      const waveEl = isWave ? envelope(t, .1, .58, 1.78, 2.44) : 0;
+      const waveWr = isWave ? envelope(t, .16, .64, 1.8, 2.48) : 0;
+      const waveHd = isWave ? envelope(t, .14, .58, 1.78, 2.44) : 0;
+      const waveSwing = isWave ? envelope(t, .46, .78, 1.62, 1.98) : 0;
+      const waveLift = isWave ? envelope(t, .04, .22, .34, .56) : 0;
+      const waveDrop = isWave ? envelope(t, 1.82, 2.06, 2.18, 2.52) : 0;
+      const waveOsc = 9.2 * (t - .58);
+      const wave = Math.max(waveSh, waveUp, waveEl);
+      const heartSh = isHeart ? envelope(t, 0, .56, 1.56, 2.38) : 0;
+      const heartRe = isHeart ? envelope(t, .02, .58, 1.54, 2.38) : 0;
+      const heartUp = isHeart ? envelope(t, .06, .64, 1.5, 2.34) : 0;
+      const heartEl = isHeart ? envelope(t, .1, .68, 1.46, 2.28) : 0;
+      const heartWr = isHeart ? envelope(t, .16, .74, 1.42, 2.2) : 0;
+      const heartHd = isHeart ? envelope(t, .22, .76, 1.38, 2.16) : 0;
+      const heartHold = isHeart ? envelope(t, .62, .84, 1.38, 1.62) : 0;
+      const heartPress = isHeart ? envelope(t, .7, .96, 1.18, 1.46) : 0;
+      const heartArcIn = isHeart ? envelope(t, 0, .16, .24, .46) : 0;
+      const heartArcOut = isHeart ? envelope(t, 1.66, 1.92, 2.04, 2.4) : 0;
+      const heart = Math.max(heartSh, heartUp, heartEl);
+      const breathePulse = breath - .5;
       const g = rich ? clamp(gather, 0, 1) : 0;
       const idle = Math.max(0, 1 - wave - heart - 0.65 * g);
       const tuck = action === 'shy' ? envelope(t, 0, .55, 1.4, 2.35) : 0;
       const weight = clamp(sign * (body * 0.039 - roll * 0.014), -0.26, 0.26);
       const drift = 0.025 * Math.sin(phase) + 0.016 * Math.sin(0.61 * time - sign);
-      const lift = (rich ? .5 * open + .38 * offer + .12 * bow + .72 * wave + heart - .12 * tuck : 0.54 * open + 0.44 * offer + 0.14 * bow) + .24 * g;
+      const lift = (rich ? .5 * open + .38 * offer + .12 * bow
+        + .7 * waveSh + .05 * waveSwing * Math.sin(waveOsc)
+        + .92 * heartSh + .035 * heartPress + .08 * heartHold * breathePulse - .12 * tuck :
+        0.54 * open + 0.44 * offer + 0.14 * bow) + .24 * g;
       const shoulder = joint('Clavicle', lift + idle * level * (0.12 * (breath - 0.5) + weight * 0.34 + drift),
         13.5, 0.90, dt, still, 0, prepose);
-      const extension = (rich ? .76 * open + .48 * offer + .08 * bow + .58 * wave - heart - .055 * tuck : 0.48 * open + 0.32 * offer + 0.33 * bow) - .56 * g;
+      const extension = (rich ? .76 * open + .48 * offer + .08 * bow
+        + .62 * waveUp + .055 * waveSwing * Math.sin(waveOsc + .35)
+        - .98 * heartUp + .16 * heartArcIn + .14 * heartArcOut + .035 * heartHold * breathePulse - .055 * tuck :
+        0.48 * open + 0.32 * offer + 0.33 * bow) - .56 * g;
       const upper = joint('UpperArm', extension + idle * (0.14 * shoulder.x + level * (drift - weight * 0.1)),
         rich ? 15 : 11.2, 0.93, dt, still, 0, prepose);
-      const flex = (rich ? .53 * open + .9 * offer - .1 * returning + wave - heart :
+      const flex = (rich ? .53 * open + .9 * offer - .1 * returning
+        + .91 * waveEl + .085 * waveSwing * Math.sin(waveOsc)
+        - .98 * heartEl + .1 * heartArcIn + .035 * heartHold * breathePulse :
         0.41 * open + 0.61 * offer - 0.22 * returning - 0.15 * bow) - .74 * g;
       const elbow = joint('Elbow', flex + idle * (level * (0.11 * weight -
         0.039 * Math.cos(phase - 0.24)) - 0.044 * upper.v), rich ? 14 : 9.8, 0.85, dt, still, 0, prepose);
-      const depth = joint('Reach', (rich ? .09 * open + .96 * offer + .24 * wave + heart :
+      const depth = joint('Reach', (rich ? .09 * open + .96 * offer
+        + .24 * waveUp + .14 * waveLift + .12 * waveDrop + .04 * waveSwing * Math.cos(waveOsc)
+        + .94 * heartRe + .035 * heartPress + .055 * heartHold * breathePulse :
         0.47 * open + 0.69 * offer + 0.21 * bow) + .48 * g, rich ? 14 : 10.8, 0.91, dt, still, 0, prepose);
       const wrist = joint('Wrist', (rich ? .84 * open + .92 * offer - .53 * bow - .16 * returning
         + idle * (.035 * level * Math.sin(phase) - .065 * elbow.v)
-        + wave * (1 - .55 * Math.sin(6.4 * (t - 1)) ** 2) - .23 * heart :
+        + .42 * waveWr + .54 * waveSwing * Math.sin(waveOsc - .85) - .28 * waveLift + .2 * waveDrop
+        - .24 * heartWr - .055 * heartPress + .24 * heartArcIn - .18 * heartArcOut - .055 * heartHold * breathePulse :
         -0.24 * upper.x - 0.38 * elbow.x - 0.086 * elbow.v +
         0.36 * offer - 0.23 * returning + 0.09 * bow + level * 0.072 * Math.sin(phase - 0.52)) - .22 * g,
-        rich ? 25 : 10.5, 0.72, dt, still, 0, prepose);
+        isHeart ? 18 : (rich ? 25 : 10.5), isHeart ? 0.82 : 0.72, dt, still, 0, prepose);
       // Relax into the weight-bearing pose as the elbow unfolds. At startup
       // and in reduced motion this pose is already fully engaged.
       // Chest contact uses the probe's default Rest=1 at full flexion.
-      const restTarget = rich ? 1 - open - offer - .9 * bow - wave - 4 * heart * (1 - heart) - .68 * g :
+      const restTarget = rich ? 1 - open - offer - .9 * bow - wave - 4 * heartEl * (1 - heartEl) - .68 * g :
         1 - 0.92 * open - 0.86 * offer - 0.39 * bow;
       joint('Rest', clamp(restTarget, 0, 1), 10.1, 1, dt, still, 1, prepose);
       // Loose fabric can settle after the hand stops. Drive it by joint speed
       // so holding a pose never leaves the cuff pulled to one side.
-      joint('Sleeve', (rich ? .22 : 1) * (-0.28 * elbow.v - 0.16 * depth.v - 0.08 * wrist.v), 14, 0.51, dt, still, 0, prepose);
-      joint('Hand', (rich ? .82 * open + .84 * offer + .05 * wrist.v :
+      const sleeveGain = rich ? .22 + .12 * Math.max(waveEl, heartEl) : 1;
+      joint('Sleeve', sleeveGain * (-0.28 * elbow.v - 0.16 * depth.v - 0.08 * wrist.v), 14, 0.51, dt, still, 0, prepose);
+      joint('Hand', (rich ? .82 * open + .84 * offer + .05 * wrist.v
+        + .74 * waveHd + .12 * waveSwing * Math.sin(waveOsc - .95) - .14 * waveLift
+        - .38 * heartHd - .085 * heartPress + .24 * heartArcIn + .14 * heartArcOut + .075 * heartHold * breathePulse :
         0.23 * open - 0.24 * offer + 0.1 * bow + 0.11 * wrist.v +
         level * 0.095 * Math.sin(phase - 0.84)) - .18 * g, 8.4, 0.74, dt, still, 0, prepose);
       for (const [name, jointState] of joints) put('Echo' + name + side, clamp(jointState.x));
@@ -269,6 +305,7 @@
       const shy = action === 'shy' ? pulse : 0;
       const joy = action === 'joy' ? pulse : 0;
       const wave = action === 'wave' ? envelope(t, 0, .5, 1.75, 2.48) : 0;
+      const waveLilt = rich && action === 'wave' ? envelope(t, .46, .78, 1.62, 1.98) * Math.sin(9.2 * (t - .58) - .35) : 0;
       const heart = action === 'heart' ? pulse : 0;
       const rock = joy * Math.sin(6.1 * t);
       const hop = joy * (.5 - .5 * Math.cos(12.2 * t));
@@ -344,9 +381,9 @@
       }
       const pitch = follow('pitch', (feeling ? feeling[7] * posture : 0) - 10.8 * shy
         - (6 + affection) * pet + 2 * nuzzle + 2 * hop + gazeY * (1 - shy) * (rich ? 17 : 12) * gain('turn') + nod + reach * 7 + welcome * 3.5 - bow * (rich ? 12 : 8) + cadence
-        + (speak ? Math.sin(3.1 * elapsed) * 2.3 : 0) + tPitch, 14 * speed);
+        + (rich ? 1.2 * wave - 1.6 * heart : 0) + (speak ? Math.sin(3.1 * elapsed) * 2.3 : 0) + tPitch, 14 * speed);
       const roll = follow('roll', (feeling ? feeling[8] * posture : 0)
-        + (7 + affection) * pet + 2.7 * nuzzle - 6 * shy + 9 * rock - 6 * wave + 5 * heart + tilt - gazeX * 2.4 + welcome * 3.6 - bow * 2.2 + (rich ? 7 * offer + cadence : 0), 11)
+        + (7 + affection) * pet + 2.7 * nuzzle - 6 * shy + 9 * rock - 6 * wave - 1.3 * waveLilt + 5 * heart + tilt - gazeX * 2.4 + welcome * 3.6 - bow * 2.2 + (rich ? 7 * offer + cadence : 0), 11)
         + 1.5 * sway * Math.sin(0.77 * elapsed);
       const shift = rich ? sway * (1.16 * Math.sin(.83 * elapsed) + .58 * Math.sin(1.42 * elapsed)) : 0;
       const body = follow('body', yaw * 0.23 - roll * 0.14 + offer * 1.67 + shift, 6);
@@ -356,9 +393,9 @@
       put('BodyAngleX', rich ? clamp(body, -10, 10) : body);
       put('Breath', follow('breath', clamp(breathe * (rich ? 1 : .75) + reach * 0.55 + .35 * hop, 0, 1), 10));
       if (rich) {
-        const rise = 5 * hop - 1.4 * shy + 2.3 * (breathe - .4) + .16 * pitch - 4 * bow + 2 * reach + tRise;
+        const rise = 5 * hop - 1.4 * shy + 2.3 * (breathe - .4) + .16 * pitch - 4 * bow + 2 * reach + .7 * wave + .5 * heart + tRise;
         put('BodyAngleY', follow('rise', clamp(rise, -10, 10), 6));
-        put('BodyAngleZ', follow('lean', clamp(7 * rock - 1.15 * shift + .18 * roll + 3.6 * offer - .1 * body, -10, 10), 5));
+        put('BodyAngleZ', follow('lean', clamp(7 * rock - 1.15 * shift + .18 * roll + 3.6 * offer - .9 * wave - .55 * waveLilt + .8 * heart - .1 * body, -10, 10), 5));
       }
 
       if (arms.length || folded || rich) {
