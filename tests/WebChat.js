@@ -13,7 +13,7 @@ const { pathToFileURL } = require('node:url');
   assert.equal(wrangler.name, 'project-echo');
   assert.equal(wrangler.pages_build_output_dir, 'site');
   assert.equal(wrangler.ai?.binding, 'AI');
-  assert.equal(wrangler.observability?.enabled, true);
+  assert.equal(wrangler.observability, undefined);
 
   // Mock Cloudflare Edge Cache for rate-limiting verification
   const store = new Map();
