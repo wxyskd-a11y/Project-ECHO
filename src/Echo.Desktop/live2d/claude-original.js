@@ -127,7 +127,8 @@
       const heartUp = isHeart ? envelope(t, .06, .64, 1.5, 2.34) : 0;
       const heartEl = isHeart ? envelope(t, .1, .68, 1.46, 2.28) : 0;
       const heartWr = isHeart ? envelope(t, .16, .74, 1.42, 2.2) : 0;
-      const heartHd = isHeart ? envelope(t, .22, .76, 1.38, 2.16) : 0;
+      const heartHd = isHeart ? envelope(t, .18, .72, 1.42, 2.2) : 0;
+      const heartOpen = isHeart ? envelope(t, .2, .54, 1.62, 2.02) : 0;
       const heartHold = isHeart ? envelope(t, .62, .84, 1.38, 1.62) : 0;
       const heartPress = isHeart ? envelope(t, .7, .96, 1.18, 1.46) : 0;
       const heartArcIn = isHeart ? envelope(t, 0, .16, .24, .46) : 0;
@@ -164,7 +165,7 @@
       const wrist = joint('Wrist', (rich ? .84 * open + .92 * offer - .53 * bow - .16 * returning
         + idle * (.035 * level * Math.sin(phase) - .065 * elbow.v)
         + .42 * waveWr + .54 * waveSwing * Math.sin(waveOsc - .85) - .28 * waveLift + .2 * waveDrop
-        - .24 * heartWr - .055 * heartPress + .24 * heartArcIn - .18 * heartArcOut - .055 * heartHold * breathePulse :
+        - .2 * heartWr - .04 * heartPress + .22 * heartArcIn - .16 * heartArcOut - .045 * heartHold * breathePulse :
         -0.24 * upper.x - 0.38 * elbow.x - 0.086 * elbow.v +
         0.36 * offer - 0.23 * returning + 0.09 * bow + level * 0.072 * Math.sin(phase - 0.52)) - .22 * g,
         isHeart ? 18 : (rich ? 25 : 10.5), isHeart ? 0.82 : 0.72, dt, still, 0, prepose);
@@ -180,10 +181,13 @@
       joint('Sleeve', sleeveGain * (-0.28 * elbow.v - 0.16 * depth.v - 0.08 * wrist.v), 14, 0.51, dt, still, 0, prepose);
       joint('Hand', (rich ? .82 * open + .84 * offer + .05 * wrist.v
         + .74 * waveHd + .12 * waveSwing * Math.sin(waveOsc - .95) - .14 * waveLift
-        - .38 * heartHd - .085 * heartPress + .24 * heartArcIn + .14 * heartArcOut + .075 * heartHold * breathePulse :
+        + .2 * heartHd + .1 * heartPress + .22 * heartArcIn + .14 * heartArcOut + .08 * heartHold * breathePulse :
         0.23 * open - 0.24 * offer + 0.1 * bow + 0.11 * wrist.v +
         level * 0.095 * Math.sin(phase - 0.84)) - .18 * g, 8.4, 0.74, dt, still, 0, prepose);
-      for (const [name, jointState] of joints) put('Echo' + name + side, clamp(jointState.x));
+      if (rich && side === 'R') joint('HandOpen', heartOpen, 18, 0.92, dt, still, 0, prepose);
+      for (const [name, jointState] of joints) {
+        put('Echo' + name + side, clamp(jointState.x, name === 'Rest' || name === 'HandOpen' ? 0 : -1, 1));
+      }
     };
   }
 

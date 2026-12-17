@@ -222,11 +222,6 @@
 			"Name": "EchoReachR"
 		},
 		{
-			"Id": "ParamEchoHandR",
-			"GroupId": "",
-			"Name": "EchoHandR"
-		},
-		{
 			"Id": "ParamEchoSleeveR",
 			"GroupId": "",
 			"Name": "EchoSleeveR"
@@ -235,6 +230,16 @@
 			"Id": "ParamPhysSleeveR",
 			"GroupId": "",
 			"Name": "PhysSleeveR"
+		},
+		{
+			"Id": "ParamEchoHandOpenR",
+			"GroupId": "",
+			"Name": "EchoHandOpenR"
+		},
+		{
+			"Id": "ParamEchoHandR",
+			"GroupId": "",
+			"Name": "EchoHandR"
 		},
 		{
 			"Id": "ParamPhysSash",
@@ -397,6 +402,14 @@
 		{
 			"Id": "ArtMeshHandwearR",
 			"Name": "Arm_R"
+		},
+		{
+			"Id": "ArtMeshHandwearR2",
+			"Name": "Hand_Open_R"
+		},
+		{
+			"Id": "ArtMeshHandwearR3",
+			"Name": "Hand_Relax_R"
 		},
 		{
 			"Id": "ArtMeshLayer",
