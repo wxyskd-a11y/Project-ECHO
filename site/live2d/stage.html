@@ -88,23 +88,24 @@
   function spawnSparkles(name, head) {
     if (state.reducedMotion || !glints || !app) return;
     const pet = name === 'pet';
+    const subtle = name === 'transition';
     const aff = controller ? (controller.affection || 0) : 0;
-    const count = pet ? 10 + 4 * aff : 7;
+    const count = subtle ? 5 : pet ? 10 + 4 * aff : 7;
     const seed = frameTime * 0.013 + particles.length;
     const unit = app.screen.height * zoom;
-    const radius = Math.min(0.4 * app.screen.width, unit * (head ? 0.101 : 0.16));
-    const cy = app.screen.height * 0.036 + unit * (head ? 0.081 : 0.23);
+    const radius = Math.min(0.4 * app.screen.width, unit * (head ? 0.101 : subtle ? 0.14 : 0.16));
+    const cy = app.screen.height * 0.036 + unit * (head ? 0.081 : subtle ? 0.25 : 0.23);
     for (let i = 0; i < count; ++i) {
       const a = seed + i * 2.4;
       const r = radius * (0.76 + 0.24 * Math.sin(i * 7.8));
       particles.push({
         x: app.screen.width / 2 + r * Math.cos(a),
         y: cy + 0.7 * r * Math.sin(a),
-        size: (pet ? 1.2 : 0.85) * app.screen.height * (0.005 + 0.003 * Math.sin(a * 4)),
+        size: (subtle ? 0.62 : pet ? 1.2 : 0.85) * app.screen.height * (0.005 + 0.003 * Math.sin(a * 4)),
         age: 0,
-        life: 1.08 + 0.14 * Math.sin(a),
+        life: (subtle ? 0.72 : 1.08) + 0.14 * Math.sin(a),
         phase: a,
-        star: i % 3 === 0
+        star: !subtle && i % 3 === 0
       });
     }
     if (particles.length > 80) particles.splice(0, particles.length - 80);
@@ -208,21 +209,41 @@
     target.deltaTime = 0;
   }
 
+  const ARM_DRAWABLE_IDS = new Set([
+    'ArtMeshHandwear', 'ArtMeshHandwearL', 'ArtMeshHandwearR', 'ArtMeshLayerL', 'ArtMeshLayerR'
+  ]);
+
+  function findArmDrawableIndices(target) {
+    const core = target && target.internalModel && target.internalModel.coreModel;
+    const d = core && core.getModel && core.getModel().drawables;
+    if (!d) return [];
+    const ids = typeof core.getDrawableIds === 'function' ? core.getDrawableIds() : (d.ids || []);
+    const indices = [];
+    for (let i = 0; i < d.count; ++i) {
+      if ((ids[i] && ARM_DRAWABLE_IDS.has(ids[i])) || [300, 305, 310].includes(d.drawOrders[i])) {
+        indices.push(i);
+      }
+    }
+    return indices;
+  }
+
   function advance(ms) {
     if (!model || state.reducedMotion) return;
     frameTime += ms;
     advanceCamera(ms / 1000);
     drawSparkles(ms / 1000);
     if (fade) {
-      const u = Math.min(1, (frameTime - fade.start) / 260);
-      const a = u * u * (3 - 2 * u);
+      const dur = fade.duration || 280;
+      const u = Math.min(1, (frameTime - fade.start) / dur);
+      const a = u * u * u * (u * (6 * u - 15) + 10);
       if (u === 1) {
         finishFade();
       } else {
         stepRig(fade.outgoing, ms);
         const d = fade.outgoing.internalModel.coreModel.getModel().drawables;
-        for (let i = 0; i < d.count; ++i) {
-          if ([300, 305, 310].includes(d.drawOrders[i])) d.opacities[i] *= 1 - a;
+        const outAlpha = Math.max(0, 1 - a * 1.15);
+        for (const idx of fade.armIndices) {
+          d.opacities[idx] *= outAlpha;
         }
         model.alpha = fade.filter.alpha = a;
       }
@@ -247,21 +268,48 @@
   }
 
   let loadId = 0;
+  let playAfterTimer = 0;
+  const waitMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  function preloadStance(stanceKey) {
+    const base = stanceKey === 'relaxed' ? 'model/Claude/' : 'model/Claude/Folded/';
+    const files = stanceKey === 'relaxed'
+      ? ['Claude.model3.json', 'Claude.moc3', 'Claude.2048/texture_00.png', 'Claude.physics3.json', 'Claude.cdi3.json']
+      : ['ClaudeFolded.model3.json', 'Claude.moc3', 'Claude.2048/texture_00.png', 'Claude.physics3.json', 'Claude.cdi3.json'];
+    for (const f of files) {
+      try { fetch(base + f, { priority: 'low' }).catch(() => {}); } catch (_) {}
+    }
+  }
+
   async function switchStance(stanceKey, playAfter) {
     const spec = STANCES[stanceKey];
     if (!spec || !app) return;
+    clearTimeout(playAfterTimer);
     if (stanceKey === currentStance && model && !fade) {
       if (playAfter) play(playAfter, true);
       return;
     }
     const request = ++loadId;
     finishFade();
+    const toRelaxed = stanceKey === 'relaxed';
+    const animateBridge = !!(model && !state.reducedMotion);
+
+    // Stage 1: Immediate physical anticipation (unclasping downward / gathering inward)
+    if (animateBridge && controller && typeof controller.beginTransition === 'function') {
+      controller.beginTransition(toRelaxed ? 'unfold-out' : 'fold-out', { duration: 0.30 });
+    }
+
     let incoming = null;
     try {
-      incoming = await window.PIXI.live2d.Live2DModel.from(spec.url, {
+      const loadTask = window.PIXI.live2d.Live2DModel.from(spec.url, {
         autoInteract: false,
         autoUpdate: false
       });
+      const [loaded] = await Promise.all([
+        loadTask,
+        animateBridge ? waitMs(190) : Promise.resolve()
+      ]);
+      incoming = loaded;
       if (request !== loadId) {
         incoming.destroy();
         return;
@@ -273,8 +321,15 @@
       const incomingController = window.EchoOriginal.bind(incoming, nextMotion, () => state, clock);
       const crossfade = !!(outgoing && !state.reducedMotion);
 
+      // Stage 2: Pre-pose incoming arms at mid-arc hand-off point, transfer physics, smootherstep fade
       if (crossfade) {
         if (incomingController.hydrate && snap) incomingController.hydrate(snap);
+        if (typeof incomingController.beginTransition === 'function') {
+          incomingController.beginTransition(toRelaxed ? 'unfold-in' : 'fold-in', {
+            duration: toRelaxed ? 0.50 : 0.56,
+            prepose: true
+          });
+        }
         fit(incoming);
         stepRig(incoming, 16);
         stepRig(incoming, 16);
@@ -293,7 +348,15 @@
         incoming.filterArea = app.screen;
         incoming.alpha = 0;
         outgoing.alpha = 1;
-        fade = { outgoing, controller: previous, start: frameTime, filter };
+        fade = {
+          outgoing,
+          controller: previous,
+          start: frameTime,
+          duration: 280,
+          filter,
+          armIndices: findArmDrawableIndices(outgoing)
+        };
+        spawnSparkles('transition', false);
       } else if (outgoing) {
         dispose(outgoing);
       }
@@ -305,7 +368,17 @@
       app.stage.addChildAt(model, crossfade ? 1 : 0);
       fitModel();
       applyState(state);
-      if (playAfter) play(playAfter, true);
+
+      // Stage 3: If an arm gesture triggered the switch, blend it right out of the unfold arc
+      if (playAfter) {
+        if (crossfade) {
+          playAfterTimer = setTimeout(() => {
+            if (request === loadId) play(playAfter, true);
+          }, 150);
+        } else {
+          play(playAfter, true);
+        }
+      }
       postParent({ type: 'stance', stance: currentStance });
     } catch (err) {
       if (incoming && incoming !== model) dispose(incoming);
@@ -412,6 +485,8 @@
       });
 
       postParent({ type: 'ready', stance: currentStance });
+      // Quietly warm browser cache for the alternate stance so switching is instant
+      setTimeout(() => preloadStance('relaxed'), 1500);
     } catch (err) {
       postParent({ type: 'error', message: err && err.message ? err.message : String(err) });
     }

@@ -392,4 +392,46 @@ for (const folded of [false, true]) for (const fps of [24, 30, 60, 120]) {
   assert.ok(Math.abs(other.values.AngleX - v.AngleX) < 3.5);
   assert.ok(Math.abs(other.values.EyeBallX - v.EyeBallX) < 0.15);
 }
-console.log('Echo Phase 2B emotions, petting affection, wave/heart/joy/shy and crossfade hydrate OK');
+
+// 3-stage physical stance transitions: Folded <-> Relaxed anticipation, pre-posed hand-off, and smooth settle.
+for (const fps of [30, 60]) {
+  // 1) Folded -> Relaxed (unfold-out -> unfold-in)
+  const fOut = richStage(fps, true);
+  fOut.advance(0.4);
+  fOut.driver.beginTransition('unfold-out', { duration: 0.30 });
+  fOut.advance(0.20);
+  assert.ok(fOut.values.EchoJoinY < -0.22 && fOut.values.EchoGrip < -0.22 && fOut.values.EchoFoldR < -0.2);
+
+  const rIn = richStage(fps, false);
+  rIn.driver.hydrate(fOut.driver.snapshot());
+  rIn.driver.beginTransition('unfold-in', { duration: 0.50, prepose: true });
+  rIn.advance(1 / fps);
+  assert.ok(rIn.values.EchoUpperArmR < -0.35 && rIn.values.EchoUpperArmL < -0.35 &&
+    rIn.values.EchoElbowR < -0.45 && rIn.values.EchoReachR > 0.25 && rIn.values.EchoRestR < 0.6);
+  rIn.advance(0.95);
+  hanging(rIn.values);
+
+  // 2) Relaxed -> Folded (fold-out -> fold-in)
+  const rOut = richStage(fps, false);
+  rOut.advance(0.4, hanging);
+  rOut.driver.beginTransition('fold-out', { duration: 0.30 });
+  rOut.advance(0.22);
+  assert.ok(rOut.values.EchoUpperArmR < -0.25 && rOut.values.EchoUpperArmL < -0.25 &&
+    rOut.values.EchoElbowR < -0.35 && rOut.values.EchoReachR > 0.2);
+
+  const fIn = richStage(fps, true);
+  fIn.driver.hydrate(rOut.driver.snapshot());
+  fIn.driver.beginTransition('fold-in', { duration: 0.56, prepose: true });
+  fIn.advance(1 / fps);
+  assert.ok(fIn.values.EchoJoinY < -0.3 && fIn.values.EchoGrip < -0.3);
+  fIn.advance(1.0);
+  assert.ok(Math.abs(fIn.values.EchoJoinY) < 0.2 && Math.abs(fIn.values.EchoGrip) < 0.2);
+
+  // 3) Reduced motion ignores transitions safely
+  const rm = richStage(fps, false);
+  rm.set({ reducedMotion: true });
+  rm.driver.beginTransition('fold-out');
+  rm.advance(0.3);
+  hanging(rm.values);
+}
+console.log('Echo Phase 2B emotions, petting affection, wave/heart/joy/shy, crossfade hydrate and stance transitions OK');

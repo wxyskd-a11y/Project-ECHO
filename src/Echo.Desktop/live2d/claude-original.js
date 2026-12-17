@@ -75,10 +75,13 @@
     const sign = side === 'R' ? 1 : -1;
     const joints = new Map();
 
-    function joint(name, target, rate, damping, dt, still, neutral = 0) {
-      if (!joints.has(name)) joints.set(name, { x: neutral, v: 0 });
+    function joint(name, target, rate, damping, dt, still, neutral = 0, snap = false) {
+      if (!joints.has(name)) joints.set(name, { x: snap ? target : neutral, v: 0 });
       const z = joints.get(name);
-      if (still) {
+      if (snap) {
+        z.x = target;
+        z.v = 0;
+      } else if (still) {
         z.x = neutral;
         z.v = 0;
       } else {
@@ -93,7 +96,7 @@
       return z;
     }
 
-    return function update(dt, still, action, t, time, breath, body, roll, level) {
+    return function update(dt, still, action, t, time, breath, body, roll, level, gather = 0, prepose = false) {
       const lead = action === 'offer' + side;
       const lag = side === 'R' ? 0 : 0.115;
       const phase = 1.27 * time + sign * 0.68;
@@ -109,39 +112,41 @@
       // are (1,1,1,0,.72) and (-1,-1,-.23,1,1) respectively.
       const wave = rich && side === 'R' && action === 'wave' ? envelope(t, 0, .57, 1.75, 2.48) : 0;
       const heart = rich && side === 'R' && action === 'heart' ? envelope(t, 0, .65, 1.48, 2.38) : 0;
-      const idle = 1 - wave - heart;
+      const g = rich ? clamp(gather, 0, 1) : 0;
+      const idle = Math.max(0, 1 - wave - heart - 0.65 * g);
       const tuck = action === 'shy' ? envelope(t, 0, .55, 1.4, 2.35) : 0;
       const weight = clamp(sign * (body * 0.039 - roll * 0.014), -0.26, 0.26);
       const drift = 0.025 * Math.sin(phase) + 0.016 * Math.sin(0.61 * time - sign);
-      const lift = rich ? .5 * open + .38 * offer + .12 * bow + .72 * wave + heart - .12 * tuck : 0.54 * open + 0.44 * offer + 0.14 * bow;
+      const lift = (rich ? .5 * open + .38 * offer + .12 * bow + .72 * wave + heart - .12 * tuck : 0.54 * open + 0.44 * offer + 0.14 * bow) + .24 * g;
       const shoulder = joint('Clavicle', lift + idle * level * (0.12 * (breath - 0.5) + weight * 0.34 + drift),
-        13.5, 0.90, dt, still);
-      const extension = rich ? .76 * open + .48 * offer + .08 * bow + .58 * wave - heart - .055 * tuck : 0.48 * open + 0.32 * offer + 0.33 * bow;
+        13.5, 0.90, dt, still, 0, prepose);
+      const extension = (rich ? .76 * open + .48 * offer + .08 * bow + .58 * wave - heart - .055 * tuck : 0.48 * open + 0.32 * offer + 0.33 * bow) - .56 * g;
       const upper = joint('UpperArm', extension + idle * (0.14 * shoulder.x + level * (drift - weight * 0.1)),
-        rich ? 15 : 11.2, 0.93, dt, still);
-      const flex = rich ? .53 * open + .9 * offer - .1 * returning + wave - heart :
-        0.41 * open + 0.61 * offer - 0.22 * returning - 0.15 * bow;
+        rich ? 15 : 11.2, 0.93, dt, still, 0, prepose);
+      const flex = (rich ? .53 * open + .9 * offer - .1 * returning + wave - heart :
+        0.41 * open + 0.61 * offer - 0.22 * returning - 0.15 * bow) - .74 * g;
       const elbow = joint('Elbow', flex + idle * (level * (0.11 * weight -
-        0.039 * Math.cos(phase - 0.24)) - 0.044 * upper.v), rich ? 14 : 9.8, 0.85, dt, still);
-      const depth = joint('Reach', rich ? .09 * open + .96 * offer + .24 * wave + heart :
-        0.47 * open + 0.69 * offer + 0.21 * bow, rich ? 14 : 10.8, 0.91, dt, still);
-      const wrist = joint('Wrist', rich ? .84 * open + .92 * offer - .53 * bow - .16 * returning
+        0.039 * Math.cos(phase - 0.24)) - 0.044 * upper.v), rich ? 14 : 9.8, 0.85, dt, still, 0, prepose);
+      const depth = joint('Reach', (rich ? .09 * open + .96 * offer + .24 * wave + heart :
+        0.47 * open + 0.69 * offer + 0.21 * bow) + .48 * g, rich ? 14 : 10.8, 0.91, dt, still, 0, prepose);
+      const wrist = joint('Wrist', (rich ? .84 * open + .92 * offer - .53 * bow - .16 * returning
         + idle * (.035 * level * Math.sin(phase) - .065 * elbow.v)
         + wave * (1 - .55 * Math.sin(6.4 * (t - 1)) ** 2) - .23 * heart :
         -0.24 * upper.x - 0.38 * elbow.x - 0.086 * elbow.v +
-        0.36 * offer - 0.23 * returning + 0.09 * bow + level * 0.072 * Math.sin(phase - 0.52),
-        rich ? 25 : 10.5, 0.72, dt, still);
+        0.36 * offer - 0.23 * returning + 0.09 * bow + level * 0.072 * Math.sin(phase - 0.52)) - .22 * g,
+        rich ? 25 : 10.5, 0.72, dt, still, 0, prepose);
       // Relax into the weight-bearing pose as the elbow unfolds. At startup
       // and in reduced motion this pose is already fully engaged.
       // Chest contact uses the probe's default Rest=1 at full flexion.
-      joint('Rest', rich ? 1 - open - offer - .9 * bow - wave - 4 * heart * (1 - heart) :
-        1 - 0.92 * open - 0.86 * offer - 0.39 * bow, 10.1, 1, dt, still, 1);
+      const restTarget = rich ? 1 - open - offer - .9 * bow - wave - 4 * heart * (1 - heart) - .68 * g :
+        1 - 0.92 * open - 0.86 * offer - 0.39 * bow;
+      joint('Rest', clamp(restTarget, 0, 1), 10.1, 1, dt, still, 1, prepose);
       // Loose fabric can settle after the hand stops. Drive it by joint speed
       // so holding a pose never leaves the cuff pulled to one side.
-      joint('Sleeve', (rich ? .22 : 1) * (-0.28 * elbow.v - 0.16 * depth.v - 0.08 * wrist.v), 14, 0.51, dt, still);
-      joint('Hand', rich ? .82 * open + .84 * offer + .05 * wrist.v :
+      joint('Sleeve', (rich ? .22 : 1) * (-0.28 * elbow.v - 0.16 * depth.v - 0.08 * wrist.v), 14, 0.51, dt, still, 0, prepose);
+      joint('Hand', (rich ? .82 * open + .84 * offer + .05 * wrist.v :
         0.23 * open - 0.24 * offer + 0.1 * bow + 0.11 * wrist.v +
-        level * 0.095 * Math.sin(phase - 0.84), 8.4, 0.74, dt, still);
+        level * 0.095 * Math.sin(phase - 0.84)) - .18 * g, 8.4, 0.74, dt, still, 0, prepose);
       for (const [name, jointState] of joints) put('Echo' + name + side, clamp(jointState.x));
     };
   }
@@ -162,6 +167,26 @@
     let current = 'rest', requested = '', since = 0, quiet = false;
     let affection = 0, lastPet = -10;
     let lastYaw = 0, hair = 0, velocity = 0;
+    let transition = null;
+
+    function smootherstep(x) {
+      const u = clamp(x, 0, 1);
+      return u * u * u * (u * (6 * u - 15) + 10);
+    }
+
+    function beginTransition(kind, opts = {}) {
+      const defaults = { 'unfold-out': 0.30, 'unfold-in': 0.52, 'fold-out': 0.30, 'fold-in': 0.56 };
+      if (!defaults[kind] || state().reducedMotion) {
+        transition = null;
+        return;
+      }
+      transition = {
+        kind,
+        start: elapsed,
+        duration: Number.isFinite(opts.duration) && opts.duration > 0.05 ? opts.duration : defaults[kind],
+        prepose: !!opts.prepose
+      };
+    }
 
     // Cascaded responses retain velocity while a gesture or cursor target changes.
     function follow(key, target, rate, stages = 2) {
@@ -217,8 +242,10 @@
       dt = clamp((stamp - now) / 1000, 0, 0.05);
       now = stamp;
       const s = state();
-      quiet = !!s.reducedMotion;
+      const quietNow = !!s.reducedMotion;
+      quiet = quietNow;
       if (!quiet) elapsed += dt;
+      else transition = null;
       if (elapsed - lastPet >= 10) affection = 0;
       else if (elapsed - lastPet >= 9) affection = Math.min(1, affection);
       else if (elapsed - lastPet >= 8) affection = Math.min(2, affection);
@@ -270,9 +297,54 @@
       const yaw = follow('yaw', (rich ? 27 : 19) * gazeX * gain('turn') + shake * 16 + cadence, 13 * speed)
         + 2.5 * sway * Math.sin(0.61 * elapsed);
       const posture = 1 - Math.max(pet, shy, joy, wave, heart);
+      let tGather = 0, tFoldDrop = 0, tFoldOpen = 0, tFoldGrip = 0;
+      let tBow = 0, tPitch = 0, tRise = 0, tBlink = 0, tSmile = 0, preposeArms = false, preposeFold = false;
+      if (transition && !quiet) {
+        const td = Math.max(0, elapsed - transition.start);
+        const p = clamp(td / transition.duration, 0, 1);
+        const sEase = smootherstep(p);
+        const outEase = 1 - Math.pow(1 - p, 2.4);
+        if (transition.kind === 'unfold-out') {
+          const bell = envelope(p, 0.02, 0.32, 0.66, 1.0);
+          tFoldDrop = 0.78 * outEase;
+          tFoldOpen = 0.72 * outEase;
+          tFoldGrip = -0.88 * outEase;
+          tPitch = -2.4 * bell;
+          tRise = -1.7 * bell;
+          tBlink = 0.76 * envelope(p, 0.10, 0.38, 0.58, 0.92);
+        } else if (transition.kind === 'unfold-in') {
+          tGather = 1 - sEase;
+          preposeArms = transition.prepose;
+          transition.prepose = false;
+          tPitch = -1.8 * tGather;
+          tRise = -1.3 * tGather;
+          tBlink = 0.42 * envelope(p, 0.0, 0.08, 0.18, 0.44);
+          if (p >= 1) transition = null;
+        } else if (transition.kind === 'fold-out') {
+          const bell = envelope(p, 0.04, 0.34, 0.68, 1.0);
+          tGather = outEase;
+          tBow = 0.07 * outEase;
+          tPitch = -2.6 * bell;
+          tRise = -1.8 * bell;
+          tBlink = 0.76 * envelope(p, 0.12, 0.40, 0.60, 0.92);
+        } else if (transition.kind === 'fold-in') {
+          const easeOut = 1 - sEase;
+          const settleWave = envelope(p, 0.34, 0.60, 0.72, 1.0);
+          tFoldDrop = 0.58 * easeOut - 0.16 * settleWave;
+          tFoldOpen = 0.52 * easeOut - 0.12 * settleWave;
+          tFoldGrip = -0.60 * easeOut + 0.36 * settleWave;
+          tBow = 0.055 * easeOut;
+          tPitch = -2.0 * easeOut - 0.9 * settleWave;
+          tRise = -1.4 * easeOut + 0.5 * settleWave;
+          tSmile = 0.16 * settleWave;
+          preposeFold = transition.prepose;
+          transition.prepose = false;
+          if (p >= 1) transition = null;
+        }
+      }
       const pitch = follow('pitch', (feeling ? feeling[7] * posture : 0) - 10.8 * shy
         - (6 + affection) * pet + 2 * nuzzle + 2 * hop + gazeY * (1 - shy) * (rich ? 17 : 12) * gain('turn') + nod + reach * 7 + welcome * 3.5 - bow * (rich ? 12 : 8) + cadence
-        + (speak ? Math.sin(3.1 * elapsed) * 2.3 : 0), 14 * speed);
+        + (speak ? Math.sin(3.1 * elapsed) * 2.3 : 0) + tPitch, 14 * speed);
       const roll = follow('roll', (feeling ? feeling[8] * posture : 0)
         + (7 + affection) * pet + 2.7 * nuzzle - 6 * shy + 9 * rock - 6 * wave + 5 * heart + tilt - gazeX * 2.4 + welcome * 3.6 - bow * 2.2 + (rich ? 7 * offer + cadence : 0), 11)
         + 1.5 * sway * Math.sin(0.77 * elapsed);
@@ -284,14 +356,14 @@
       put('BodyAngleX', rich ? clamp(body, -10, 10) : body);
       put('Breath', follow('breath', clamp(breathe * (rich ? 1 : .75) + reach * 0.55 + .35 * hop, 0, 1), 10));
       if (rich) {
-        const rise = 5 * hop - 1.4 * shy + 2.3 * (breathe - .4) + .16 * pitch - 4 * bow + 2 * reach;
+        const rise = 5 * hop - 1.4 * shy + 2.3 * (breathe - .4) + .16 * pitch - 4 * bow + 2 * reach + tRise;
         put('BodyAngleY', follow('rise', clamp(rise, -10, 10), 6));
         put('BodyAngleZ', follow('lean', clamp(7 * rock - 1.15 * shift + .18 * roll + 3.6 * offer - .1 * body, -10, 10), 5));
       }
 
       if (arms.length || folded || rich) {
         const dip = rich ? .022 * breathe + .04 * Math.max(0, -nod / 12) : 0;
-        put('EchoBow', follow('bow', bow + dip * (1 - bow), 13));
+        put('EchoBow', follow('bow', bow + tBow + dip * (1 - bow), 13));
       }
       if (folded) {
         // The two palms share one contact point. Each elbow independently
@@ -299,18 +371,27 @@
         const settle = action === 'settle' ? envelope(t, 0.06, 0.77, 1, 2.32) : 0;
         const shift = Math.sin(0.71 * elapsed + 0.3) * 0.085 * sway;
         const carry = follow('carry', .85 * rock - .35 * shy + 0.048 * body + shift + (rich ? .4 : -.36) * settle, 6);
-        const ease = .67 * hop + .72 * shy + (breathe - 0.45) * 0.32 * sway + 0.44 * bow + (rich ? .81 : .68) * settle;
+        const easeTarget = .67 * hop + .72 * shy + (breathe - 0.45) * 0.32 * sway + 0.44 * bow + (rich ? .81 : .68) * settle - tFoldDrop;
+        if (preposeFold) {
+          channels.set('join', new Float64Array([easeTarget, easeTarget]));
+          channels.set('grip', new Float64Array([tFoldGrip, tFoldGrip]));
+          channels.set('EchoFoldR', new Float64Array([-tFoldOpen, -tFoldOpen]));
+          channels.set('EchoFoldL', new Float64Array([-tFoldOpen, -tFoldOpen]));
+        }
+        const joinRate = transition ? 16 : 11;
+        const gripRate = transition ? 15 : 9;
+        const joinVal = follow('join', easeTarget, joinRate);
         put('EchoJoinX', clamp(carry));
-        put('EchoJoinY', clamp(follow('join', ease, 9)));
+        put('EchoJoinY', clamp(joinVal));
         for (const sign of [-1, 1]) {
           const elbow = sign < 0 ? 'EchoFoldR' : 'EchoFoldL';
           const sleeve = 0.09 * Math.sin(elapsed * 1.19 + sign) * sway;
-          put(elbow, clamp(follow(elbow, sleeve + ease * 0.55 + sign * carry * 0.56, 11 + sign)));
+          put(elbow, clamp(follow(elbow, sleeve + easeTarget * 0.55 + sign * carry * 0.56 - tFoldOpen, (transition ? 16 : 12) + sign)));
         }
-        const grip = follow('grip', .48 * shy + (rich ? .89 : .64) * settle + 0.28 * bow + 0.18 * breathe * sway, 7);
+        const grip = follow('grip', .48 * shy + (rich ? .89 : .64) * settle + 0.28 * bow + 0.18 * breathe * sway + tFoldGrip, gripRate);
         put('EchoGrip', rich ? clamp(grip) : grip);
       }
-      for (const update of arms) update(dt, quiet, action, t, elapsed, breathe, body, roll, sway);
+      for (const update of arms) update(dt, quiet, action, t, elapsed, breathe, body, roll, sway, tGather, preposeArms);
 
       // Inertial follow through on the outer locks, then the heavier hem.
       velocity += (lastYaw - yaw) * 0.25 + dt * (-64 * hair - 9 * velocity);
@@ -328,7 +409,7 @@
       const closing = envelope(elapsed - nextBlink, -0.095, 0, 0.025, 0.156);
       const wink = follow('wink', action === 'wink' ? envelope(t, 0.24, 0.38, 0.72, 0.9) : 0, 32, 1);
       const resting = follow('resting', Math.max(reach, bow * bow, pet, joy * .92), 13);
-      const open = quiet ? 1 : 1 - Math.max(resting, rich && action === 'wink' ? 0 : closing);
+      const open = quiet ? 1 : 1 - Math.max(resting, tBlink, rich && action === 'wink' ? 0 : closing);
       put('EyeLOpen', Math.min(open, 1 - wink));
       put('EyeROpen', open);
       put('EyeBallX', clamp(gazeX * 0.81 + glances * (-.21 * glance + .016 * Math.sin(4.3 * elapsed))));
@@ -366,7 +447,7 @@
         put('Cheek', follow('flush', blend(3, .045 * level), 8));
         for (const side of ['L', 'R']) {
           const offset = (side === 'L' ? 1 : -1) * blend(6);
-          const smile = blend(2, lively ? .16 : .05);
+          const smile = blend(2, lively ? .16 : .05) + tSmile;
           put('Eye' + side + 'Smile', follow('smile' + side, clamp(smile + .2 * wink * (side === 'L' ? 1 : -1), 0, 1), 17));
           put('Brow' + side + 'Y', follow('lift' + side, blend(4) + offset, 15));
           put('Brow' + side + 'Angle', follow('angle' + side, blend(5) - .5 * offset, 14));
@@ -397,7 +478,7 @@
       for (const [k, values] of Object.entries(snap.channels)) channels.set(k, Float64Array.from(values));
       now = clock();
     }
-    return { play, setPointer, snapshot, hydrate, get affection() { return affection; },
+    return { play, setPointer, beginTransition, snapshot, hydrate, get affection() { return affection; },
       get action() { return current; } };
   }
   root.EchoOriginal = { actions, armActions, foldedActions, richActions, richArmActions, emotions, bind };

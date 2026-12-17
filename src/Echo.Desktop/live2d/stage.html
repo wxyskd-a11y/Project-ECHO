@@ -381,6 +381,24 @@
     target.deltaTime = 0;
   }
 
+  const ARM_DRAWABLE_IDS = new Set([
+    'ArtMeshHandwear', 'ArtMeshHandwearL', 'ArtMeshHandwearR', 'ArtMeshLayerL', 'ArtMeshLayerR'
+  ]);
+
+  function findArmDrawableIndices(target) {
+    const core = target && target.internalModel && target.internalModel.coreModel;
+    const d = core && core.getModel && core.getModel().drawables;
+    if (!d) return [];
+    const ids = typeof core.getDrawableIds === 'function' ? core.getDrawableIds() : (d.ids || []);
+    const indices = [];
+    for (let i = 0; i < d.count; ++i) {
+      if ((ids[i] && ARM_DRAWABLE_IDS.has(ids[i])) || [300, 305, 310].includes(d.drawOrders[i])) {
+        indices.push(i);
+      }
+    }
+    return indices;
+  }
+
   function advance(ms) {
     if (!model || state.reducedMotion) return;
     frameTime += ms;
@@ -388,16 +406,18 @@
     drawSparkles(ms / 1000);
     if (!isOriginal(config)) return;
     if (fade) {
-      const u = Math.min(1, (frameTime - fade.start) / 260);
-      const a = u * u * (3 - 2 * u);
+      const dur = fade.duration || 280;
+      const u = Math.min(1, (frameTime - fade.start) / dur);
+      const a = u * u * u * (u * (6 * u - 15) + 10);
       if (u === 1) finishFade();
       else {
         stepRig(fade.outgoing, ms);
-        // Retire uncovered sleeve pixels too. The shared base stays opaque.
+        // Retire uncovered arm/sleeve pixels cleanly across the smootherstep arc.
         if (isRich()) {
           const d = fade.outgoing.internalModel.coreModel.getModel().drawables;
-          for (let i = 0; i < d.count; ++i) {
-            if ([300,305,310].includes(d.drawOrders[i])) d.opacities[i] *= 1 - a;
+          const outAlpha = Math.max(0, 1 - a * 1.15);
+          for (const idx of fade.armIndices) {
+            d.opacities[idx] *= outAlpha;
           }
         }
         model.alpha = fade.filter.alpha = a;
@@ -419,9 +439,18 @@
       // Keep the current pose on screen while loading. Only the latest
       // selection can become active, even if two requests finish out of order.
       pendingConfig = Object.assign({}, nextConfig || config);
-      incoming = await window.PIXI.live2d.Live2DModel.from(modelUrl, {
+      const stanceSwap = !!(model && isOriginal(config) && isOriginal(pendingConfig) &&
+        Boolean(config.Motion?.folded) !== Boolean(pendingConfig.Motion?.folded) && !state.reducedMotion);
+      const toRelaxed = stanceSwap && !pendingConfig.Motion?.folded;
+      if (stanceSwap && !manual && typeof controller?.beginTransition === 'function') {
+        controller.beginTransition(toRelaxed ? 'unfold-out' : 'fold-out', { duration: 0.30 });
+      }
+      const loadTask = window.PIXI.live2d.Live2DModel.from(modelUrl, {
         autoInteract: false, autoUpdate: false
       });
+      const waitAnticipation = stanceSwap && !manual ? new Promise(r => setTimeout(r, 190)) : Promise.resolve();
+      const [loadedIncoming] = await Promise.all([loadTask, waitAnticipation]);
+      incoming = loadedIncoming;
       if (request !== loadId) {
         incoming.destroy();
         return;
@@ -433,6 +462,12 @@
       const incomingController = pendingConfig.Original ? bindController(incoming, pendingConfig) : null;
       if (crossfade) {
         incomingController.hydrate?.(snap);
+        if (stanceSwap && typeof incomingController?.beginTransition === 'function') {
+          incomingController.beginTransition(toRelaxed ? 'unfold-in' : 'fold-in', {
+            duration: toRelaxed ? 0.50 : 0.56,
+            prepose: true
+          });
+        }
         fit(incoming);
         stepRig(incoming, 16);
         stepRig(incoming, 16);
@@ -455,7 +490,14 @@
         incoming.filterArea = app.screen;
         incoming.alpha = 0;
         outgoing.alpha = 1;
-        fade = { outgoing, controller: previous, start: frameTime, filter };
+        fade = {
+          outgoing,
+          controller: previous,
+          start: frameTime,
+          duration: 280,
+          filter,
+          armIndices: findArmDrawableIndices(outgoing)
+        };
       } else if (outgoing) dispose(outgoing);
       model = incoming;
       config = pendingConfig;
