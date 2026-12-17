@@ -144,8 +144,8 @@
   function play(name, tap) {
     if (!controller || !name) return;
     controller.play(name);
-    if (tap || ['pet', 'happy', 'shy', 'welcome', 'wave', 'heart', 'joy'].includes(name)) {
-      spawnSparkles(name, name === 'pet' || name === 'wink' || name === 'tilt');
+    if (tap || ['pet', 'happy', 'shy', 'welcome', 'wave', 'waveBoth', 'heart', 'pray', 'cheer', 'giggle', 'joy'].includes(name)) {
+      spawnSparkles(name, name === 'pet' || name === 'wink' || name === 'tilt' || name === 'giggle' || name === 'peek');
     }
   }
 
@@ -443,12 +443,12 @@
         if (head) {
           const streak = frameTime - lastTap <= 6500;
           lastTap = frameTime;
-          const variety = ['pet', 'pet', 'wink', 'pet', 'tilt'];
+          const variety = ['pet', 'wink', 'peek', 'giggle', 'tilt'];
           action = streak ? 'pet' : variety[headTapIdx++ % variety.length];
         } else {
           const gestures = config.Motion.folded
-            ? ['settle', 'joy', 'nod', 'shy']
-            : ['heart', 'wave', 'offerR', 'joy'];
+            ? ['settle', 'pray', 'cheer', 'giggle', 'peek', 'shy']
+            : ['heart', 'wave', 'waveBoth', 'pray', 'cheer', 'giggle'];
           action = gestures[bodyTapIdx++ % gestures.length];
         }
         play(action, true);
@@ -473,7 +473,7 @@
         } else if (msg.type === 'setStance') {
           switchStance(msg.stance, msg.playAfter);
         } else if (msg.type === 'play') {
-          const armOnly = ['wave', 'heart', 'welcome', 'offerR', 'offerL'].includes(msg.action);
+          const armOnly = ['wave', 'waveBoth', 'heart', 'welcome', 'offerR', 'offerL'].includes(msg.action);
           if (armOnly && currentStance !== 'relaxed') {
             switchStance('relaxed', msg.action);
           } else if (msg.action === 'settle' && currentStance !== 'folded') {

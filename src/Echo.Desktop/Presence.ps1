@@ -215,12 +215,18 @@ if ((Get-Variable -Name live2d -ErrorAction SilentlyContinue) -and ($live2d.RigR
             if ($live2d.RichRig) {
                 $gestureNames['pet']='摸头回应'
                 $gestureNames['joy']='开心轻晃'
+                $gestureNames['cheer']='元气欢呼'
+                $gestureNames['pray']='双手捧心'
+                $gestureNames['giggle']='掩口轻笑'
+                $gestureNames['peek']='好奇探头'
                 $gestureNames['shy']='害羞微缩'
+                $gestureNames['sigh']='轻叹放松'
             }
             if ($live2d.ArmRig) {
                 $gestureNames['welcome']='展臂欢迎'
                 if ($live2d.RichRig) {
                     $gestureNames['wave']='招手打招呼'
+                    $gestureNames['waveBoth']='双手挥挥'
                     $gestureNames['heart']='轻按心口'
                 }
                 $gestureNames['offerR']='右手示意'
@@ -248,7 +254,7 @@ if ((Get-Variable -Name live2d -ErrorAction SilentlyContinue) -and ($live2d.RigR
             if ($live2d.FoldedUrl) {
                 $folded=$live2d.ClaudeUrl -eq $live2d.FoldedUrl
                 foreach ($item in $gestures.Items) {
-                    $hide=($folded -and $item.Tag -in 'welcome','wave','heart','offerR','offerL') -or (!$folded -and $item.Tag -eq 'settle')
+                    $hide=($folded -and $item.Tag -in 'welcome','wave','waveBoth','heart','offerR','offerL') -or (!$folded -and $item.Tag -eq 'settle')
                     $item.Visibility=if ($hide) {'Collapsed'} else {'Visible'}
                 }
             }

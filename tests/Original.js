@@ -309,8 +309,10 @@ console.log('Echo rich Relaxed and Folded channels, speech, gestures and physics
 
 // Phase 2B living companion tests: wave, heart, pet affection streak, joy, shy, 7 emotions, snapshot/hydrate.
 const { richActions, richArmActions, emotions } = globalThis.EchoOriginal;
-assert.ok(richActions.includes('pet') && richActions.includes('joy') && richActions.includes('shy'));
-assert.ok(richArmActions.includes('wave') && richArmActions.includes('heart'));
+assert.ok(richActions.includes('pet') && richActions.includes('joy') && richActions.includes('shy') &&
+  richActions.includes('pray') && richActions.includes('cheer') && richActions.includes('giggle') &&
+  richActions.includes('peek') && richActions.includes('sigh'));
+assert.ok(richArmActions.includes('wave') && richArmActions.includes('waveBoth') && richArmActions.includes('heart'));
 assert.deepEqual([...emotions].sort(), ['angry','focus','happy','sad','shy','smile','surprised']);
 
 for (const folded of [false, true]) for (const fps of [24, 30, 60, 120]) {
@@ -382,9 +384,18 @@ for (const folded of [false, true]) for (const fps of [24, 30, 60, 120]) {
     advance(1.65); // t = 3.55s
     hanging(v);
 
+    driver.play('waveBoth');
+    advance(0.95);
+    assert.equal(driver.action, 'waveBoth');
+    assert.ok(v.EchoUpperArmR > 0.45 && v.EchoElbowR > 0.75 && v.EchoRestR < 0.15, 'waveBoth right arm');
+    assert.ok(v.EchoUpperArmL > 0.40 && v.EchoElbowL > 0.65 && v.EchoRestL < 0.25, 'waveBoth left arm');
+    advance(2.65);
+    hanging(v);
+
+    const clavBeforeHeart = v.EchoClavicleR;
     driver.play('heart');
     advance(0.25);
-    assert.ok(v.EchoClavicleR > 0.10 && v.EchoReachR > 0.05 && v.EchoWristR > 0.08 && v.EchoHandR > 0.06, 'heart curved entry arc');
+    assert.ok(v.EchoClavicleR > clavBeforeHeart + 0.08 && v.EchoReachR > 0.05 && v.EchoWristR > 0.08 && v.EchoHandR > 0.06, 'heart curved entry arc');
     advance(0.70); // t = 0.95s
     assert.equal(driver.action, 'heart');
     assert.ok(v.EchoUpperArmR < -0.7 && v.EchoElbowR < -0.7 && v.EchoReachR > 0.75 && v.EchoRestL > 0.99);
@@ -397,6 +408,49 @@ for (const folded of [false, true]) for (const fps of [24, 30, 60, 120]) {
     assert.ok(v.EchoHandOpenR < 0.01, 'heart hand returns to relaxed');
     hanging(v);
   }
+
+  // Universal new rich actions across both Folded and Relaxed stances: pray, cheer, giggle, peek, sigh
+  driver.play('pray');
+  advance(0.95);
+  assert.equal(driver.action, 'pray');
+  assert.ok(v.EyeLOpen < 0.15 && v.EyeROpen < 0.15 && v.EyeLSmile > 0.55);
+  if (folded) assert.ok(v.EchoJoinY > 0.6 && v.EchoGrip > 0.55);
+  else assert.ok(v.EchoUpperArmR < -0.65 && v.EchoUpperArmL < -0.60 && v.EchoHandOpenR > 0.9);
+  advance(2.65);
+  rest(v);
+
+  driver.play('cheer');
+  advance(0.95);
+  assert.equal(driver.action, 'cheer');
+  assert.ok(v.EyeLSmile > 0.6 && v.MouthOpenY > 0.45);
+  if (folded) assert.ok(v.EchoJoinY > 0.4 && v.EchoGrip > 0.45);
+  else assert.ok(v.EchoUpperArmR > 0.55 && v.EchoUpperArmL > 0.50 && v.EchoHandR > 0.65 && v.EchoHandL > 0.60);
+  advance(2.65);
+  rest(v);
+
+  driver.play('giggle');
+  advance(0.95);
+  assert.equal(driver.action, 'giggle');
+  assert.ok(v.EyeLOpen < 0.25 && v.EyeLSmile > 0.7 && v.Cheek > 0.6);
+  if (!folded) assert.ok(v.EchoUpperArmR < -0.65 && v.EchoHandOpenR > 0.9);
+  advance(2.65);
+  rest(v);
+
+  driver.play('peek');
+  advance(0.95);
+  assert.equal(driver.action, 'peek');
+  assert.ok(v.AngleZ > 7 && v.EchoBow > 0.15 && v.BrowLY > 0.35);
+  advance(2.65);
+  rest(v);
+
+  driver.play('sigh');
+  advance(0.72);
+  assert.equal(driver.action, 'sigh');
+  assert.ok(v.Breath > 0.65);
+  advance(0.78);
+  assert.ok(v.AngleY < -2 && v.EchoBow > 0.12);
+  advance(2.15);
+  rest(v);
 
   // Snapshot / Hydrate preserves pose & affection across stance crossfade
   set({emotion: 'shy'});

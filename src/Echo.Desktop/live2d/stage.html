@@ -113,8 +113,8 @@
   function play(name, tap = false) {
     if (!controller) return;
     controller.play(name);
-    if (tap || ['pet','happy','shy','welcome','wave','heart','joy'].includes(name)) {
-      spawnSparkles(name, name === 'pet' || name === 'wink' || name === 'tilt');
+    if (tap || ['pet','happy','shy','welcome','wave','waveBoth','heart','pray','cheer','giggle','joy'].includes(name)) {
+      spawnSparkles(name, name === 'pet' || name === 'wink' || name === 'tilt' || name === 'giggle' || name === 'peek');
     }
   }
 
@@ -293,10 +293,12 @@
             if (head) {
               const streak = frameTime - lastTap <= 6500;
               lastTap = frameTime;
-              const variety = ['pet','pet','wink','pet','tilt'];
+              const variety = ['pet','wink','peek','giggle','tilt'];
               play(streak ? 'pet' : variety[headTapIdx++ % variety.length], true);
             } else {
-              const gestures = config.Motion.folded ? ['settle','joy','nod','shy'] : ['heart','wave','offerR','joy'];
+              const gestures = config.Motion.folded
+                ? ['settle','pray','cheer','giggle','peek','shy']
+                : ['heart','wave','waveBoth','pray','cheer','giggle'];
               play(gestures[bodyTapIdx++ % gestures.length], true);
             }
             postHost({type:'tap',area:head ? 'head' : 'body'});

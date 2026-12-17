@@ -219,12 +219,16 @@
     inferGesture(text) {
       if (this.mood === 'focus' || prefersReducedMotion) return '';
       if (/辛苦|累|休息|抱抱|别急|陪着你|放松|安心/.test(text)) {
-        return this.stance === 'relaxed' ? 'heart' : 'settle';
+        return /松口气|深呼吸|歇/.test(text) ? 'sigh' : (this.stance === 'relaxed' ? 'heart' : 'pray');
       }
+      if (/祈愿|愿望|保佑|心愿|希望你|晚安|好梦/.test(text)) return 'pray';
+      if (/哈哈|呵呵|噗|笑死|有趣|逗/.test(text)) return 'giggle';
+      if (/好奇|猜猜|看看|怎么了|发生什么/.test(text)) return 'peek';
+      if (/加油|冲|太棒|完成|恭喜|开心|厉害/.test(text)) return 'cheer';
+      if (/拜拜|再见|回头见/.test(text)) return this.stance === 'relaxed' ? 'waveBoth' : 'wave';
       if (/你好|晚上好|早上好|下午好|欢迎|嗨/.test(text)) {
         return this.stance === 'relaxed' ? 'wave' : 'nod';
       }
-      if (/太棒|完成|恭喜|开心|厉害/.test(text)) return 'joy';
       if (/害羞|不好意思|夸/.test(text)) return 'shy';
       return '';
     },
@@ -306,10 +310,20 @@
     const TAP_WHISPERS = {
       pet: ['被轻轻摸头了呢，安心继续手头的事吧。', '诶，这样摸头我会有点不好意思的……', '今天也很认真呀，我一直都在。'],
       wave: ['你好呀，欢迎来到暮色电台。'],
+      waveBoth: ['嗨——！双手跟你打招呼，今天也要顺顺利利呀。'],
       heart: ['收到你的信号了，慢慢来就好。'],
+      pray: ['轻轻许个愿，希望你今晚一切安稳顺心。'],
+      cheer: ['加油加油！这一小步推进得超棒！'],
+      giggle: ['噗嗤……被你逗笑了，气氛一下轻松了不少呢。'],
+      peek: ['嗯？凑近看看你在忙什么有趣的事～'],
       wink: ['眨眼——要不要来一轮 25 分钟轻专注？'],
       joy: ['状态很棒，今天一定能顺利收尾！'],
-      shy: ['突然靠这么近，稍微有点害羞呢……']
+      shy: ['突然靠这么近，稍微有点害羞呢……'],
+      curtsy: ['暮色电台向你致意，随时听候吩咐。'],
+      sigh: ['呼……慢慢吐出一口气，把紧绷的肩膀放下来吧。'],
+      welcome: ['欢迎回到暮色电台，灯一直为你留着。'],
+      settle: ['乖乖坐好啦，我在这里安静陪你。'],
+      tilt: ['嗯？在想什么呢，要不要说给我听？']
     };
 
     function triggerBoop() {
