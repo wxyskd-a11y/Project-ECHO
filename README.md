@@ -2,7 +2,7 @@
 
 回响计划是一款从 Windows 桌面起步的个人陪伴助手。默认离线运行，支持专注计时、本地规则和可选的模型对话。Claude 是角色名，实际模型由你指定。
 
-[架构与实施顺序](docs/architecture.md) · [运行与测试规范](docs/spec.md) · [自动测试](https://github.com/wxyskd-a11y/Project-ECHO/actions)
+[线上官网与 Live2D 预览](https://project-echo-254.pages.dev) · [架构与实施顺序](docs/architecture.md) · [运行与测试规范](docs/spec.md) · [自动测试](https://github.com/wxyskd-a11y/Project-ECHO/actions)
 
 ## 快速开始
 
@@ -24,6 +24,14 @@
 麦田视讯使用本机 runtime/field.mp4 和 runtime/field.jpg（封面），私人素材不随仓库分发。缺少这些素材时使用 Q 版角色。影片静音循环，最小化时暂停。系统关闭动态效果时使用静帧。
 
 默认仅持久化角色 ID、今日计划与用户主动保存的长期记忆。项目当前不写入聊天流水，不启用麦克风、开机启动或云端服务。
+
+## 线上官网与网页端 Live2D 舞台
+
+无需下载安装即可在浏览器直接体验 Project ECHO 暮色电台与 Claude Live2D 舞台：
+
+- **在线预览**：https://project-echo-254.pages.dev （由 Cloudflare Pages 直接从本仓库 `site/` 目录自动构建部署）
+- **实时 Live2D 交互舞台**（[site/live2d](site/live2d)）：支持全页鼠标视线跟随、镜头切换（近景 / 中景 / 全身）、三段式自然衔接的「交叠 ↔ 垂手」双站姿切换，以及「摸头 / 招手 / 扶胸 / 眨眼 / 开心」等动作与表情联动；开启系统减少动态效果时自动回退静帧立绘。
+- **浏览器互动试玩**：可在页面中直接切换「静默 / 柔和 / 活跃」陪伴氛围、体验本地对话指令、专注倒计时与 M3 长期记忆抽屉（纯前端运行，不上传个人数据）。
 
 ## 项目架构
 
@@ -90,7 +98,7 @@ flowchart LR
 安装好 Cubism 运行库后，将个人模型包里的 `Claude` 目录放到 `runtime/live2d/model/`。ECHO 通过目录中的 `Claude.model3.json` 和 `Claude.echo.json` 识别专用绑定。标记文件的 `version` 为 1，`profile` 指定控制器。请保留配套的标记文件，不同版本的参数和动作不通用。仓库不分发个人模型、图集或 Cubism 运行库。
 
 - **整张原画版**使用 `"profile": "original"`。一张完整纹理绑定一个 ArtMesh，基础版默认近景。轻点头部触发歪头、眨单眼或侧耳倾听，轻点身体触发点头、闭眼深呼吸或摇头。视线、呼吸、发梢、裙摆和轻微唇动都在同一张图上完成。
-- **整图站姿扩展**在上述标记中增加 `"armRig": 1`，默认中景。自然垂手时，只有手动选择展臂或左右手示意才会抬手，结束后双手回到身侧。对应的双手交叠版还需 `"folded": 1` 和 `Claude/Folded/ClaudeFolded.model3.json` 及其配套文件。两版齐备时默认双手交叠，在形象菜单的「Claude · 站姿」里可随时切换，当次选择不写入设置。每种站姿使用独立的单张完整立绘，支持轻拢双手或左右手示意等各自适用的动作。
+- **整图站姿扩展**在上述标记中增加 `"armRig": 1`，默认中景。自然垂手时，只有手动选择展臂或左右手示意才会抬手，结束后双手回到身侧。对应的双手交叠版还需 `"folded": 1` 和 `Claude/Folded/ClaudeFolded.model3.json` 及其配套文件。两版齐备时默认双手交叠，在形象菜单的「Claude · 站姿」里可随时切换，当次选择不写入设置。切换站姿时通过三段式动作预备与姿态交接实现「交叠 ↔ 垂手」自然衔接；招手（`wave`）与扶胸（`heart`）具备肩→大臂→肘→腕→手掌层级延迟、柔和弧线与掌指张合表现，桌面端（[claude-original.js](src/Echo.Desktop/live2d/claude-original.js)）与网页端（[site/live2d/claude-original.js](site/live2d/claude-original.js)）共用同一套控制器逻辑。
 - **分层版**使用 `"profile": "portrait"`，默认近景。肩、肘、腕和手型有独立绑定，支持挥手、托腮等动作。`palm` 指向张开手掌的 ArtMesh ID，供掌心花火定位。
 - 早期没有 `profile` 字段的专用包保留原来的全身视角和动作映射。
 
