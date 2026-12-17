@@ -1,0 +1,14 @@
+{
+  "name": "project-echo",
+  "compatibility_date": "2026-12-17",
+  "pages_build_output_dir": "site",
+  "ai": {
+    "binding": "AI"
+  },
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  }
+}

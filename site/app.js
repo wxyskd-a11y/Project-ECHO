@@ -171,6 +171,9 @@
     ready: false,
     mood: 'ready',
     emotion: 'smile',
+    stance: 'folded',
+    speaking: false,
+    thinking: false,
     speakTimer: null,
     post(msg) {
       if (!this.ready || !this.frame || !this.frame.contentWindow) return;
@@ -182,24 +185,77 @@
           mode: activeMood,
           mood: this.mood,
           emotion: this.mood === 'focus' ? 'focus' : this.emotion,
+          speaking: this.speaking,
+          thinking: this.thinking,
           reducedMotion: prefersReducedMotion
         },
         extra || {}
       );
       this.post({ type: 'setState', state: next });
     },
-    reactReply(text) {
+    setThinking(active) {
+      this.thinking = Boolean(active);
+      if (this.thinking) {
+        clearTimeout(this.speakTimer);
+        this.speaking = false;
+      }
+      this.syncState();
+    },
+    setSpeaking(active, emotion) {
+      clearTimeout(this.speakTimer);
+      this.speaking = Boolean(active);
+      if (this.speaking) this.thinking = false;
+      if (emotion) this.emotion = emotion;
+      this.syncState();
+    },
+    inferEmotion(text) {
+      if (this.mood === 'focus') return 'focus';
+      if (/害羞|不好意思|摸头|夸|喜欢|谢谢/.test(text)) return 'shy';
+      if (/辛苦|累|休息|喝口水|抱抱|别急|难过/.test(text)) return 'sad';
+      if (/惊讶|竟然|居然|没想到|真的吗/.test(text)) return 'surprised';
+      if (/开心|太棒|完成|已记住|已加入|恭喜|加油|厉害/.test(text)) return 'happy';
+      return 'smile';
+    },
+    inferGesture(text) {
+      if (this.mood === 'focus' || prefersReducedMotion) return '';
+      if (/辛苦|累|休息|抱抱|别急|陪着你|放松|安心/.test(text)) {
+        return this.stance === 'relaxed' ? 'heart' : 'settle';
+      }
+      if (/你好|晚上好|早上好|下午好|欢迎|嗨/.test(text)) {
+        return this.stance === 'relaxed' ? 'wave' : 'nod';
+      }
+      if (/太棒|完成|恭喜|开心|厉害/.test(text)) return 'joy';
+      if (/害羞|不好意思|夸/.test(text)) return 'shy';
+      return '';
+    },
+    reactReply(text, opts) {
       if (!this.ready) return;
-      let emo = 'smile';
-      if (/害羞|不好意思|摸头|夸|喜欢|谢谢/.test(text)) emo = 'shy';
-      else if (/辛苦|累|休息|喝口水/.test(text)) emo = 'sad';
-      else if (/开心|太棒|完成|已记住|已加入/.test(text)) emo = 'happy';
-      else if (this.mood === 'focus') emo = 'focus';
+      const emo = this.inferEmotion(text);
       this.emotion = emo;
+      if (opts && opts.liveStream) {
+        clearTimeout(this.speakTimer);
+        this.thinking = false;
+        this.speaking = false;
+        this.syncState({ emotion: emo });
+        const gesture = this.inferGesture(text);
+        if (gesture) {
+          setTimeout(() => this.post({ type: 'play', action: gesture }), 120);
+        }
+        const firstLine = text.replace(/\s+/g, ' ').trim();
+        if (firstLine) {
+          showWhisper(firstLine.length > 44 ? `${firstLine.slice(0, 43)}…` : firstLine);
+        }
+        return;
+      }
+      this.thinking = false;
+      this.speaking = true;
       this.syncState({ speaking: true, emotion: emo });
       clearTimeout(this.speakTimer);
       const duration = Math.min(2800, Math.max(950, text.length * 48));
-      this.speakTimer = setTimeout(() => this.syncState({ speaking: false }), duration);
+      this.speakTimer = setTimeout(() => {
+        this.speaking = false;
+        this.syncState({ speaking: false });
+      }, duration);
     },
     setFocus(active) {
       this.mood = active ? 'focus' : 'ready';
@@ -349,6 +405,7 @@
     document.querySelectorAll('[data-stance]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const stance = btn.dataset.stance;
+        live2dBridge.stance = stance;
         document.querySelectorAll('[data-stance]').forEach((b) => b.classList.toggle('is-active', b === btn));
         live2dBridge.post({ type: 'setStance', stance });
       });
@@ -561,18 +618,217 @@
     }
     planList?.querySelectorAll('.plan-item').forEach(bindPlanPlayButton);
 
-    // Chat log & local workflow rules (including M3 Memory preview)
+    // Chat log, AI streaming engines (Free Workers AI / BYOK OpenAI / Local Rules) & M3 Memory
     const chatLog = document.getElementById('chat-log');
     const chatForm = document.getElementById('chat-form');
     const chatInput = document.getElementById('chat-input');
+    const chatSendBtn = document.getElementById('chat-send-btn');
+    const chatClearBtn = document.getElementById('chat-clear-btn');
+    const chatModeLabel = document.getElementById('chat-mode-label');
+    const composerHint = document.getElementById('composer-mode-hint');
+    const modelToggleBtn = document.getElementById('model-toggle-btn');
+    const modelDrawer = document.getElementById('model-settings-panel');
+    const memoryToggle = document.getElementById('memory-inject-toggle');
+    const freeModeNote = document.getElementById('free-mode-note');
+    const byokUrlEl = document.getElementById('byok-url');
+    const byokModelEl = document.getElementById('byok-model');
+    const byokKeyEl = document.getElementById('byok-key');
+    const byokPromptEl = document.getElementById('byok-prompt');
+    const byokSaveBtn = document.getElementById('byok-save-btn');
+    const byokTestBtn = document.getElementById('byok-test-btn');
+    const byokClearKeyBtn = document.getElementById('byok-clear-key-btn');
+    const byokStatusEl = document.getElementById('byok-status');
+
+    const CFG_KEY = 'echo_web_model_cfg_v1';
+    const SESSION_KEY_STORE = 'echo_web_byok_key_v1';
     const demoMemories = [
       { tag: '学习', content: '正在循序渐进练习 C 语言循环与指针' }
     ];
 
-    function appendMessage(role, text) {
-      if (!chatLog) return;
+    const chatHistory = []; // rolling user/assistant turns for AI context (max 12 messages)
+    let chatMode = 'free'; // free | byok | local
+    let freeAvailable = true;
+    let freeModelLabel = 'Gemma 4';
+    let activeAbort = null;
+    let lastUserPrompt = '';
+
+    const byok = {
+      baseUrl: '',
+      model: '',
+      apiKey: '',
+      customPrompt: '',
+      injectMemory: true
+    };
+
+    function loadSavedConfig() {
+      try {
+        const raw = localStorage.getItem(CFG_KEY);
+        if (raw) {
+          const saved = JSON.parse(raw);
+          if (typeof saved.baseUrl === 'string') byok.baseUrl = saved.baseUrl;
+          if (typeof saved.model === 'string') byok.model = saved.model;
+          if (typeof saved.customPrompt === 'string') byok.customPrompt = saved.customPrompt;
+          if (typeof saved.injectMemory === 'boolean') byok.injectMemory = saved.injectMemory;
+        }
+      } catch {
+        // Ignore storage errors in private mode.
+      }
+      try {
+        const k = sessionStorage.getItem(SESSION_KEY_STORE);
+        if (k) byok.apiKey = k;
+      } catch {
+        // Ignore sessionStorage errors.
+      }
+      if (byokUrlEl) byokUrlEl.value = byok.baseUrl;
+      if (byokModelEl) byokModelEl.value = byok.model;
+      if (byokKeyEl) byokKeyEl.value = byok.apiKey;
+      if (byokPromptEl) byokPromptEl.value = byok.customPrompt;
+      if (memoryToggle) memoryToggle.checked = byok.injectMemory;
+      if (byok.baseUrl && byok.model && byok.apiKey) {
+        chatMode = 'byok';
+      }
+    }
+
+    function persistConfig() {
+      try {
+        localStorage.setItem(
+          CFG_KEY,
+          JSON.stringify({
+            baseUrl: byok.baseUrl,
+            model: byok.model,
+            customPrompt: byok.customPrompt,
+            injectMemory: byok.injectMemory
+          })
+        );
+      } catch {
+        // Ignore storage quota errors.
+      }
+      try {
+        if (byok.apiKey) sessionStorage.setItem(SESSION_KEY_STORE, byok.apiKey);
+        else sessionStorage.removeItem(SESSION_KEY_STORE);
+      } catch {
+        // Ignore sessionStorage errors.
+      }
+    }
+
+    function normalizeChatEndpoint(rawUrl) {
+      const cleaned = (rawUrl || '').trim().replace(/\/+$/, '');
+      if (!cleaned) return { error: '请填写 OpenAI 兼容接口地址。' };
+      let parsed;
+      try {
+        parsed = new URL(cleaned);
+      } catch {
+        return { error: '接口地址格式无效，请以 https:// 开头。' };
+      }
+      const isLocal =
+        parsed.hostname === 'localhost' ||
+        parsed.hostname === '127.0.0.1' ||
+        parsed.hostname === '[::1]';
+      if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLocal)) {
+        return { error: '安全限制：除 localhost / 127.0.0.1 外仅允许 HTTPS 地址。' };
+      }
+      let endpoint = cleaned;
+      if (!/\/chat\/completions$/i.test(endpoint)) {
+        if (/\/v\d+(?:alpha|beta)?$/i.test(parsed.pathname.replace(/\/+$/, ''))) {
+          endpoint += '/chat/completions';
+        } else {
+          endpoint += '/v1/chat/completions';
+        }
+      }
+      return { endpoint, isLocal };
+    }
+
+    function buildClientSystemPrompt() {
+      const moodNotes = {
+        silent: '当前处于「静默」模式：语气安静克制，1～2 句简短回应即可。',
+        gentle: '当前处于「柔和」模式：语气温和、细腻、令人安心，像暮色电台里的陪伴伙伴。',
+        active: '当前处于「活跃」模式：语气明快有活力，带一点轻快鼓励，依然真诚自然。'
+      };
+      const parts = [
+        '你是 Claude，Project ECHO「暮色电台」的个人陪伴助手（Claude 是角色名）。默认用自然温暖的简体中文回复，通常 2～4 句话，必要时可简洁分点。',
+        moodNotes[activeMood] || moodNotes.gentle
+      ];
+      if (timerState === 'running') {
+        parts.push('用户正在专注倒计时中，请简短回应并温和鼓励回到手头任务。');
+      }
+      if (byok.customPrompt.trim()) {
+        parts.push(`用户补充偏好：${byok.customPrompt.trim().slice(0, 240)}`);
+      }
+      if (byok.injectMemory && demoMemories.length > 0) {
+        const lines = demoMemories
+          .slice(0, 8)
+          .map((m, i) => `${i + 1}. ${m.tag ? `[${m.tag}] ` : ''}${m.content}`);
+        parts.push(`以下是用户主动保存的长期记忆（自然参考即可）：\n${lines.join('\n')}`);
+      }
+      return parts.join('\n\n');
+    }
+
+    function setByokStatus(text, isError) {
+      if (!byokStatusEl) return;
+      byokStatusEl.textContent = text || '';
+      byokStatusEl.classList.toggle('is-error', Boolean(isError));
+    }
+
+    function setDrawerOpen(open) {
+      if (!modelDrawer || !modelToggleBtn) return;
+      modelDrawer.hidden = !open;
+      modelToggleBtn.setAttribute('aria-expanded', String(Boolean(open)));
+    }
+
+    function syncChatModeUI() {
+      document.querySelectorAll('[data-chat-mode]').forEach((btn) => {
+        const active = btn.dataset.chatMode === chatMode;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-checked', String(active));
+      });
+      const paneFree = document.getElementById('mode-pane-free');
+      const paneByok = document.getElementById('mode-pane-byok');
+      const paneLocal = document.getElementById('mode-pane-local');
+      if (paneFree) paneFree.hidden = chatMode !== 'free';
+      if (paneByok) paneByok.hidden = chatMode !== 'byok';
+      if (paneLocal) paneLocal.hidden = chatMode !== 'local';
+
+      if (chatModeLabel) {
+        if (chatMode === 'free') {
+          chatModeLabel.textContent = freeAvailable
+            ? `Claude · 免费 AI（${freeModelLabel}）`
+            : 'Claude · 本地预览（待上线免费 AI）';
+        } else if (chatMode === 'byok') {
+          const shortModel = byok.model ? byok.model.split('/').pop().slice(0, 22) : '未配置模型';
+          chatModeLabel.textContent = `Claude · ${shortModel}`;
+        } else {
+          chatModeLabel.textContent = 'Claude · 本地规则';
+        }
+      }
+
+      if (composerHint) {
+        if (chatMode === 'free' && freeAvailable) {
+          composerHint.textContent = 'Enter 发送 · 免费 Workers AI 实时流式对话（上方 Live2D 同步口型）';
+        } else if (chatMode === 'byok') {
+          composerHint.textContent = byok.baseUrl && byok.model
+            ? 'Enter 发送 · 自定义 OpenAI 兼容接口直连流式对话（密钥仅留本页会话）'
+            : '请先在上方「模型设置」填写接口地址、模型 ID 与 API Key';
+        } else {
+          composerHint.textContent = 'Enter 发送 · 当前为纯离线本地规则模式（零网络请求）';
+        }
+      }
+    }
+
+    function setStreamingUI(streaming) {
+      if (chatSendBtn) {
+        chatSendBtn.classList.toggle('is-streaming', Boolean(streaming));
+        chatSendBtn.setAttribute('aria-label', streaming ? '停止生成' : '发送消息');
+        chatSendBtn.title = streaming ? '点击停止生成' : '发送消息';
+      }
+    }
+
+    function appendMessage(role, text, opts) {
+      if (!chatLog) return null;
       const box = document.createElement('div');
       box.className = `chat-msg ${role === 'user' ? 'is-user' : 'is-claude'}`;
+      if (opts && opts.streaming) box.classList.add('is-streaming');
+      if (opts && opts.isError) box.classList.add('is-error');
+
       const label = document.createElement('small');
       label.textContent = role === 'user' ? '你' : 'Claude';
       const body = document.createElement('span');
@@ -581,8 +837,313 @@
       box.appendChild(body);
       chatLog.appendChild(box);
       chatLog.scrollTop = chatLog.scrollHeight;
-      if (role !== 'user') {
+
+      if (role !== 'user' && !(opts && (opts.streaming || opts.silent))) {
         live2dBridge.reactReply(text);
+      }
+      return { box, body };
+    }
+
+    function attachMessageFooter(box, metaText, replyText, retryPrompt, isError) {
+      const foot = document.createElement('div');
+      foot.className = 'msg-foot';
+      const meta = document.createElement('span');
+      meta.textContent = metaText;
+      const actions = document.createElement('div');
+      actions.className = 'msg-foot-actions';
+
+      if (replyText && !isError) {
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'msg-mini-btn';
+        copyBtn.textContent = '复制';
+        copyBtn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(replyText);
+            copyBtn.textContent = '已复制';
+            setTimeout(() => { copyBtn.textContent = '复制'; }, 1500);
+          } catch {
+            copyBtn.textContent = '复制失败';
+          }
+        });
+        actions.appendChild(copyBtn);
+      }
+
+      if (retryPrompt) {
+        const retryBtn = document.createElement('button');
+        retryBtn.type = 'button';
+        retryBtn.className = 'msg-mini-btn';
+        retryBtn.textContent = '重试';
+        retryBtn.addEventListener('click', () => {
+          if (activeAbort) return;
+          streamAIReply(retryPrompt, true);
+        });
+        actions.appendChild(retryBtn);
+      }
+
+      if (isError) {
+        const cfgBtn = document.createElement('button');
+        cfgBtn.type = 'button';
+        cfgBtn.className = 'msg-mini-btn';
+        cfgBtn.textContent = '打开模型设置';
+        cfgBtn.addEventListener('click', () => {
+          chatMode = 'byok';
+          syncChatModeUI();
+          setDrawerOpen(true);
+        });
+        actions.appendChild(cfgBtn);
+      }
+
+      foot.appendChild(meta);
+      foot.appendChild(actions);
+      box.appendChild(foot);
+      if (chatLog) chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    async function readAIStream(response, onDelta) {
+      const ctype = (response.headers.get('content-type') || '').toLowerCase();
+      if (!ctype.includes('text/event-stream') || !response.body) {
+        const data = await response.json();
+        const text =
+          data?.choices?.[0]?.message?.content ??
+          data?.response ??
+          data?.result?.response ??
+          '';
+        if (text) onDelta(text);
+        return;
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split(/\r?\n/);
+        buffer = lines.pop() || '';
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line.startsWith('data:')) continue;
+          const payload = line.slice(5).trim();
+          if (!payload || payload === '[DONE]') continue;
+          try {
+            const parsed = JSON.parse(payload);
+            const delta =
+              parsed?.choices?.[0]?.delta?.content ??
+              parsed?.choices?.[0]?.message?.content ??
+              (typeof parsed?.response === 'string' ? parsed.response : '');
+            if (delta) onDelta(delta);
+          } catch {
+            // Skip partial or keep-alive SSE chunks safely.
+          }
+        }
+      }
+    }
+
+    async function streamAIReply(userText, isRetry) {
+      if (activeAbort) {
+        activeAbort.abort();
+        activeAbort = null;
+      }
+
+      lastUserPrompt = userText;
+      if (!isRetry) {
+        chatHistory.push({ role: 'user', content: userText });
+        while (chatHistory.length > 12) chatHistory.shift();
+      } else if (chatHistory.length && chatHistory[chatHistory.length - 1].role === 'assistant') {
+        chatHistory.pop();
+      }
+
+      const useByok = chatMode === 'byok';
+      let endpoint = '/api/chat';
+      let headers = { 'Content-Type': 'application/json' };
+      let reqBody;
+      let labelTag = freeModelLabel;
+
+      if (useByok) {
+        const norm = normalizeChatEndpoint(byok.baseUrl);
+        if (norm.error) {
+          const msg = appendMessage('claude', `自定义接口配置有误：${norm.error}`, { isError: true, silent: true });
+          if (msg) attachMessageFooter(msg.box, '配置检查', '', userText, true);
+          return;
+        }
+        if (!byok.model.trim()) {
+          const msg = appendMessage('claude', '请先在「模型设置」中填写模型 ID（例如 deepseek-chat）。', { isError: true, silent: true });
+          if (msg) attachMessageFooter(msg.box, '配置检查', '', userText, true);
+          return;
+        }
+        if (!byok.apiKey.trim() && !norm.isLocal) {
+          const msg = appendMessage('claude', '请先在「模型设置」中填写 API Key（仅存于本标签页会话内存）。', { isError: true, silent: true });
+          if (msg) attachMessageFooter(msg.box, '配置检查', '', userText, true);
+          return;
+        }
+        endpoint = norm.endpoint;
+        if (byok.apiKey.trim()) {
+          headers.Authorization = `Bearer ${byok.apiKey.trim()}`;
+        }
+        labelTag = byok.model.trim().split('/').pop().slice(0, 24);
+        reqBody = {
+          model: byok.model.trim(),
+          messages: [{ role: 'system', content: buildClientSystemPrompt() }, ...chatHistory],
+          stream: true,
+          temperature: 0.72,
+          max_tokens: 480
+        };
+      } else {
+        reqBody = {
+          messages: chatHistory.slice(-12),
+          mood: activeMood,
+          focusActive: timerState === 'running',
+          memories: byok.injectMemory ? demoMemories.slice(0, 8) : []
+        };
+      }
+
+      const controller = new AbortController();
+      activeAbort = controller;
+      setStreamingUI(true);
+      live2dBridge.setThinking(true);
+
+      const started = performance.now();
+      const entry = appendMessage('claude', '正在收听暮色电台信号…', { streaming: true, silent: true });
+      let fullText = '';
+      let firstToken = false;
+
+      try {
+        const resp = await fetch(endpoint, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(reqBody),
+          signal: controller.signal
+        });
+
+        if (!resp.ok) {
+          let errText = `请求失败（HTTP ${resp.status}）`;
+          try {
+            const errJson = await resp.json();
+            errText = errJson?.error?.message || errJson?.error || errText;
+          } catch {
+            // Keep default HTTP error message.
+          }
+          if (useByok && resp.status === 401) {
+            errText = 'API Key 验证未通过（HTTP 401），请核对密钥是否正确。';
+          }
+          throw new Error(errText);
+        }
+
+        const usedHeader = resp.headers.get('X-Echo-Model');
+        if (usedHeader) {
+          labelTag = usedHeader.includes('gemma-4') ? 'Gemma 4' : usedHeader.split('/').pop();
+        }
+
+        await readAIStream(resp, (delta) => {
+          if (!firstToken) {
+            firstToken = true;
+            if (entry) entry.body.textContent = '';
+            live2dBridge.setSpeaking(true);
+          }
+          fullText += delta;
+          if (entry) {
+            entry.body.textContent = fullText;
+            if (chatLog) chatLog.scrollTop = chatLog.scrollHeight;
+          }
+        });
+
+        if (!fullText.trim()) {
+          throw new Error('模型未返回有效文本，请重试或更换模型。');
+        }
+
+        chatHistory.push({ role: 'assistant', content: fullText });
+        while (chatHistory.length > 12) chatHistory.shift();
+
+        const elapsed = ((performance.now() - started) / 1000).toFixed(1);
+        if (entry) {
+          entry.box.classList.remove('is-streaming');
+          attachMessageFooter(entry.box, `${labelTag} · ${elapsed}s`, fullText, userText, false);
+        }
+        live2dBridge.reactReply(fullText, { liveStream: true });
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          if (entry) {
+            entry.box.classList.remove('is-streaming');
+            entry.body.textContent = fullText ? `${fullText}\n（已停止生成）` : '（已停止生成）';
+            attachMessageFooter(entry.box, '已中断', fullText, userText, false);
+          }
+          if (fullText.trim()) {
+            chatHistory.push({ role: 'assistant', content: fullText });
+          }
+          live2dBridge.setThinking(false);
+          live2dBridge.setSpeaking(false);
+        } else {
+          let message = err?.message || '网络连接异常，请稍后再试。';
+          if (useByok && /Failed to fetch|NetworkError|Load failed/i.test(message)) {
+            message = '浏览器直连失败：可能是接口地址不可达，或目标服务商未开放跨域（CORS）。可换用支持 CORS 的接口、切回「免费直聊」，或使用 Windows 桌面端直连。';
+          }
+          if (entry) {
+            entry.box.classList.remove('is-streaming');
+            entry.box.classList.add('is-error');
+            entry.body.textContent = message;
+            attachMessageFooter(entry.box, useByok ? '自定义 API 异常' : '免费通道提示', '', userText, true);
+          }
+          live2dBridge.setThinking(false);
+          live2dBridge.setSpeaking(false);
+        }
+      } finally {
+        if (activeAbort === controller) {
+          activeAbort = null;
+          setStreamingUI(false);
+        }
+      }
+    }
+
+    async function testByokConnection() {
+      const urlVal = byokUrlEl?.value || '';
+      const modelVal = (byokModelEl?.value || '').trim();
+      const keyVal = (byokKeyEl?.value || '').trim();
+      const norm = normalizeChatEndpoint(urlVal);
+      if (norm.error) {
+        setByokStatus(norm.error, true);
+        return;
+      }
+      if (!modelVal) {
+        setByokStatus('请填写模型 ID。', true);
+        return;
+      }
+      if (!keyVal && !norm.isLocal) {
+        setByokStatus('请填写 API Key。', true);
+        return;
+      }
+      setByokStatus('正在测试连接…', false);
+      const t0 = performance.now();
+      try {
+        const headers = { 'Content-Type': 'application/json' };
+        if (keyVal) headers.Authorization = `Bearer ${keyVal}`;
+        const resp = await fetch(norm.endpoint, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            model: modelVal,
+            messages: [{ role: 'user', content: 'hi' }],
+            max_tokens: 8,
+            stream: false
+          })
+        });
+        const ms = Math.round(performance.now() - t0);
+        if (!resp.ok) {
+          let detail = `HTTP ${resp.status}`;
+          try {
+            const j = await resp.json();
+            if (j?.error?.message) detail = j.error.message.slice(0, 72);
+          } catch {
+            // Keep HTTP status.
+          }
+          setByokStatus(`连接失败：${detail}`, true);
+          return;
+        }
+        setByokStatus(`连接成功（${ms}ms），可以点「保存并启用」`, false);
+      } catch {
+        setByokStatus('直连失败（多为网络不可达或服务商未开启浏览器 CORS）', true);
       }
     }
 
@@ -615,15 +1176,18 @@
     function handleUserInput(raw) {
       const text = raw.trim();
       if (!text) return;
+      if (activeAbort) {
+        activeAbort.abort();
+        activeAbort = null;
+      }
       appendMessage('user', text);
 
-      // 1. Cancel timer
+      // 1. Local instant commands (always zero-latency, zero-token, matching Desktop Workflow.ps1)
       if (/^(取消|停止|结束)$/.test(text)) {
         cancelTimer(false);
         return;
       }
 
-      // 2. Focus command: 专注 5 / 专注25分钟
       const focusMatch = text.match(/专注\s*(\d{1,3})/);
       if (focusMatch) {
         const mins = Math.max(1, Math.min(180, Number(focusMatch[1])));
@@ -632,7 +1196,6 @@
         return;
       }
 
-      // 3. Plan command: 安排 20:30 复习循环 30分钟
       const planMatch = text.match(/安排\s*(\d{1,2}[:：]\d{2})\s+(.+?)(?:\s+(\d{1,3})\s*(?:分钟|min|m))?$/i);
       if (planMatch) {
         const timeStr = planMatch[1].replace('：', ':');
@@ -643,13 +1206,12 @@
         return;
       }
 
-      // 3b. M3 Memory commands: 查看记忆 / 记住 / 删除记忆
       if (/^(?:查看|我的)?(?:长期)?记忆(?:列表)?[？?]?$/.test(text)) {
         if (!demoMemories.length) {
           appendMessage('claude', 'Claude 还没有保存长期记忆，试试输入「记住 #偏好 喜欢晚上 9 点后专注」。');
         } else {
           const lines = demoMemories.map((m, i) => `${i + 1}. ${m.tag ? `[${m.tag}] ` : ''}${m.content}`);
-          appendMessage('claude', `Claude 的长期记忆（共 ${demoMemories.length} 条，按角色隔离）：\n${lines.join('\n')}`);
+          appendMessage('claude', `Claude 的长期记忆（共 ${demoMemories.length} 条，对话时${byok.injectMemory ? '已开启' : '未开启'}注入）：\n${lines.join('\n')}`);
         }
         return;
       }
@@ -677,12 +1239,18 @@
         }
         if (body) {
           demoMemories.unshift({ tag, content: body });
-          appendMessage('claude', `已记住${tag ? ` [${tag}]` : ''}：「${body}」（网页预览仅留在本次页面，桌面端按角色隔离保存于本机）。`);
+          appendMessage('claude', `已记住${tag ? ` [${tag}]` : ''}：「${body}」。之后的 AI 对话会自动参考这条记忆（网页端仅留在当前页面）。`);
           return;
         }
       }
 
-      // 4. Local persona replies
+      // 2. Real AI streaming chat (Free Workers AI or Custom BYOK API)
+      if ((chatMode === 'free' && freeAvailable) || chatMode === 'byok') {
+        streamAIReply(text, false);
+        return;
+      }
+
+      // 3. Offline Local Persona Rules fallback
       if (/你好|嗨|hi|hello|在吗/i.test(text)) {
         appendMessage('claude', PERSONA.greeting);
         return;
@@ -698,12 +1266,93 @@
 
       appendMessage(
         'claude',
-        '这是网页端本地规则预览；下载 Windows 桌面版后，除全部离线指令外，还可在「模型设置」中接入任意 OpenAI 兼容接口开启 SSE 流式对话。'
+        '当前处于纯本地规则模式。点击左上角「模型设置」即可切回免费 AI 直聊，或填入你自己的 OpenAI 兼容接口开启流式对话。'
       );
     }
 
+    // Wire model settings drawer & controls
+    modelToggleBtn?.addEventListener('click', () => {
+      setDrawerOpen(modelDrawer ? modelDrawer.hidden : false);
+    });
+
+    document.querySelectorAll('[data-chat-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        chatMode = btn.dataset.chatMode || 'free';
+        setByokStatus('', false);
+        syncChatModeUI();
+      });
+    });
+
+    memoryToggle?.addEventListener('change', () => {
+      byok.injectMemory = Boolean(memoryToggle.checked);
+      persistConfig();
+    });
+
+    document.querySelectorAll('.preset-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        if (byokUrlEl) byokUrlEl.value = chip.dataset.url || '';
+        if (byokModelEl) byokModelEl.value = chip.dataset.model || '';
+        setByokStatus('已填充预设，请填入对应 API Key 后保存。', false);
+      });
+    });
+
+    byokSaveBtn?.addEventListener('click', () => {
+      const urlVal = (byokUrlEl?.value || '').trim();
+      const modelVal = (byokModelEl?.value || '').trim();
+      const keyVal = (byokKeyEl?.value || '').trim();
+      const promptVal = (byokPromptEl?.value || '').trim();
+      const norm = normalizeChatEndpoint(urlVal);
+      if (norm.error) {
+        setByokStatus(norm.error, true);
+        return;
+      }
+      if (!modelVal) {
+        setByokStatus('请填写模型 ID。', true);
+        return;
+      }
+      if (!keyVal && !norm.isLocal) {
+        setByokStatus('请填写 API Key。', true);
+        return;
+      }
+      byok.baseUrl = urlVal;
+      byok.model = modelVal;
+      byok.apiKey = keyVal;
+      byok.customPrompt = promptVal;
+      persistConfig();
+      chatMode = 'byok';
+      syncChatModeUI();
+      setByokStatus('已保存并切换到自定义 API 模式。', false);
+      setTimeout(() => setDrawerOpen(false), 650);
+    });
+
+    byokTestBtn?.addEventListener('click', testByokConnection);
+
+    byokClearKeyBtn?.addEventListener('click', () => {
+      byok.apiKey = '';
+      if (byokKeyEl) byokKeyEl.value = '';
+      persistConfig();
+      setByokStatus('已清空本页会话密钥。', false);
+    });
+
+    chatClearBtn?.addEventListener('click', () => {
+      if (activeAbort) {
+        activeAbort.abort();
+        activeAbort = null;
+      }
+      chatHistory.length = 0;
+      lastUserPrompt = '';
+      if (chatLog) {
+        chatLog.innerHTML = '';
+      }
+      appendMessage('claude', '已经开启新对话。今天想先聊什么，或者先定一段专注时间？', { silent: true });
+    });
+
     chatForm?.addEventListener('submit', (e) => {
       e.preventDefault();
+      if (activeAbort) {
+        activeAbort.abort();
+        return;
+      }
       if (!chatInput) return;
       handleUserInput(chatInput.value);
       chatInput.value = '';
@@ -713,7 +1362,30 @@
       chip.addEventListener('click', () => handleUserInput(chip.dataset.prompt || ''));
     });
 
+    // Probe /api/chat capability so local static previews degrade gracefully
+    loadSavedConfig();
+    syncChatModeUI();
     syncTimerUI();
+
+    fetch('/api/chat', { method: 'GET', cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((info) => {
+        if (info && info.available) {
+          freeAvailable = true;
+          if (info.displayName) freeModelLabel = info.displayName.split('·')[0].trim();
+        } else {
+          freeAvailable = false;
+          if (freeModeNote) {
+            freeModeNote.textContent =
+              '当前预览环境未挂载 Cloudflare Workers AI 绑定；线上官网部署后自动激活免费直聊，现在可先切到「自定义 API」或「仅本地规则」。';
+          }
+        }
+        syncChatModeUI();
+      })
+      .catch(() => {
+        freeAvailable = false;
+        syncChatModeUI();
+      });
   }
 
   /* -------------------------------------------------------------

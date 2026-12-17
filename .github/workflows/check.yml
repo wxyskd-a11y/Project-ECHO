@@ -8,8 +8,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - name: Test Echo Motion
-        run: node tests/Motion.js
+      - name: Test Echo Motion & Web Chat Function
+        run: |
+          node tests/Motion.js
+          node tests/WebChat.js
       - name: Set up Python for AstrBot Bridge plugin tests
         uses: actions/setup-python@v5
         with:

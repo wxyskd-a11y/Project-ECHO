@@ -149,7 +149,7 @@
               <p class="section-kicker">Interactive Preview</p>
               <h2 class="section-title">先听一段「暮色电台」</h2>
               <p class="section-desc">
-                下方还原了 Project ECHO 的本地规则对话、今日计划指令与 25 分钟专注计时，你也可以一键切换到真实 Windows 桌面截图。
+                下方已接入真 AI 流式对话（默认免密钥体验 Cloudflare Workers AI，也可随时切换你自己的 OpenAI 兼容接口）并保留本地计划、记忆与专注指令，实时联动上方 Claude Live2D 口型与表情。
               </p>
             </div>
           </div>
@@ -172,8 +172,80 @@
               <div class="sandbox-layout">
                 <div class="sandbox-chat">
                   <div class="chat-meta">
-                    <span class="signal-tag"><span class="signal-wave" aria-hidden="true">~^~</span> Claude · 本地规则</span>
+                    <div class="chat-meta-left">
+                      <button type="button" class="signal-tag signal-btn" id="model-toggle-btn" aria-expanded="false" aria-controls="model-settings-panel" title="切换 AI 模式或配置自定义模型">
+                        <span class="signal-wave" aria-hidden="true">~^~</span>
+                        <span id="chat-mode-label">Claude · 免费 AI 直聊</span>
+                        <span class="signal-caret" aria-hidden="true">模型设置 ▾</span>
+                      </button>
+                      <button type="button" class="meta-action-btn" id="chat-clear-btn" title="清空当前网页会话">新对话</button>
+                    </div>
                     <span id="live-date">--</span>
+                  </div>
+
+                  <!-- Collapsible Model Settings Drawer (Free Workers AI / BYOK / Local) -->
+                  <div class="model-drawer" id="model-settings-panel" hidden>
+                    <div class="model-drawer-head">
+                      <div class="mode-switch" role="radiogroup" aria-label="选择对话引擎模式">
+                        <button type="button" class="mode-opt is-active" data-chat-mode="free" aria-checked="true">免费直聊</button>
+                        <button type="button" class="mode-opt" data-chat-mode="byok" aria-checked="false">自定义 API</button>
+                        <button type="button" class="mode-opt" data-chat-mode="local" aria-checked="false">仅本地规则</button>
+                      </div>
+                      <label class="mem-toggle">
+                        <input type="checkbox" id="memory-inject-toggle" checked>
+                        <span>注入网页记忆</span>
+                      </label>
+                    </div>
+
+                    <div class="mode-pane" id="mode-pane-free">
+                      <p class="mode-note" id="free-mode-note">
+                        由 Cloudflare Workers AI（Gemma 4）免费驱动，免注册免密钥即可实时流式对话并联动上方 Live2D 口型与表情（带每分钟 12 次防刷保护）。「专注 / 安排 / 记住」等指令仍在本地零耗时执行。
+                      </p>
+                    </div>
+
+                    <div class="mode-pane" id="mode-pane-local" hidden>
+                      <p class="mode-note">
+                        纯离线本地规则模式：零网络请求，快速体验问候、专注倒计时、今日计划与 M3 长期记忆指令。
+                      </p>
+                    </div>
+
+                    <div class="mode-pane" id="mode-pane-byok" hidden>
+                      <div class="byok-presets" aria-label="常用接口快捷填充">
+                        <span>快捷预设：</span>
+                        <button type="button" class="preset-chip" data-url="https://api.deepseek.com/v1" data-model="deepseek-chat">DeepSeek</button>
+                        <button type="button" class="preset-chip" data-url="https://api.siliconflow.cn/v1" data-model="Qwen/Qwen2.5-7B-Instruct">硅基流动</button>
+                        <button type="button" class="preset-chip" data-url="https://openrouter.ai/api/v1" data-model="openai/gpt-4o-mini">OpenRouter</button>
+                        <button type="button" class="preset-chip" data-url="https://api.openai.com/v1" data-model="gpt-4o-mini">OpenAI</button>
+                        <button type="button" class="preset-chip" data-url="http://127.0.0.1:11434/v1" data-model="qwen2.5:7b">Ollama 本机</button>
+                      </div>
+                      <div class="byok-grid">
+                        <label class="byok-field">
+                          <span>接口地址（OpenAI 兼容，HTTPS 或本机）</span>
+                          <input type="url" id="byok-url" placeholder="https://api.deepseek.com/v1" autocomplete="off" spellcheck="false">
+                        </label>
+                        <label class="byok-field">
+                          <span>模型 ID</span>
+                          <input type="text" id="byok-model" placeholder="deepseek-chat" autocomplete="off" spellcheck="false">
+                        </label>
+                        <label class="byok-field">
+                          <span>API Key（仅留当前标签页会话，不上传作者服务器）</span>
+                          <input type="password" id="byok-key" placeholder="sk-..." autocomplete="off">
+                        </label>
+                        <label class="byok-field">
+                          <span>自定义人设补充（可选）</span>
+                          <input type="text" id="byok-prompt" placeholder="例如：用更轻快的语气陪我复习考研" autocomplete="off">
+                        </label>
+                      </div>
+                      <div class="byok-actions">
+                        <button type="button" class="byok-btn is-primary" id="byok-save-btn">保存并启用</button>
+                        <button type="button" class="byok-btn" id="byok-test-btn">测试连接</button>
+                        <button type="button" class="byok-btn is-ghost" id="byok-clear-key-btn">清空密钥</button>
+                        <span class="byok-status" id="byok-status" aria-live="polite"></span>
+                      </div>
+                      <p class="byok-privacy">
+                        隐私说明：浏览器会直接向你填写的接口地址发起请求，密钥绝不经过本站服务器且关闭页面即清零；若浏览器提示跨域拦截（CORS），说明目标服务商未开放前端直连，可换用支持 CORS 的接口或下载桌面版。
+                      </p>
+                    </div>
                   </div>
 
                   <div class="chat-welcome">
@@ -184,13 +256,13 @@
                   <div class="chat-log" id="chat-log" aria-live="polite">
                     <div class="chat-msg is-claude">
                       <small>Claude</small>
-                      今天想先完成哪件小事？选好时间，剩下的交给我。
+                      <span>今天想先完成哪件小事？可以直接找我聊天，或者输入「专注 5」「记住 …」试试看。</span>
                     </div>
                   </div>
 
                   <div class="quick-prompts" aria-label="快捷试玩指令">
-                    <button type="button" class="prompt-chip" data-prompt="你好">你好</button>
-                    <button type="button" class="prompt-chip" data-prompt="我在学循环">陪我学循环</button>
+                    <button type="button" class="prompt-chip" data-prompt="晚上好呀，今天有点累">今天有点累</button>
+                    <button type="button" class="prompt-chip" data-prompt="帮我把今晚复习任务拆成三个轻松的小步骤">帮我拆解任务</button>
                     <button type="button" class="prompt-chip" data-prompt="安排 20:30 复习循环 30分钟">安排 20:30 复习循环 30分钟</button>
                     <button type="button" class="prompt-chip" data-prompt="记住 #偏好 喜欢晚上 9 点后专注">记住 #偏好 晚上专注</button>
                     <button type="button" class="prompt-chip" data-prompt="查看记忆">查看记忆</button>
@@ -199,13 +271,14 @@
 
                   <form class="chat-composer" id="chat-form">
                     <input type="text" id="chat-input" placeholder="给 Claude 写一条消息，或输入「记住 …」「专注 5」「取消」…" autocomplete="off">
-                    <button type="submit" class="send-btn" aria-label="发送消息">
-                      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 13V3m0 0L4 7m4-4 4 4"/></svg>
+                    <button type="submit" class="send-btn" id="chat-send-btn" aria-label="发送消息">
+                      <svg class="icon-send" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 13V3m0 0L4 7m4-4 4 4"/></svg>
+                      <svg class="icon-stop" width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9" rx="2"/></svg>
                     </button>
                   </form>
                   <div class="composer-hint">
-                    <span>Enter 发送 · 网页端仅模拟本地规则</span>
-                    <span>支持：你好 / 专注 N / 安排 … / 记住 … / 查看记忆 / 取消</span>
+                    <span id="composer-mode-hint">Enter 发送 · 免费 AI 实时流式对话（上方 Live2D 同步口型）</span>
+                    <span>快捷指令：专注 N / 安排 … / 记住 … / 查看记忆 / 取消</span>
                   </div>
                 </div>
 

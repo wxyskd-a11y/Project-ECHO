@@ -789,9 +789,18 @@ input:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
   font-size: 13px;
   color: var(--faded);
-  margin-bottom: 18px;
+  margin-bottom: 14px;
+}
+
+.chat-meta-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .signal-tag {
@@ -801,9 +810,244 @@ input:focus-visible {
   color: var(--paper);
 }
 
+.signal-btn {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(24, 19, 15, 0.8);
+  border: 1px solid rgba(233, 164, 102, 0.34);
+  font-size: 12.5px;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.signal-btn:hover,
+.signal-btn[aria-expanded="true"] {
+  border-color: var(--gold);
+  background: rgba(233, 164, 102, 0.14);
+}
+
+.signal-caret {
+  font-size: 11px;
+  color: var(--gold);
+  padding-left: 6px;
+  border-left: 1px solid rgba(130, 99, 72, 0.45);
+}
+
+.meta-action-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--muted);
+  border: 1px solid rgba(83, 64, 51, 0.65);
+  background: rgba(18, 14, 11, 0.65);
+  transition: all 0.2s ease;
+}
+
+.meta-action-btn:hover {
+  color: var(--paper);
+  border-color: rgba(233, 164, 102, 0.45);
+}
+
 .signal-wave {
   color: var(--gold);
   font-family: var(--font-mono);
+}
+
+/* Inline Collapsible Model Settings Drawer */
+.model-drawer {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(18, 14, 11, 0.88);
+  border: 1px solid rgba(233, 164, 102, 0.34);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
+  animation: fadeSlide 0.2s ease;
+}
+
+.model-drawer[hidden] {
+  display: none;
+}
+
+.model-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.mode-switch {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 8px;
+  background: rgba(12, 10, 8, 0.85);
+  border: 1px solid rgba(83, 64, 51, 0.65);
+}
+
+.mode-opt {
+  padding: 5px 11px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--faded);
+  border: 1px solid transparent;
+  transition: all 0.2s ease;
+}
+
+.mode-opt:hover {
+  color: var(--paper);
+}
+
+.mode-opt.is-active {
+  color: var(--gold-bright);
+  background: rgba(233, 164, 102, 0.16);
+  border-color: rgba(233, 164, 102, 0.4);
+}
+
+.mem-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--faded);
+  cursor: pointer;
+  user-select: none;
+}
+
+.mem-toggle input {
+  accent-color: var(--gold);
+  cursor: pointer;
+}
+
+.mode-pane[hidden] {
+  display: none;
+}
+
+.mode-note {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--faded);
+}
+
+.byok-presets {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.preset-chip {
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  color: var(--faded);
+  background: rgba(34, 27, 21, 0.85);
+  border: 1px solid rgba(100, 74, 52, 0.65);
+  transition: all 0.18s ease;
+}
+
+.preset-chip:hover {
+  color: var(--gold-bright);
+  border-color: var(--gold);
+}
+
+.byok-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.byok-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.byok-field span {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.byok-field input {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(100, 74, 52, 0.72);
+  background: rgba(14, 11, 9, 0.9);
+  color: var(--paper);
+  font: inherit;
+  font-size: 12.5px;
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.byok-field input:focus {
+  border-color: var(--gold);
+}
+
+.byok-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.byok-btn {
+  padding: 6px 12px;
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--paper);
+  background: rgba(34, 27, 21, 0.9);
+  border: 1px solid rgba(130, 99, 72, 0.65);
+  transition: all 0.18s ease;
+}
+
+.byok-btn:hover {
+  border-color: var(--gold);
+  background: rgba(233, 164, 102, 0.14);
+}
+
+.byok-btn.is-primary {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #19120C;
+  font-weight: 600;
+}
+
+.byok-btn.is-primary:hover {
+  background: var(--gold-bright);
+}
+
+.byok-btn.is-ghost {
+  background: transparent;
+  color: var(--muted);
+}
+
+.byok-status {
+  font-size: 12px;
+  color: var(--gold);
+}
+
+.byok-status.is-error {
+  color: #F28B82;
+}
+
+.byok-privacy {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+@media (max-width: 680px) {
+  .byok-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .chat-welcome {
@@ -830,7 +1074,7 @@ input:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  max-height: 240px;
+  max-height: 290px;
   overflow-y: auto;
   padding-right: 4px;
   margin-bottom: 16px;
@@ -874,6 +1118,51 @@ input:focus-visible {
 
 .chat-msg span {
   white-space: pre-line;
+}
+
+.chat-msg.is-streaming span::after {
+  content: "▎";
+  display: inline-block;
+  margin-left: 2px;
+  color: var(--gold);
+  animation: echoCaret 0.85s steps(1, end) infinite;
+}
+
+.chat-msg.is-error {
+  border-color: rgba(242, 139, 130, 0.45);
+  background: rgba(54, 24, 22, 0.52);
+}
+
+@keyframes echoCaret {
+  0%, 55% { opacity: 1; }
+  56%, 100% { opacity: 0; }
+}
+
+.msg-foot {
+  margin-top: 7px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(100, 74, 52, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.msg-foot-actions {
+  display: inline-flex;
+  gap: 8px;
+}
+
+.msg-mini-btn {
+  font-size: 11px;
+  color: var(--muted);
+  transition: color 0.15s ease;
+}
+
+.msg-mini-btn:hover {
+  color: var(--gold-bright);
 }
 
 .quick-prompts {
@@ -939,6 +1228,23 @@ input:focus-visible {
 
 .send-btn:hover {
   background: var(--gold-bright);
+}
+
+.send-btn .icon-stop {
+  display: none;
+}
+
+.send-btn.is-streaming {
+  background: #D97A54;
+  color: #19120C;
+}
+
+.send-btn.is-streaming .icon-send {
+  display: none;
+}
+
+.send-btn.is-streaming .icon-stop {
+  display: block;
 }
 
 .composer-hint {
