@@ -184,7 +184,7 @@
       const tuck = action === 'shy' ? envelope(t, 0, .55, 1.4, 2.35) : 0;
       const weight = clamp(sign * (body * 0.039 - roll * 0.014), -0.26, 0.26);
       const drift = 0.025 * Math.sin(phase) + 0.016 * Math.sin(0.61 * time - sign);
-      const lift = (rich ? .5 * open + .38 * offer + .12 * bow
+      const lift = (rich ? .5 * open + .38 * offer + .18 * bow
         + .7 * waveSh + .05 * waveSwing * Math.sin(waveOsc)
         + .92 * heartSh + .035 * heartPress + .08 * heartHold * breathePulse
         + .88 * praySh + .07 * prayHold * breathePulse
@@ -194,7 +194,7 @@
         0.54 * open + 0.44 * offer + 0.14 * bow) + .24 * g;
       const shoulder = joint('Clavicle', lift + idle * level * (0.12 * (breath - 0.5) + weight * 0.34 + drift),
         13.5, 0.90, dt, still, 0, prepose);
-      const extension = (rich ? .76 * open + .48 * offer + .08 * bow
+      const extension = (rich ? .76 * open + .48 * offer + .36 * bow
         + .62 * waveUp + .055 * waveSwing * Math.sin(waveOsc + .35)
         - .98 * heartUp + .16 * heartArcIn + .14 * heartArcOut + .035 * heartHold * breathePulse
         - .94 * prayUp + .15 * prayArcIn + .13 * prayArcOut + .03 * prayHold * breathePulse
@@ -204,7 +204,7 @@
         0.48 * open + 0.32 * offer + 0.33 * bow) - .56 * g;
       const upper = joint('UpperArm', extension + idle * (0.14 * shoulder.x + level * (drift - weight * 0.1)),
         rich ? 15 : 11.2, 0.93, dt, still, 0, prepose);
-      const flex = (rich ? .53 * open + .9 * offer - .1 * returning
+      const flex = (rich ? .53 * open + .9 * offer - .1 * returning + .26 * bow
         + .91 * waveEl + .085 * waveSwing * Math.sin(waveOsc)
         - .98 * heartEl + .1 * heartArcIn + .035 * heartHold * breathePulse
         - .94 * prayEl + .1 * prayArcIn + .03 * prayHold * breathePulse
@@ -214,7 +214,7 @@
         0.41 * open + 0.61 * offer - 0.22 * returning - 0.15 * bow) - .74 * g;
       const elbow = joint('Elbow', flex + idle * (level * (0.11 * weight -
         0.039 * Math.cos(phase - 0.24)) - 0.044 * upper.v), rich ? 14 : 9.8, 0.85, dt, still, 0, prepose);
-      const depth = joint('Reach', (rich ? .09 * open + .96 * offer
+      const depth = joint('Reach', (rich ? .09 * open + .96 * offer + .24 * bow
         + .24 * waveUp + .14 * waveLift + .12 * waveDrop + .04 * waveSwing * Math.cos(waveOsc)
         + .94 * heartRe + .035 * heartPress + .055 * heartHold * breathePulse
         + .95 * prayRe + .05 * prayHold * breathePulse
@@ -222,7 +222,7 @@
         + .96 * giggleRe + .56 * peekArm :
         0.47 * open + 0.69 * offer + 0.21 * bow) + .48 * g, rich ? 14 : 10.8, 0.91, dt, still, 0, prepose);
       const softWrist = isHeart || isPray || isGiggle;
-      const wrist = joint('Wrist', (rich ? .84 * open + .92 * offer - .53 * bow - .16 * returning
+      const wrist = joint('Wrist', (rich ? .84 * open + .92 * offer - .42 * bow - .16 * returning
         + idle * (.035 * level * Math.sin(phase) - .065 * elbow.v)
         + .42 * waveWr + .54 * waveSwing * Math.sin(waveOsc - .85) - .28 * waveLift + .2 * waveDrop
         - .2 * heartWr - .04 * heartPress + .22 * heartArcIn - .16 * heartArcOut - .045 * heartHold * breathePulse
@@ -243,7 +243,7 @@
       // so holding a pose never leaves the cuff pulled to one side.
       const sleeveGain = rich ? .22 + .12 * Math.max(waveEl, chestEl, cheerEl) : 1;
       joint('Sleeve', sleeveGain * (-0.28 * elbow.v - 0.16 * depth.v - 0.08 * wrist.v), 14, 0.51, dt, still, 0, prepose);
-      joint('Hand', (rich ? .82 * open + .84 * offer + .05 * wrist.v
+      joint('Hand', (rich ? .82 * open + .84 * offer + .44 * bow + .05 * wrist.v
         + .74 * waveHd + .12 * waveSwing * Math.sin(waveOsc - .95) - .14 * waveLift
         + .2 * heartHd + .1 * heartPress + .22 * heartArcIn + .14 * heartArcOut + .08 * heartHold * breathePulse
         + .24 * prayWr + .2 * prayArcIn + .06 * prayHold * breathePulse
@@ -463,24 +463,24 @@
         }
       }
       const pitch = follow('pitch', (feeling ? feeling[7] * posture : 0) - 10.8 * shy
-        - (6 + affection) * pet + 2 * nuzzle + 2 * hop + gazeY * (1 - shy) * (rich ? 17 : 12) * gain('turn') + nod + reach * 7 + welcome * 3.5 - bow * (rich ? 12 : 8) + cadence
+        - (6 + affection) * pet + 2 * nuzzle + 2 * hop + gazeY * (1 - shy) * (rich ? 17 : 12) * gain('turn') + nod + reach * 7 + welcome * 3.5 - bow * (rich ? 16 : 8) + cadence
         + (rich ? 1.2 * wave + 2.2 * waveBoth - 1.6 * heart - 5.5 * pray + 3.4 * cheer - 3.2 * giggle + 2.2 * giggleBob - 4.5 * peek + 2.5 * sighIn - 5.8 * sighOut : 0)
         + (speak ? Math.sin(3.1 * elapsed) * 2.3 : 0) + tPitch, 14 * speed);
       const roll = follow('roll', (feeling ? feeling[8] * posture : 0)
         + (7 + affection) * pet + 2.7 * nuzzle - 6 * shy + 9 * rock - 6 * wave - 1.3 * waveLilt + 5 * heart + 4.5 * pray + 4.5 * giggle + 1.4 * giggleBob + 12.2 * peek - 3.5 * sighOut
-        + tilt - gazeX * 2.4 + welcome * 3.6 - bow * 2.2 + (rich ? 7 * offer + cadence : 0), 11)
+        + tilt - gazeX * 2.4 + welcome * 3.6 - bow * (rich ? 4.2 : 2.2) + (rich ? 7 * offer + cadence : 0), 11)
         + 1.5 * sway * Math.sin(0.77 * elapsed);
       const shift = rich ? sway * (1.16 * Math.sin(.83 * elapsed) + .58 * Math.sin(1.42 * elapsed)) : 0;
-      const body = follow('body', yaw * 0.23 - roll * 0.14 + offer * 1.67 + 4.6 * peek + shift, 6);
+      const body = follow('body', yaw * 0.23 - roll * 0.14 + offer * 1.67 + 4.6 * peek + (rich ? 2.4 * bow : 0) + shift, 6);
       put('AngleX', clamp(yaw, -30, 30));
       put('AngleY', clamp(pitch + 1.7 * sway * breathe, -20, 20));
       put('AngleZ', rich ? clamp(roll, -15, 15) : clamp(roll, -10, 10));
       put('BodyAngleX', rich ? clamp(body, -10, 10) : body);
       put('Breath', follow('breath', clamp(breathe * (rich ? 1 : .75) + reach * 0.55 + .35 * hop + .45 * pray + (1 - breathe) * .9 * sighIn - .3 * sighOut, 0, 1), 10));
       if (rich) {
-        const rise = 5 * hop - 1.4 * shy + 2.3 * (breathe - .4) + .16 * pitch - 4 * bow + 2 * reach + .7 * wave + 1.4 * waveBoth + .5 * heart + 1.2 * pray + 1.6 * cheer + 1.4 * giggleBob - 1.5 * peek + 2.6 * sighIn - 2.4 * sighOut + tRise;
+        const rise = 5 * hop - 1.4 * shy + 2.3 * (breathe - .4) + .16 * pitch - 5.2 * bow + 2 * reach + .7 * wave + 1.4 * waveBoth + .5 * heart + 1.2 * pray + 1.6 * cheer + 1.4 * giggleBob - 1.5 * peek + 2.6 * sighIn - 2.4 * sighOut + tRise;
         put('BodyAngleY', follow('rise', clamp(rise, -10, 10), 6));
-        put('BodyAngleZ', follow('lean', clamp(7 * rock - 1.15 * shift + .18 * roll + 3.6 * offer - .9 * wave - .55 * waveLilt + .8 * heart + .9 * pray + 3.8 * peek - 1.2 * sighOut - .1 * body, -10, 10), 5));
+        put('BodyAngleZ', follow('lean', clamp(7 * rock - 1.15 * shift + .18 * roll + 3.6 * offer - 2.8 * bow - .9 * wave - .55 * waveLilt + .8 * heart + .9 * pray + 3.8 * peek - 1.2 * sighOut - .1 * body, -10, 10), 5));
       }
 
       if (arms.length || folded || rich) {
@@ -494,7 +494,7 @@
         const shift = Math.sin(0.71 * elapsed + 0.3) * 0.085 * sway;
         const carry = follow('carry', .85 * rock - .35 * shy + .26 * giggleBob + .55 * peek + 0.048 * body + shift + (rich ? .4 : -.36) * settle, 6);
         const easeTarget = .67 * hop + .72 * shy + .88 * pray + .52 * cheer + .56 * giggle + .16 * giggleBob + .32 * peek + .26 * sighIn - .34 * sighOut
-          + (breathe - 0.45) * 0.32 * sway + 0.44 * bow + (rich ? .81 : .68) * settle - tFoldDrop;
+          + (breathe - 0.45) * 0.32 * sway + (rich ? -.28 : 0.44) * bow + (rich ? .81 : .68) * settle - tFoldDrop;
         if (preposeFold) {
           channels.set('join', new Float64Array([easeTarget, easeTarget]));
           channels.set('grip', new Float64Array([tFoldGrip, tFoldGrip]));
