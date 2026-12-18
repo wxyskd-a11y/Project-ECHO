@@ -126,4 +126,155 @@ try {
     $null=Start-EchoPushToTalk $v
     Confirm-Voice ((Stop-EchoPushToTalk $v).Transcript -eq '模拟输入') 'recognition hook'
 } finally { Close-EchoVoiceSession $v }
+$cfg=New-EchoVoiceConfig
+Confirm-Voice ($cfg.Provider -eq 'system' -and !$cfg.FallbackToSystem -and $cfg.GsvTimeoutSec -eq 25 -and
+    !$cfg.GsvRefAudioPath -and !$cfg.GsvPromptText -and !$cfg.GsvGptWeightsPath -and !$cfg.GsvSovitsWeightsPath) 'GSV defaults'
+$preset=Get-EchoGsvPreset
+Confirm-Voice ($preset.Provider -eq 'gsv_v2' -and $preset.GsvBaseUrl -eq 'http://127.0.0.1:9880' -and
+    $preset.GsvPromptLang -eq 'ja' -and $preset.GsvTextLang -eq 'zh' -and $preset.GsvSpeed -eq 1.0 -and
+    $preset.GsvVoice -eq 'hayami_saori' -and $preset.GsvModel -eq 'gpt-sovits') 'Japanese to Chinese preset'
+foreach ($url in 'http://127.0.0.1:9880','http://localhost:9880','http://[::1]:9880','https://gsv.example.com') {
+    Confirm-Voice ((Resolve-EchoVoiceEndpoint $url).Endpoint -eq "$url/tts") "valid $url"
+}
+foreach ($url in 'http://example.com:9880','http://127.0.0.2','file:///test','https://user:key@example.org','https://example.org/?token=x') {
+    Confirm-Voice (!(Resolve-EchoVoiceEndpoint $url).OK) "reject $url"
+}
+$root='https://gsv.example.com/proxy'
+foreach ($suffix in '','/v1','/v1/audio/speech/') {
+    $url=Resolve-EchoVoiceEndpoint ($root+$suffix) openai_tts
+    Confirm-Voice ($url.RootUrl -eq $root -and $url.Endpoint -eq "$root/v1/audio/speech") 'proxy prefix'
+}
+$bad=Repair-EchoVoiceConfig @{ Provider='bad'; GsvBaseUrl='http://example.com'; GsvSpeed=3; GsvTimeoutSec=0; GsvPromptLang='x'; GsvTextLang='x'; FallbackToSystem='true' }
+Confirm-Voice ($bad.Provider -eq 'system' -and $bad.GsvBaseUrl -eq $preset.GsvBaseUrl -and $bad.GsvSpeed -eq 2 -and
+    $bad.GsvTimeoutSec -eq 5 -and !$bad.FallbackToSystem -and $bad.GsvPromptLang -eq 'ja' -and $bad.GsvTextLang -eq 'zh') 'repair invalid config'
+$fields=@{ Provider='openai_tts'; GsvBaseUrl=$root; GsvRefAudioPath='音声.wav'; GsvPromptText='こんにちは'
+    GsvPromptLang='all_ja'; GsvTextLang='all_zh'; GsvSpeed=1.25; GsvTimeoutSec=60; GsvModel='test'; GsvVoice='voice'
+    GsvGptWeightsPath='a.ckpt'; GsvSovitsWeightsPath='b.pth'; FallbackToSystem=$true }
+try {
+    Write-EchoVoiceConfig $tmpVoice ($fields+@{MemoryApiKey='discard'; Secret='discard'})
+    $saved=Read-EchoVoiceConfig $tmpVoice
+    foreach ($key in $fields.Keys) { Confirm-Voice ($saved.$key -eq $fields[$key]) "round trip $key" }
+    Confirm-Voice ([IO.File]::ReadAllText($tmpVoice) -notmatch 'MemoryApiKey|Secret|discard') 'secrets excluded'
+} finally { Remove-Item -LiteralPath $tmpVoice }
+
+$cfg.GsvRefAudioPath='音声.wav'
+$cfg.GsvPromptText='こんにちは'
+$cfg.GsvSpeed=1.25
+$cfg.TtsEnabled=$true
+$cfg.Provider='openai_tts'
+$r=New-EchoGsvRequest $cfg '你好' 'temporary'
+Confirm-Voice ($r.Endpoint -eq "$($cfg.GsvBaseUrl)/v1/audio/speech" -and $r.Headers.Authorization -eq 'Bearer temporary' -and
+    $r.BodyJson -ceq '{"model":"gpt-sovits","voice":"hayami_saori","input":"你好","speed":1.25,"response_format":"wav"}') 'OpenAI request'
+$cfg.Provider='gsv_v1'
+$r=New-EchoGsvRequest $cfg '你好'
+Confirm-Voice ($r.Endpoint -eq "$($cfg.GsvBaseUrl)/" -and !$r.Headers.Count -and
+    $r.BodyJson -ceq '{"text":"你好","text_language":"zh","refer_wav_path":"音声.wav","prompt_text":"こんにちは","prompt_language":"ja","speed":1.25}') 'v1 request'
+$cfg.Provider='gsv_v2'
+$r=New-EchoGsvRequest $cfg '你好'
+Confirm-Voice ($r.OK -and $r.Method -eq 'POST' -and $r.Endpoint -eq "$($cfg.GsvBaseUrl)/tts" -and
+    $r.BodyJson -ceq '{"text":"你好","text_lang":"zh","ref_audio_path":"音声.wav","prompt_text":"こんにちは","prompt_lang":"ja","speed_factor":1.25,"media_type":"wav","streaming_mode":false,"text_split_method":"cut5"}') 'v2 request'
+
+$v=New-EchoVoiceSession -Backend mock
+try {
+    foreach ($command in '使用早见沙织','切换gsv') {
+        $reply=Invoke-EchoVoiceCommand $v $command
+        Confirm-Voice ($reply.Changed -and $reply.Action -eq 'provider_gsv' -and $v.Config.TtsEnabled -and
+            (Invoke-EchoVoiceCommand $v '语音状态').Text.Contains('GPT-SoVITS v2')) $command
+        Confirm-Voice ((Start-EchoSpeech $v '测试').OK -and $v.Speaking -and !$v.Synthesizing -and
+            $v.MockHttpRequests[-1].Endpoint -eq $r.Endpoint -and $v.MockSpokenLog[-1] -eq '测试') 'offline mock'
+        $reply=Invoke-EchoVoiceCommand $v '切换系统语音'
+        Confirm-Voice ($reply.Changed -and $reply.Action -eq 'provider_system' -and
+            (Invoke-EchoVoiceCommand $v '语音状态').Text.Contains('本机语音')) 'switch to system'
+    }
+} finally { Close-EchoVoiceSession $v }
+
+Initialize-EchoHttpAudioPlayer
+if (!('EchoVoiceTestHandler' -as [type])) {
+    Add-Type -ReferencedAssemblies System.dll,System.Net.Http.dll -TypeDefinition @'
+using System;
+using System.Net;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
+
+public class EchoVoiceTestHandler : HttpMessageHandler {
+    public string Last, Previous, Body, Auth;
+    public bool Delay, Fail;
+    public ManualResetEventSlim Waiting = new ManualResetEventSlim();
+    public ManualResetEventSlim Cancelled = new ManualResetEventSlim();
+    public static byte[] Wave = new byte[] {
+        82,73,70,70,38,0,0,0,87,65,86,69,102,109,116,32,16,0,0,0,
+        1,0,1,0,64,31,0,0,128,62,0,0,2,0,16,0,100,97,116,97,2,0,0,0,200,0
+    };
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken token) {
+        Previous = Last;
+        Last = req.Method+" "+req.RequestUri.PathAndQuery;
+        Body = req.Content == null ? "" : await req.Content.ReadAsStringAsync().ConfigureAwait(false);
+        Auth = Convert.ToString(req.Headers.Authorization);
+        if (Delay) {
+            Waiting.Set();
+            try { await Task.Delay(-1,token).ConfigureAwait(false); }
+            catch (OperationCanceledException) { Cancelled.Set(); throw; }
+        }
+        if (Fail) return new HttpResponseMessage(HttpStatusCode.InternalServerError) {
+            Content = new StringContent("参考音频不存在"+new string('x',200))
+        };
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Wave) };
+    }
+}
+'@
+}
+function Wait-EchoTestSpeech($Session) {
+    $watch=[diagnostics.stopwatch]::StartNew()
+    while ($Session.Synthesizing -and $watch.ElapsedMilliseconds -lt 5000) {
+        Start-Sleep -Milliseconds 10
+        $null=Sync-EchoVoiceState $Session
+    }
+    Confirm-Voice (!$Session.Synthesizing) 'async event deadline'
+}
+$wave=[EchoVoiceTestHandler]::Wave
+Confirm-Voice ([EchoHttpAudioPlayer]::ScaleWave($wave,50)[44] -eq 100 -and $wave[44] -eq 200) 'PCM volume on copy'
+$handler=[EchoVoiceTestHandler]::new()
+$client=[Net.Http.HttpClient]::new($handler)
+$v=New-EchoVoiceSession $cfg -Backend mock -HttpClient $client
+try {
+    $v.MemoryApiKey='temporary'
+    $first=Start-EchoSpeech $v '**你好**'
+    Confirm-Voice ($first.OK -and $v.Synthesizing -and !$v.Speaking) "synthesis starts $($v.LastError)"
+    Wait-EchoTestSpeech $v
+    Confirm-Voice ($v.Speaking -and $handler.Last -ceq 'POST /tts' -and $handler.Body -ceq $r.BodyJson -and
+        $handler.Auth -ceq 'Bearer temporary') 'async POST and playback event'
+    $v.AudioEvents.Enqueue("D$($first.UtteranceId)")
+    Confirm-Voice (!(Sync-EchoVoiceState $v).Speaking -and !$v.CurrentText) 'audio completion'
+    $handler.Delay=$true
+    $old=Start-EchoSpeech $v '延迟'
+    Confirm-Voice ($handler.Waiting.Wait(5000) -and (Stop-EchoSpeech $v) -and $handler.Cancelled.Wait(5000) -and
+        !$v.Synthesizing -and !$v.ActiveHttpHandle) 'cancel pending HTTP'
+    $handler.Delay=$false
+    $null=Start-EchoSpeech $v '新请求'
+    Wait-EchoTestSpeech $v
+    $v.AudioEvents.Enqueue("D$($old.UtteranceId)")
+    $v.AudioEvents.Enqueue("E$($old.UtteranceId)|stale")
+    Confirm-Voice ((Sync-EchoVoiceState $v).Speaking -and $v.CurrentText -eq '新请求' -and !$v.LastError) 'ignore late HTTP events'
+    $handler.Fail=$true
+    Confirm-Voice ((Start-EchoSpeech $v '失败').Interrupted) 'replace playback'
+    Wait-EchoTestSpeech $v
+    Confirm-Voice (!$v.Speaking -and !$v.CurrentText -and $v.LastError -match '500.*参考音频' -and $v.LastError.Length -le 160) 'HTTP failure'
+    $handler.Fail=$false
+    $v.Config.GsvBaseUrl="$root/tts"
+    $weights=Set-EchoGsvWeights $v 'a b/x.ckpt' 'c+d&y.pth'
+    Confirm-Voice ($weights.OK -and $handler.Previous -eq 'GET /proxy/set_gpt_weights?weights_path=a%20b%2Fx.ckpt' -and
+        $handler.Last -eq 'GET /proxy/set_sovits_weights?weights_path=c%2Bd%26y.pth') 'encoded weights'
+    $v.Config.MicEnabled=$true
+    $handler.Delay=$true
+    $null=Start-EchoSpeech $v '打断'
+    Confirm-Voice ((Start-EchoPushToTalk $v).OK -and !$v.Synthesizing -and !$v.Speaking) 'barge in during synthesis'
+    $null=Cancel-EchoPushToTalk $v
+    $v.Config.GsvBaseUrl='http://example.com'
+    Confirm-Voice ((Start-EchoSpeech $v '拒绝').Reason -eq 'invalid_endpoint' -and $v.LastError) 'invalid runtime URL'
+} finally {
+    Close-EchoVoiceSession $v
+    $client.Dispose()
+}
+
 'Echo Voice Core OK'

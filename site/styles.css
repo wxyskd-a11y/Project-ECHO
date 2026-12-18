@@ -979,7 +979,8 @@ input:focus-visible {
   color: var(--muted);
 }
 
-.byok-field input {
+.byok-field input,
+.byok-field select {
   width: 100%;
   padding: 7px 10px;
   border-radius: 8px;
@@ -992,6 +993,16 @@ input:focus-visible {
   transition: border-color 0.2s ease;
 }
 
+#voice-settings-panel .model-drawer-head,
+#voice-settings-btn[aria-expanded="true"] {
+  color: var(--gold);
+}
+
+#voice-settings-panel [hidden] {
+  display: none;
+}
+
+.byok-field select:focus,
 .byok-field input:focus {
   border-color: var(--gold);
 }

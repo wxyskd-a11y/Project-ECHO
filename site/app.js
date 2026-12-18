@@ -789,6 +789,10 @@
 
     function setDrawerOpen(open) {
       if (!modelDrawer || !modelToggleBtn) return;
+      if (open) {
+        voiceDrawer.hidden = true;
+        voiceToggle.setAttribute('aria-expanded', 'false');
+      }
       modelDrawer.hidden = !open;
       modelToggleBtn.setAttribute('aria-expanded', String(Boolean(open)));
     }
@@ -840,7 +844,7 @@
       }
     }
 
-    // Voice preferences last only for this page. Only a PTT gesture can open the mic.
+    // Voice switches last only for this page. Only a PTT gesture can open the mic.
     const ttsBtn = document.getElementById('voice-tts-btn');
     const micBtn = document.getElementById('voice-mic-btn');
     const stopBtn = document.getElementById('voice-stop-btn');
@@ -860,7 +864,193 @@
       hintTimer = setTimeout(() => { voiceStatus.textContent = ''; }, 4500);
     }
 
+    const voiceDrawer = document.getElementById('voice-settings-panel');
+    const voiceToggle = document.getElementById('voice-settings-btn');
+    const gsv = id => document.getElementById('web-gsv-' + id);
+    const voiceStore = 'echo_web_voice_cfg_v1';
+    const keyStore = 'echo_web_voice_key_v1';
+    const defaults = {
+      engine: 'browser', format: 'gsv_v2', url: 'http://127.0.0.1:9880',
+      ref: '', prompt: '', promptLang: 'ja', textLang: 'zh', speed: 1, voice: 'hayami_saori'
+    };
+    let voiceConfig = { ...defaults };
+    let voiceKey = '';
+    let playback = null;
+
+    function voiceNotice(message) {
+      gsv('status').textContent = message;
+      if (voiceDrawer.hidden) voiceHint(message);
+    }
+
+    function updateVoiceFields() {
+      const openAI = gsv('format').value === 'openai_tts';
+      for (const id of ['ref', 'prompt', 'promptLang', 'textLang']) gsv(id).parentElement.hidden = openAI;
+      gsv('voice').parentElement.hidden = !openAI;
+    }
+
+    function readVoiceFields() {
+      const cfg = {};
+      for (const id of Object.keys(defaults)) cfg[id] = gsv(id).value.trim();
+      cfg.speed = Number(cfg.speed);
+      return cfg;
+    }
+
+    function voiceEndpoint(cfg) {
+      const base = cfg.url;
+      if (!/^https?:\/\//i.test(base) || /[\s\\?#]/.test(base)) throw new Error();
+      const url = new URL(base);
+      if (url.username || url.password || (url.protocol !== 'https:' &&
+          !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(base))) throw new Error();
+      if (cfg.format === 'gsv_v1') return url.href;
+      let path = url.pathname.replace(/\/+$/, '');
+      if (cfg.format === 'gsv_v2') {
+        if (!path.endsWith('/tts')) path += '/tts';
+      } else if (!path.endsWith('/audio/speech')) {
+        path += path.endsWith('/v1') ? '/audio/speech' : '/v1/audio/speech';
+      }
+      return url.origin + path;
+    }
+
+    function validateVoice(cfg) {
+      if (!(cfg.speed >= 0.5 && cfg.speed <= 2)) {
+        voiceNotice('语速范围为 0.5 至 2.0。');
+        return false;
+      }
+      try { voiceEndpoint(cfg); } catch {
+        voiceNotice('请使用 HTTPS 或本机 HTTP 地址，不含凭据、查询或片段。');
+        return false;
+      }
+      return true;
+    }
+
+    // Only restore known non-secret fields. Neither permission toggle survives reload.
+    try {
+      const saved = JSON.parse(localStorage.getItem(voiceStore));
+      for (const id of Object.keys(defaults)) {
+        if (typeof saved?.[id] === typeof defaults[id]) voiceConfig[id] = saved[id];
+      }
+    } catch { /* Storage may be disabled. */ }
+    try { voiceKey = sessionStorage.getItem(keyStore) || ''; } catch { /* Memory only. */ }
+    gsv('key').value = voiceKey;
+    for (const id of Object.keys(defaults)) {
+      gsv(id).value = voiceConfig[id];
+      if (!gsv(id).value) gsv(id).value = defaults[id];
+    }
+    voiceConfig = readVoiceFields();
+    updateVoiceFields();
+    gsv('format').addEventListener('change', () => {
+      gsv('engine').value = 'gsv';
+      updateVoiceFields();
+    });
+    voiceToggle.addEventListener('click', () => {
+      voiceDrawer.hidden = !voiceDrawer.hidden;
+      voiceToggle.setAttribute('aria-expanded', String(!voiceDrawer.hidden));
+      if (!voiceDrawer.hidden) setDrawerOpen(false);
+    });
+
+    function enableVoice(engine, hayami = false) {
+      gsv('engine').value = engine;
+      if (hayami) {
+        for (const id of ['format', 'promptLang', 'textLang', 'speed', 'voice']) gsv(id).value = defaults[id];
+        if (!gsv('url').value.trim()) gsv('url').value = defaults.url;
+        updateVoiceFields();
+      }
+      const cfg = engine === 'browser' ? { ...voiceConfig, engine } : readVoiceFields();
+      if (engine === 'gsv' && !validateVoice(cfg)) return;
+      stopSpeech();
+      voiceConfig = cfg;
+      voiceKey = gsv('key').value.trim();
+      setTts(true);
+      const label = engine === 'browser' ? '浏览器朗读' : hayami ? '早见沙织 · 日文参考 → 中文朗读' : 'GPT-SoVITS';
+      try {
+        if (voiceKey) sessionStorage.setItem(keyStore, voiceKey);
+        else sessionStorage.removeItem(keyStore);
+        localStorage.setItem(voiceStore, JSON.stringify(cfg));
+        voiceNotice('已启用' + label + '。');
+      } catch { voiceNotice('已启用' + label + '，浏览器限制了设置保存。'); }
+    }
+
+    gsv('preset-hayami').addEventListener('click', () => enableVoice('gsv', true));
+    gsv('save').addEventListener('click', () => enableVoice(gsv('engine').value));
+    gsv('clear').addEventListener('click', () => {
+      voiceKey = gsv('key').value = '';
+      try {
+        sessionStorage.removeItem(keyStore);
+        voiceNotice('已清空语音密钥。');
+      } catch { voiceNotice('内存密钥已清空，无法访问会话存储。'); }
+    });
+    gsv('test').addEventListener('click', () => {
+      stopSpeech();
+      abortListening();
+      speakGsv('你好，这里是暮色电台。', null, readVoiceFields(), gsv('key').value.trim());
+    });
+
+    function speechPayload(cfg, text) {
+      if (cfg.format === 'openai_tts') return {
+        model: 'gpt-sovits', voice: cfg.voice || defaults.voice, input: text, response_format: 'wav', speed: cfg.speed
+      };
+      if (cfg.format === 'gsv_v1') return {
+        text, text_language: cfg.textLang, refer_wav_path: cfg.ref, prompt_text: cfg.prompt,
+        prompt_language: cfg.promptLang, speed: cfg.speed
+      };
+      return {
+        text, text_lang: cfg.textLang, ref_audio_path: cfg.ref, prompt_text: cfg.prompt,
+        prompt_lang: cfg.promptLang, speed_factor: cfg.speed, streaming_mode: false, media_type: 'wav', text_split_method: 'cut5'
+      };
+    }
+
+    async function speakGsv(text, button, cfg, key) {
+      if (!validateVoice(cfg)) return;
+      const job = { controller: new AbortController() };
+      playback = job;
+      readingBtn = button;
+      if (button) button.textContent = '停止朗读';
+      stopBtn.hidden = false;
+      gsv('status').textContent = '合成中…';
+      const complete = message => {
+        if (playback !== job) return;
+        finishSpeech();
+        if (message === '朗读完成。') gsv('status').textContent = message;
+        else voiceNotice(message);
+      };
+      try {
+        const headers = { 'Content-Type': 'application/json' };
+        if (key) headers.Authorization = 'Bearer ' + key;
+        const response = await fetch(voiceEndpoint(cfg), {
+          method: 'POST', headers, body: JSON.stringify(speechPayload(cfg, text)),
+          signal: job.controller.signal, redirect: 'error', credentials: 'omit'
+        });
+        if (!response.ok) return complete('合成失败，HTTP ' + response.status);
+        const blob = await response.blob();
+        if (playback !== job) return;
+        job.url = URL.createObjectURL(blob);
+        const audio = job.audio = new Audio(job.url);
+        audio.onplay = () => {
+          if (playback !== job) return;
+          gsv('status').textContent = '正在朗读';
+          isTtsSpeaking = true;
+          syncSpeaking();
+        };
+        audio.onended = () => complete('朗读完成。');
+        audio.onerror = () => complete('无法播放返回的音频。');
+        await audio.play();
+      } catch {
+        complete(job.audio ? '播放失败，请检查浏览器播放权限。' : '合成失败，请检查服务地址和跨域设置。');
+      }
+    }
+
     function finishSpeech() {
+      if (playback) {
+        const job = playback;
+        playback = null;
+        job.controller.abort();
+        if (job.audio) {
+          job.audio.onplay = job.audio.onended = job.audio.onerror = null;
+          job.audio.pause();
+        }
+        if (job.url) URL.revokeObjectURL(job.url);
+        gsv('status').textContent = '';
+      }
       utterance = null;
       if (readingBtn) readingBtn.textContent = '朗读';
       readingBtn = null;
@@ -870,19 +1060,19 @@
     }
 
     function stopSpeech() {
-      if (!utterance) return;
       finishSpeech();
-      window.speechSynthesis.cancel();
+      window.speechSynthesis?.cancel();
     }
 
     function speak(text, button) {
+      stopSpeech();
+      abortListening();
+      if (voiceConfig.engine === 'gsv') return speakGsv(text, button, voiceConfig, voiceKey);
       const synth = window.speechSynthesis;
       if (!synth || !window.SpeechSynthesisUtterance) {
         voiceHint('当前浏览器不支持网页朗读。');
         return;
       }
-      stopSpeech();
-      abortListening();
       const next = new window.SpeechSynthesisUtterance(text);
       next.lang = 'zh-CN';
       const voice = synth.getVoices().find((v) => /^zh[-_]CN$/i.test(v.lang));
@@ -936,11 +1126,12 @@
     }
 
     function toggleListening() {
+      stopSpeech();
       if (!micEnabled) return voiceHint('请先点击「麦克风：关」开启麦克风，再按键说话。');
       if (recognition) return recognition.stop();
       const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!Recognition) return voiceHint('当前浏览器不支持网页语音识别，推荐使用桌面版或 Chrome/Edge。');
-      stopSpeech();
+
       const draft = chatInput.value;
       try {
         const session = new Recognition();
@@ -1388,6 +1579,11 @@
       appendMessage('user', text);
 
       // 1. Local instant commands (always zero-latency, zero-token, matching Desktop Workflow.ps1)
+      if (/^(使用早见沙织|切换gsv|切换浏览器语音)$/i.test(text)) {
+        enableVoice(text === '切换浏览器语音' ? 'browser' : 'gsv', text === '使用早见沙织');
+        appendMessage('claude', gsv('status').textContent, { silent: true });
+        return;
+      }
       if (/^(语音状态|开启朗读|关闭朗读|停止朗读|开启麦克风|关闭麦克风)$/.test(text)) {
         if (text === '开启朗读' || text === '关闭朗读') setTts(text === '开启朗读');
         if (text.endsWith('麦克风')) setMic(text === '开启麦克风');
@@ -1499,7 +1695,7 @@
       persistConfig();
     });
 
-    document.querySelectorAll('.preset-chip').forEach((chip) => {
+    document.querySelectorAll('#model-settings-panel .preset-chip').forEach((chip) => {
       chip.addEventListener('click', () => {
         if (byokUrlEl) byokUrlEl.value = chip.dataset.url || '';
         if (byokModelEl) byokModelEl.value = chip.dataset.model || '';

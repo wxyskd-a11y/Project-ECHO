@@ -8,6 +8,7 @@ function Send-VoiceUI([string]$Message) {
 Check-VoiceUI ($TestUI -and $voice.Session.Backend -eq 'mock') 'mock only'
 Press-Control OpenLounge
 $voiceMock=$voice.Session
+$uiClient=$null
 try {
     $brand=(Get-DeskPart LoungeHandle).Children[0]
     $rootGrid=$brand.Parent.Parent
@@ -84,8 +85,68 @@ try {
     Check-VoiceUI (!(Test-EchoVoiceListening) -and !(Get-DeskPart VoiceMicEnabled).IsChecked -and $state.Text.Contains('已关闭麦克风')) 'disable mic'
     Send-VoiceUI '关闭朗读'
     Check-VoiceUI (!$voiceMock.Config.TtsEnabled -and !$voiceMock.Config.AutoSpeak -and $state.Text.Contains('已关闭朗读')) 'disable speech'
+
+    # VoiceCore registers an in-process WAV handler before Desktop starts.
+    $uiHandler=[EchoVoiceTestHandler]::new()
+    $uiClient=[Net.Http.HttpClient]::new($uiHandler)
+    $voiceMock.HttpClient=$uiClient
+    Open-EchoVoiceShelf
+    Press-Chat VoiceProviderGsvV1
+    (Get-DeskPart VoiceGsvRefAudio).Text='sample.wav'
+    Press-Chat VoiceGsvPresetHayami
+    $uiCfg=$voiceMock.Config
+    Check-VoiceUI ($uiCfg.Provider -eq 'gsv_v2' -and $uiCfg.GsvPromptLang -eq 'ja' -and $uiCfg.GsvTextLang -eq 'zh' -and
+        $uiCfg.GsvRefAudioPath -eq 'sample.wav' -and (Get-DeskPart VoiceTtsEnabled).IsChecked -and (Get-DeskPart VoiceAutoSpeak).IsChecked -and
+        (Get-DeskPart VoiceGsvPanel).IsVisible -and !(Get-DeskPart VoiceSelect).IsVisible) 'Hayami preset'
+    (Get-DeskPart VoiceGsvUrl).Text='http://example.org'
+    Press-Chat VoiceGsvSaveBtn
+    Check-VoiceUI ((Get-DeskPart VoiceFeedback).Text.Contains('HTTPS')) 'invalid endpoint'
+    (Get-DeskPart VoiceGsvUrl).Text='http://localhost:9880'
+    (Get-DeskPart VoiceGsvRefAudio).Text='hayami.wav'
+    (Get-DeskPart VoiceGsvPromptText).Text='こんにちは'
+    (Get-DeskPart VoiceGsvKey).Password='ui-test-secret'
+    Press-Chat VoiceGsvSpeedMore
+    Press-Chat VoiceGsvSaveBtn
+    Check-VoiceUI ($uiCfg.GsvSpeed -eq 1.1 -and (Get-DeskPart VoiceGsvSpeedValue).Text -eq '1.1x' -and
+        $uiCfg.GsvBaseUrl -eq 'http://localhost:9880' -and $uiCfg.GsvRefAudioPath -eq 'hayami.wav' -and $uiCfg.GsvPromptText -eq 'こんにちは' -and
+        $voiceMock.MemoryApiKey -eq 'ui-test-secret' -and ($uiCfg | ConvertTo-Json) -notmatch 'ui-test-secret|ApiKey') 'session key and saved fields'
+    $uiHandler.Delay=$true
+    Press-Chat VoiceTestBtn
+    Check-VoiceUI ($uiHandler.Waiting.Wait(3000) -and (Get-DeskPart VoiceHeaderStatus).Text -eq '合成中' -and
+        (Get-DeskPart VoiceStopBar).IsVisible -and (Get-DeskPart VoiceStopBtn).IsEnabled -and !(Get-Live2DStatePayload).speaking) 'pending synthesis'
+    Press-Chat VoiceStopBtn
+    Check-VoiceUI (!$voiceMock.Synthesizing -and $uiHandler.Cancelled.Wait(3000)) 'cancel pending request'
+    $uiHandler.Delay=$false
+    (Get-DeskPart VoiceGsvPromptText).Text='こんばんは'
+    Press-Chat VoiceTestBtn
+    $uiWatch=[Diagnostics.Stopwatch]::StartNew()
+    while ($voiceMock.Synthesizing -and $uiWatch.ElapsedMilliseconds -lt 5000) {
+        Start-Sleep -Milliseconds 10
+        Step-EchoVoiceTick
+    }
+    $uiBody=$uiHandler.Body | ConvertFrom-Json
+    Check-VoiceUI ($uiHandler.Last -eq 'POST /tts' -and $uiHandler.Auth -eq 'Bearer ui-test-secret' -and
+        $uiBody.prompt_lang -eq 'ja' -and $uiBody.text_lang -eq 'zh' -and $uiBody.prompt_text -eq 'こんばんは' -and
+        $uiBody.speed_factor -eq 1.1 -and (Get-DeskPart VoiceStopBar).IsVisible -and (Get-Live2DStatePayload).speaking) 'GSV playback'
+    Press-Chat VoiceStopBar
+    Check-VoiceUI (!$voiceMock.Speaking -and !(Get-Live2DStatePayload).speaking) 'interrupt WAV'
+    (Get-DeskPart VoiceGsvGptWeights).Text='voice.ckpt'
+    (Get-DeskPart VoiceGsvSovitsWeights).Text='voice.pth'
+    Press-Chat VoiceGsvApplyWeights
+    Check-VoiceUI ($uiHandler.Previous -eq 'GET /set_gpt_weights?weights_path=voice.ckpt' -and
+        $uiHandler.Last -eq 'GET /set_sovits_weights?weights_path=voice.pth' -and (Get-DeskPart VoiceFeedback).Text.Contains('已加载')) 'weights'
+    Press-Chat VoiceProviderOpenAi
+    Check-VoiceUI ((Get-DeskPart VoiceOpenAiRow).IsVisible -and !(Get-DeskPart VoiceGsvRefRow).IsVisible) 'OpenAI fields'
+    Press-Chat VoiceProviderSystem
+    Check-VoiceUI ($uiCfg.Provider -eq 'system' -and (Get-DeskPart VoiceSelect).IsVisible) 'system provider'
+    Send-VoiceUI '使用早见沙织'
+    Check-VoiceUI ($uiCfg.Provider -eq 'gsv_v2') 'GSV command'
+    Send-VoiceUI '切换系统语音'
+    Check-VoiceUI ($uiCfg.Provider -eq 'system') 'system command'
 } finally {
     Close-EchoVoiceRuntime
+    if ($uiClient) { $uiClient.Dispose() }
+    (Get-DeskPart VoiceGsvKey).Clear()
     $voice.Session=New-EchoVoiceSession -Backend 'mock'
     Render-EchoVoiceShelf
     Close-EchoVoiceShelf

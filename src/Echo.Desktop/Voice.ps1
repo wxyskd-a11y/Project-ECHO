@@ -4,7 +4,13 @@ $voice=@{
     UpdatingUi=$false
     Hold=$null
     Snapshot=$null
+    Providers=@{ VoiceProviderSystem='system'; VoiceProviderGsvV2='gsv_v2'; VoiceProviderGsvV1='gsv_v1'; VoiceProviderOpenAi='openai_tts' }
+    Fields=@{
+        Url='GsvBaseUrl'; RefAudio='GsvRefAudioPath'; PromptText='GsvPromptText'
+        Model='GsvModel'; Voice='GsvVoice'; GptWeights='GsvGptWeightsPath'; SovitsWeights='GsvSovitsWeightsPath'
+    }
     Checks=@{
+        VoiceFallbackSystem='FallbackToSystem'
         VoiceTtsEnabled='TtsEnabled'
         VoiceAutoSpeak='AutoSpeak'
         VoiceMicEnabled='MicEnabled'
@@ -48,6 +54,9 @@ function Sync-EchoVoiceUi {
     if ($s.Listening) {
         $color='#FF8866'
         $label=$status='聆听中'
+    } elseif ($s.Synthesizing) {
+        $color='#E9A466'
+        $label=$status='合成中'
     } elseif ($s.Speaking) {
         $color='#E9A466'
         $label=$status='朗读中'
@@ -58,8 +67,8 @@ function Sync-EchoVoiceUi {
     (Get-DeskPart VoiceToggleText).Text=$label
     (Get-DeskPart VoiceDot).Fill=[Windows.Media.BrushConverter]::new().ConvertFromString($color)
     (Get-DeskPart VoiceHeaderStatus).Text=$status
-    (Get-DeskPart VoiceStopBar).Visibility=if ($s.Speaking) {'Visible'} else {'Collapsed'}
-    (Get-DeskPart VoiceStopBtn).IsEnabled=$s.Speaking
+    (Get-DeskPart VoiceStopBar).Visibility=if ($s.Speaking -or $s.Synthesizing) {'Visible'} else {'Collapsed'}
+    (Get-DeskPart VoiceStopBtn).IsEnabled=$s.Speaking -or $s.Synthesizing
     $ptt=Get-DeskPart VoicePtt
     $ptt.Background=if ($s.Listening) {(Get-DeskPart VoiceDot).Fill} else {[Windows.Media.Brushes]::Transparent}
     $ptt.Foreground=if ($s.Listening) {[Windows.Media.Brushes]::Black} else {$lounge.Resources['Paper']}
@@ -89,6 +98,12 @@ function Render-EchoVoiceShelf {
         foreach ($key in $voice.Checks.Keys) {
             (Get-DeskPart $key).IsChecked=$cfg.($voice.Checks[$key])
         }
+        Sync-EchoProviderControls
+        foreach ($id in $voice.Fields.Keys) {
+            (Get-DeskPart "VoiceGsv$id").Text=$cfg.($voice.Fields[$id])
+        }
+        (Get-DeskPart VoiceGsvPromptLang).SelectedItem=$cfg.GsvPromptLang
+        (Get-DeskPart VoiceGsvTextLang).SelectedItem=$cfg.GsvTextLang
         (Get-DeskPart VoiceSelect).SelectedIndex=1+[array]::IndexOf($voice.Names,$cfg.VoiceName)
         (Get-DeskPart VoiceRateValue).Text=$cfg.Rate.ToString('+0;-0;0')
         (Get-DeskPart VoiceVolumeValue).Text="$($cfg.Volume)%"
@@ -122,18 +137,19 @@ function Speak-EchoReply([string]$Text,[switch]$Manual) {
 }
 
 function Invoke-EchoTurnSpeech([string]$Text) {
-    if ((Test-EchoVoiceSpeaking) -and $voice.Session.CurrentText -ceq (Format-EchoSpeechText $Text)) {
+    if (($voice.Session.Synthesizing -or (Test-EchoVoiceSpeaking)) -and $voice.Session.CurrentText -ceq (Format-EchoSpeechText $Text)) {
         Interrupt-EchoVoice
     } else { Speak-EchoReply $Text -Manual }
 }
 
 function Interrupt-EchoVoice([switch]$StopListening) {
-    if (Test-EchoVoiceSpeaking) { $null=Stop-EchoSpeech $voice.Session }
+    if ($voice.Session.Synthesizing -or (Test-EchoVoiceSpeaking)) { $null=Stop-EchoSpeech $voice.Session }
     if ($StopListening -and (Test-EchoVoiceListening)) { $null=Cancel-EchoPushToTalk $voice.Session }
     Sync-EchoVoiceActivity
 }
 
 function Begin-EchoVoicePushToTalk {
+    if (!$voice.Session.Config.MicEnabled) { Interrupt-EchoVoice }
     $res=Start-EchoPushToTalk $voice.Session
     Sync-EchoVoiceActivity
     if (!$res.OK) {
@@ -189,7 +205,7 @@ function Try-HandleVoiceMessage([string]$Text) {
 function Step-EchoVoiceTick {
     $old=$voice.Snapshot
     $new=Sync-EchoVoiceState $voice.Session
-    if ($old.Speaking -ne $new.Speaking -or $old.Listening -ne $new.Listening -or
+    if ($old.Synthesizing -ne $new.Synthesizing -or $old.Speaking -ne $new.Speaking -or $old.Listening -ne $new.Listening -or
         $old.PartialTranscript -cne $new.PartialTranscript -or $old.LastError -ne $new.LastError) {
         Sync-EchoVoiceActivity
         if ($new.LastError) { Set-EchoVoiceFeedback $new.LastError }
@@ -202,7 +218,11 @@ function Close-EchoVoiceRuntime { Close-EchoVoiceSession $voice.Session }
     if ((Get-DeskPart VoiceShelf).IsVisible) { Close-EchoVoiceShelf } else { Open-EchoVoiceShelf }
 })
 (Get-DeskPart DismissVoice).Add_Click({ Close-EchoVoiceShelf })
-(Get-DeskPart VoiceTestBtn).Add_Click({ Speak-EchoReply '你好，这里是暮色电台。' -Manual })
+(Get-DeskPart VoiceTestBtn).Add_Click({
+    if ($voice.Session.Config.Provider -eq 'system' -or (Read-EchoGsvInputs)) {
+        Speak-EchoReply '你好，这里是暮色电台。' -Manual
+    }
+})
 (Get-DeskPart VoiceStopBtn).Add_Click({ Interrupt-EchoVoice })
 (Get-DeskPart VoiceStopBar).Add_Click({ Interrupt-EchoVoice })
 (Get-DeskPart VoiceDrawerPtt).Add_Click({ Toggle-EchoVoicePushToTalk })
@@ -257,7 +277,113 @@ foreach ($key in 'VoiceRateLess','VoiceRateMore','VoiceVolumeLess','VoiceVolumeM
         if ($this.Name.StartsWith('VoiceRate')) { $cfg.Rate=[math]::Max(-10,[math]::Min(10,$cfg.Rate+$step)) }
         else { $cfg.Volume=[math]::Max(0,[math]::Min(100,$cfg.Volume+10*$step)) }
         Save-EchoVoiceSettings
-        Render-EchoVoiceShelf
+        (Get-DeskPart VoiceRateValue).Text=$cfg.Rate.ToString('+0;-0;0')
+        (Get-DeskPart VoiceVolumeValue).Text="$($cfg.Volume)%"
     })
 }
+
+function Sync-EchoProviderControls {
+    $cfg=$voice.Session.Config
+    $provider=$cfg.Provider
+    foreach ($id in $voice.Providers.Keys) {
+        $btn=Get-DeskPart $id
+        $active=$provider -eq $voice.Providers[$id]
+        $btn.Foreground=if ($active) {$lounge.Resources['Gold']} else {$lounge.Resources['Faded']}
+        $btn.BorderBrush=if ($active) {$btn.Foreground} else {[Windows.Media.Brushes]::Transparent}
+        $btn.Background=if ($active) {[Windows.Media.BrushConverter]::new().ConvertFromString('#362A1F')} else {[Windows.Media.Brushes]::Transparent}
+    }
+    $rows=@{
+        VoiceSelect=$provider -eq 'system'
+        VoiceRateRow=$provider -eq 'system'
+        VoiceGsvPanel=$provider -ne 'system'
+        VoiceGsvRefRow=$provider -like 'gsv_*'
+        VoiceGsvPromptRow=$provider -like 'gsv_*'
+        VoiceGsvLangRow=$provider -like 'gsv_*'
+        VoiceOpenAiRow=$provider -eq 'openai_tts'
+        VoiceGsvWeightsRow=$provider -eq 'gsv_v2'
+    }
+    foreach ($id in $rows.Keys) {
+        (Get-DeskPart $id).Visibility=if ($rows[$id]) {'Visible'} else {'Collapsed'}
+    }
+    (Get-DeskPart VoiceGsvSpeedValue).Text=$cfg.GsvSpeed.ToString('0.0',[cultureinfo]::InvariantCulture)+'x'
+}
+
+function Read-EchoGsvInputs {
+    $cfg=$voice.Session.Config
+    $endpoint=Resolve-EchoVoiceEndpoint (Get-DeskPart VoiceGsvUrl).Text $cfg.Provider
+    if (!$endpoint.OK) { Set-EchoVoiceFeedback $endpoint.Error; return $false }
+    foreach ($id in $voice.Fields.Keys) {
+        $cfg.($voice.Fields[$id])=(Get-DeskPart "VoiceGsv$id").Text.Trim()
+    }
+    $cfg.GsvPromptLang=(Get-DeskPart VoiceGsvPromptLang).SelectedItem
+    $cfg.GsvTextLang=(Get-DeskPart VoiceGsvTextLang).SelectedItem
+    $voice.Session.MemoryApiKey=(Get-DeskPart VoiceGsvKey).Password.Trim()
+    return $true
+}
+
+foreach ($id in $voice.Fields.Keys) {
+    (Get-DeskPart "VoiceGsv$id").Add_TextChanged({
+        (Get-DeskPart ($this.Name+'Hint')).Visibility=if ($this.Text) {'Collapsed'} else {'Visible'}
+    })
+}
+(Get-DeskPart VoiceGsvKey).Add_PasswordChanged({
+    (Get-DeskPart VoiceGsvKeyHint).Visibility=if ($this.SecurePassword.Length) {'Collapsed'} else {'Visible'}
+})
+(Get-DeskPart VoiceGsvPromptLang).ItemsSource=@('ja','zh','en','yue','ko','auto','all_zh','all_ja')
+(Get-DeskPart VoiceGsvTextLang).ItemsSource=@('zh','ja','en','auto','all_zh','all_ja','auto_yue')
+foreach ($id in $voice.Providers.Keys) {
+    (Get-DeskPart $id).Add_Click({
+        Interrupt-EchoVoice
+        $voice.Session.Config.Provider=$voice.Providers[$this.Name]
+        Sync-EchoProviderControls
+        Set-EchoVoiceFeedback ''
+        Save-EchoVoiceSettings
+    })
+}
+(Get-DeskPart VoiceGsvPresetHayami).Add_Click({
+    Interrupt-EchoVoice
+    $preset=Get-EchoGsvPreset 'hayami_saori'
+    $cfg=$voice.Session.Config
+    $cfg.Provider=$preset.Provider
+    if (!(Get-DeskPart VoiceGsvUrl).Text.Trim()) { (Get-DeskPart VoiceGsvUrl).Text=$preset.GsvBaseUrl }
+    Sync-EchoProviderControls
+    if (!(Read-EchoGsvInputs)) { return }
+    foreach ($field in 'GsvPromptLang','GsvTextLang','GsvSpeed','GsvVoice') { $cfg.$field=$preset.$field }
+    $cfg.TtsEnabled=$cfg.AutoSpeak=$true
+    Render-EchoVoiceShelf
+    Set-EchoVoiceFeedback '已启用早见沙织 · 日文参考 → 中文朗读。请确认参考音频与台词。'
+    Save-EchoVoiceSettings
+})
+foreach ($id in 'VoiceGsvSpeedLess','VoiceGsvSpeedMore') {
+    (Get-DeskPart $id).Add_Click({
+        $step=if ($this.Name.EndsWith('More')) {0.1} else {-0.1}
+        $cfg=$voice.Session.Config
+        $cfg.GsvSpeed=[math]::Max(0.5,[math]::Min(2.0,[math]::Round($cfg.GsvSpeed+$step,1)))
+        Save-EchoVoiceSettings
+        Sync-EchoProviderControls
+    })
+}
+foreach ($id in 'Ref','Gpt','Sovits') {
+    (Get-DeskPart "VoiceGsvBrowse$id").Add_Click({
+        if ($TestUI) { return }
+        $dialog=[Microsoft.Win32.OpenFileDialog]::new()
+        switch ($this.Name) {
+            VoiceGsvBrowseRef { $target='VoiceGsvRefAudio'; $dialog.Filter='音频|*.wav;*.mp3;*.flac' }
+            VoiceGsvBrowseGpt { $target='VoiceGsvGptWeights'; $dialog.Filter='GPT|*.ckpt' }
+            VoiceGsvBrowseSovits { $target='VoiceGsvSovitsWeights'; $dialog.Filter='SoVITS|*.pth' }
+        }
+        if ($dialog.ShowDialog($window)) { (Get-DeskPart $target).Text=$dialog.FileName }
+    })
+}
+(Get-DeskPart VoiceGsvSaveBtn).Add_Click({
+    if (!(Read-EchoGsvInputs)) { return }
+    Set-EchoVoiceFeedback '语音配置已保存，密钥仅在本次运行有效。'
+    Save-EchoVoiceSettings
+})
+(Get-DeskPart VoiceGsvApplyWeights).Add_Click({
+    if (!(Read-EchoGsvInputs)) { return }
+    Interrupt-EchoVoice
+    $result=Set-EchoGsvWeights $voice.Session
+    if ($result.OK) { Set-EchoVoiceFeedback $result.Text } else { Set-EchoVoiceFeedback $result.Error }
+})
 Render-EchoVoiceShelf

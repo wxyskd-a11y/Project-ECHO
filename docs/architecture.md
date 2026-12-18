@@ -42,7 +42,9 @@ sequenceDiagram
 
 [Voice.ps1](../src/Echo.Voice/Voice.ps1) 不依赖 WPF，通过 Windows `System.Speech` 提供可中断的语音合成与按键听写。麦克风与语音合成默认关闭，`%LOCALAPPDATA%\EchoDesktop\voice.json` 仅保存语音设置，不含密钥或录音。测试使用模拟后端。
 
-[Desktop/Voice.ps1](../src/Echo.Desktop/Voice.ps1) 连接暮色电台「语音」抽屉、输入框旁的按键说话、单条朗读与自然语言指令，并将朗读状态同步到 Live2D 口型。网页端使用浏览器语音接口，开关仅在当前页面生效。
+[Desktop/Voice.ps1](../src/Echo.Desktop/Voice.ps1) 连接暮色电台「语音」抽屉、输入框旁的按键说话、单条朗读与自然语言指令，并将朗读状态同步到 Live2D 口型。桌面也可通过 HttpClient 调用 GPT-SoVITS api_v2（/tts）、api_v1（原地址）或 OpenAI TTS（/v1/audio/speech）。早见沙织预设使用日文参考、中文输出。v2 可通过 /set_gpt_weights 和 /set_sovits_weights 手动切换权重。密钥仅在会话内存中。异步合成完成后调整 PCM 音量并播放，界面轮询状态，合成和播放均可打断，只有播放触发语音口型。
+
+网页默认使用 Web Speech，也可直接请求上述三种接口（默认 http://127.0.0.1:9880）。服务需允许网页来源跨域访问。中断时取消 fetch、暂停音频并释放对象 URL。非密钥字段保存在 localStorage 的 echo_web_voice_cfg_v1，密钥仅存 sessionStorage，麦克风和朗读开关每次加载均关闭。
 
 ### Echo Bridge（可选 QQ / AstrBot 适配器）
 

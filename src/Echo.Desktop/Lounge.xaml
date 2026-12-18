@@ -398,10 +398,88 @@
     <StackPanel>
      <Border Background="#231D18" CornerRadius="10" Padding="14,10">
       <StackPanel>
-       <CheckBox Name="VoiceTtsEnabled" Content="启用语音合成（本机离线 TTS）"/>
+       <CheckBox Name="VoiceTtsEnabled" Content="启用语音合成"/>
        <CheckBox Name="VoiceAutoSpeak" Content="自动朗读角色回复"/>
+       <UniformGrid Columns="4" Margin="0,6">
+        <Button Name="VoiceProviderSystem" Content="本机语音" FontSize="11" Padding="1,5"/>
+        <Button Name="VoiceProviderGsvV2" Content="GSV v2" FontSize="11" Padding="1,5"/>
+        <Button Name="VoiceProviderGsvV1" Content="GSV v1" FontSize="11" Padding="1,5"/>
+        <Button Name="VoiceProviderOpenAi" Content="OpenAI TTS" FontSize="11" Padding="1,5"/>
+       </UniformGrid>
+       <StackPanel Name="VoiceGsvPanel" Visibility="Collapsed">
+        <Button Name="VoiceGsvPresetHayami" Content="早见沙织（中日跨语）" Foreground="{StaticResource Gold}" Background="#362A1F"/>
+        <TextBlock Text="服务地址 · 路径需在服务端可读" Margin="0,8,0,0" Foreground="{StaticResource Faded}" FontSize="12"/>
+        <Grid>
+         <TextBox Name="VoiceGsvUrl" ToolTip="http://127.0.0.1:9880" Background="#181511" Foreground="{StaticResource Paper}" BorderBrush="{StaticResource Rule}" CaretBrush="{StaticResource Gold}" Padding="6,5" FontSize="12" Margin="0,3"/>
+         <TextBlock Name="VoiceGsvUrlHint" Text="http://127.0.0.1:9880" Foreground="#AE957C" Margin="8,0" VerticalAlignment="Center" FontSize="11.5" IsHitTestVisible="False"/>
+        </Grid>
+        <DockPanel Name="VoiceGsvRefRow">
+          <Button DockPanel.Dock="Right" Name="VoiceGsvBrowseRef" Content="浏览" Padding="6,3"/>
+          <Grid>
+           <TextBox Name="VoiceGsvRefAudio" ToolTip="早见沙织参考音频路径 (.wav)" Background="#181511" Foreground="{StaticResource Paper}" BorderBrush="{StaticResource Rule}" CaretBrush="{StaticResource Gold}" Padding="6,5" FontSize="12" Margin="0,3"/>
+           <TextBlock Name="VoiceGsvRefAudioHint" Text="早见沙织参考音频路径 (.wav)" Foreground="#AE957C" Margin="8,0" VerticalAlignment="Center" FontSize="11.5" IsHitTestVisible="False"/>
+          </Grid>
+         </DockPanel>
+        <Grid Name="VoiceGsvPromptRow">
+         <Grid>
+          <TextBox Name="VoiceGsvPromptText" ToolTip="参考音频对应台词（日文/中文）" Background="#181511" Foreground="{StaticResource Paper}" BorderBrush="{StaticResource Rule}" CaretBrush="{StaticResource Gold}" Padding="6,5" FontSize="12" Margin="0,3"/>
+          <TextBlock Name="VoiceGsvPromptTextHint" Text="参考音频对应台词（日文/中文）" Foreground="#AE957C" Margin="8,0" VerticalAlignment="Center" FontSize="11.5" IsHitTestVisible="False"/>
+         </Grid>
+        </Grid>
+        <UniformGrid Name="VoiceGsvLangRow" Columns="2" Margin="0,4">
+         <StackPanel Margin="0,0,4,0">
+          <TextBlock Text="参考语言" Foreground="{StaticResource Faded}"/>
+          <ComboBox Name="VoiceGsvPromptLang" Padding="5,3"/>
+         </StackPanel>
+         <StackPanel>
+          <TextBlock Text="朗读语言" Foreground="{StaticResource Faded}"/>
+          <ComboBox Name="VoiceGsvTextLang" Padding="5,3"/>
+         </StackPanel>
+        </UniformGrid>
+        <UniformGrid Name="VoiceOpenAiRow" Columns="2">
+         <Grid>
+          <TextBox Name="VoiceGsvModel" ToolTip="gpt-sovits" Background="#181511" Foreground="{StaticResource Paper}" BorderBrush="{StaticResource Rule}" CaretBrush="{StaticResource Gold}" Padding="6,5" FontSize="12" Margin="0,3"/>
+          <TextBlock Name="VoiceGsvModelHint" Text="gpt-sovits" Foreground="#AE957C" Margin="8,0" VerticalAlignment="Center" FontSize="11.5" IsHitTestVisible="False"/>
+         </Grid>
+         <Grid>
+          <TextBox Name="VoiceGsvVoice" ToolTip="hayami_saori" Background="#181511" Foreground="{StaticResource Paper}" BorderBrush="{StaticResource Rule}" CaretBrush="{StaticResource Gold}" Padding="6,5" FontSize="12" Margin="0,3"/>
+          <TextBlock Name="VoiceGsvVoiceHint" Text="hayami_saori" Foreground="#AE957C" Margin="8,0" VerticalAlignment="Center" FontSize="11.5" IsHitTestVisible="False"/>
+         </Grid>
+        </UniformGrid>
+        <Grid>
+         <TextBlock Text="语速" VerticalAlignment="Center" Foreground="{StaticResource Faded}"/>
+         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+          <Button Name="VoiceGsvSpeedLess" Content="−" Style="{StaticResource Tool}"/>
+          <TextBlock Name="VoiceGsvSpeedValue" Width="52" TextAlignment="Center" VerticalAlignment="Center" Text="1.0x"/>
+          <Button Name="VoiceGsvSpeedMore" Content="+" Style="{StaticResource Tool}"/>
+         </StackPanel>
+        </Grid>
+        <Grid>
+         <PasswordBox Name="VoiceGsvKey" ToolTip="可选 API Key（仅留当前内存，不落盘）" Background="#181511" Foreground="{StaticResource Paper}" BorderBrush="{StaticResource Rule}" CaretBrush="{StaticResource Gold}" Padding="6,5" FontSize="12" Margin="0,3"/>
+         <TextBlock Name="VoiceGsvKeyHint" Text="可选 API Key（仅留当前内存，不落盘）" Foreground="#AE957C" Margin="8,0" VerticalAlignment="Center" FontSize="11.5" IsHitTestVisible="False"/>
+        </Grid>
+        <StackPanel Name="VoiceGsvWeightsRow">
+         <DockPanel Name="VoiceGsvGptRow">
+          <Button DockPanel.Dock="Right" Name="VoiceGsvBrowseGpt" Content="浏览" Padding="6,3"/>
+          <Grid>
+           <TextBox Name="VoiceGsvGptWeights" ToolTip="GPT 权重 (.ckpt) 可选" Background="#181511" Foreground="{StaticResource Paper}" BorderBrush="{StaticResource Rule}" CaretBrush="{StaticResource Gold}" Padding="6,5" FontSize="12" Margin="0,3"/>
+           <TextBlock Name="VoiceGsvGptWeightsHint" Text="GPT 权重 (.ckpt) 可选" Foreground="#AE957C" Margin="8,0" VerticalAlignment="Center" FontSize="11.5" IsHitTestVisible="False"/>
+          </Grid>
+         </DockPanel>
+         <DockPanel Name="VoiceGsvSovitsRow">
+          <Button DockPanel.Dock="Right" Name="VoiceGsvBrowseSovits" Content="浏览" Padding="6,3"/>
+          <Grid>
+           <TextBox Name="VoiceGsvSovitsWeights" ToolTip="SoVITS 权重 (.pth) 可选" Background="#181511" Foreground="{StaticResource Paper}" BorderBrush="{StaticResource Rule}" CaretBrush="{StaticResource Gold}" Padding="6,5" FontSize="12" Margin="0,3"/>
+           <TextBlock Name="VoiceGsvSovitsWeightsHint" Text="SoVITS 权重 (.pth) 可选" Foreground="#AE957C" Margin="8,0" VerticalAlignment="Center" FontSize="11.5" IsHitTestVisible="False"/>
+          </Grid>
+         </DockPanel>
+         <Button Name="VoiceGsvApplyWeights" Content="切换模型权重" BorderBrush="{StaticResource Rule}"/>
+        </StackPanel>
+        <CheckBox Name="VoiceFallbackSystem" Content="GSV 不可用时回退本机语音"/>
+        <Button Name="VoiceGsvSaveBtn" Content="保存语音配置" Foreground="{StaticResource Gold}" Background="#362A1F" Margin="0,3"/>
+       </StackPanel>
        <ComboBox Name="VoiceSelect" Margin="0,6" Padding="6,4" Background="#F9E9D4" Foreground="#181511" ToolTip="朗读声音"/>
-       <Grid>
+       <Grid Name="VoiceRateRow">
         <TextBlock Text="语速" VerticalAlignment="Center" Foreground="{StaticResource Faded}"/>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
          <Button Name="VoiceRateLess" Content="−" Style="{StaticResource Tool}"/>

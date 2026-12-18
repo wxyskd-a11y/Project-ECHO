@@ -1,4 +1,4 @@
-﻿# Optional local speech and push-to-talk. No WPF dependency.
+﻿# Optional system and HTTP speech and push-to-talk. No WPF dependency.
 Set-StrictMode -Version Latest
 
 function New-EchoVoiceConfig {
@@ -6,12 +6,87 @@ function New-EchoVoiceConfig {
         TtsEnabled=$false
         AutoSpeak=$false
         MicEnabled=$false
+        Provider='system'
+        GsvBaseUrl='http://127.0.0.1:9880'
+        GsvRefAudioPath=''
+        GsvPromptText=''
+        GsvPromptLang='ja'
+        GsvTextLang='zh'
+        GsvSpeed=1.0
+        GsvGptWeightsPath=''
+        GsvSovitsWeightsPath=''
+        GsvModel='gpt-sovits'
+        GsvVoice='hayami_saori'
+        GsvTimeoutSec=25
+        FallbackToSystem=$false
         VoiceName=''
         Rate=0
         Volume=85
         PushToTalkAutoSend=$true
         Culture='zh-CN'
     }
+}
+
+function Get-EchoGsvPreset([ValidateSet('hayami_saori')][string]$Name='hayami_saori') {
+    $cfg=New-EchoVoiceConfig
+    $cfg.Provider='gsv_v2'
+    return $cfg | Select-Object Provider,GsvBaseUrl,GsvPromptLang,GsvTextLang,GsvSpeed,GsvVoice,GsvModel
+}
+
+function Resolve-EchoVoiceEndpoint([string]$BaseUrl,[string]$Provider='gsv_v2') {
+    $value=$BaseUrl.Trim()
+    $uri=$null
+    if ($value -match '[\s\\?#]' -or ![uri]::TryCreate($value,[UriKind]::Absolute,[ref]$uri) -or
+        !$uri.Host -or $uri.UserInfo -or ($uri.Scheme -ne 'https' -and
+        $value -notmatch '^http://(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]+)?(?:/|$)')) {
+        return [pscustomobject]@{ OK=$false; Error='请使用 HTTPS 或本机回环 HTTP 地址，不要包含凭据、查询参数或片段。' }
+    }
+    $path=$uri.AbsolutePath.TrimEnd('/')
+    $origin=$uri.GetLeftPart([UriPartial]::Authority)
+    # Windows PowerShell can expand ::1 to eight groups. Keep the allowlisted spelling.
+    if ($value -match '^https?://\[::1\]') { $origin=$origin.Replace($uri.Host,'[::1]') }
+    switch ($Provider) {
+        'gsv_v2' {
+            if ($path -notmatch '/tts$') { $path+='/tts' }
+            $prefix=$path -replace '/tts$',''
+        }
+        'gsv_v1' { $prefix=$path; $path=$uri.AbsolutePath }
+        'openai_tts' {
+            if ($path -notmatch '/audio/speech$') {
+                if ($path -notmatch '/v1$') { $path+='/v1' }
+                $path+='/audio/speech'
+            }
+            $prefix=$path -replace '(/v1)?/audio/speech$',''
+        }
+        default { return [pscustomobject]@{ OK=$false; Error='未知语音服务。' } }
+    }
+    return [pscustomobject]@{ OK=$true; Endpoint=$origin+$path; RootUrl=$origin+$prefix; Error='' }
+}
+
+function New-EchoGsvRequest($Config,[string]$Text,[string]$MemoryApiKey='') {
+    $url=Resolve-EchoVoiceEndpoint $Config.GsvBaseUrl $Config.Provider
+    $req=[pscustomobject]@{ OK=$false; Endpoint=''; Method='POST'; BodyJson=''; Headers=@{}; Error=$url.Error }
+    if (!$url.OK) { return $req }
+    $cfg=Repair-EchoVoiceConfig $Config
+    switch ($cfg.Provider) {
+        'gsv_v2' { $body=[ordered]@{
+            text=$Text; text_lang=$cfg.GsvTextLang; ref_audio_path=$cfg.GsvRefAudioPath
+            prompt_text=$cfg.GsvPromptText; prompt_lang=$cfg.GsvPromptLang; speed_factor=$cfg.GsvSpeed
+            media_type='wav'; streaming_mode=$false; text_split_method='cut5'
+        } }
+        'gsv_v1' { $body=[ordered]@{
+            text=$Text; text_language=$cfg.GsvTextLang; refer_wav_path=$cfg.GsvRefAudioPath
+            prompt_text=$cfg.GsvPromptText; prompt_language=$cfg.GsvPromptLang; speed=$cfg.GsvSpeed
+        } }
+        'openai_tts' { $body=[ordered]@{
+            model=$cfg.GsvModel; voice=$cfg.GsvVoice; input=$Text; speed=$cfg.GsvSpeed; response_format='wav'
+        } }
+    }
+    if ($MemoryApiKey.Trim()) { $req.Headers.Authorization='Bearer '+$MemoryApiKey.Trim() }
+    $req.BodyJson=ConvertTo-Json $body -Compress
+    $req.Endpoint=$url.Endpoint
+    $req.OK=$true
+    return $req
 }
 
 function Repair-EchoVoiceConfig($Config) {
@@ -28,12 +103,24 @@ function Repair-EchoVoiceConfig($Config) {
             $n=0
             if ([int]::TryParse([string]$value,[ref]$n)) {
                 if ($key -eq 'Rate') { $clean.Rate=[math]::Max(-10,[math]::Min(10,$n)) }
+                elseif ($key -eq 'GsvTimeoutSec') { $clean.GsvTimeoutSec=[math]::Max(5,[math]::Min(120,$n)) }
                 else { $clean.Volume=[math]::Max(0,[math]::Min(100,$n)) }
             }
+        } elseif ($key -eq 'GsvSpeed') {
+            $speed=0.0
+            if ([double]::TryParse([string]$value,'Float',[cultureinfo]::InvariantCulture,[ref]$speed) -and
+                ![double]::IsNaN($speed) -and ![double]::IsInfinity($speed)) {
+                $clean.GsvSpeed=[math]::Max(0.5,[math]::Min(2.0,$speed))
+            }
         } elseif ($value -is [string] -and $value.Trim()) {
-            if ($key -eq 'VoiceName') { $clean.VoiceName=$value.Trim() }
-            else {
-                try { $clean.Culture=[Globalization.CultureInfo]::GetCultureInfo($value.Trim()).Name } catch {}
+            $value=$value.Trim()
+            switch ($key) {
+                'Culture' { try { $clean.Culture=[cultureinfo]::GetCultureInfo($value).Name } catch {} }
+                'Provider' { if ($value -in 'system','gsv_v2','gsv_v1','openai_tts') { $clean.$key=$value.ToLowerInvariant() } }
+                'GsvBaseUrl' { if ((Resolve-EchoVoiceEndpoint $value).OK) { $clean.$key=$value } }
+                'GsvPromptLang' { if ($value -in 'ja','zh','en','yue','ko','all_zh','all_ja','auto') { $clean.$key=$value.ToLowerInvariant() } }
+                'GsvTextLang' { if ($value -in 'zh','ja','en','auto','all_zh','all_ja','auto_yue') { $clean.$key=$value.ToLowerInvariant() } }
+                default { $clean.$key=$value }
             }
         }
     }
@@ -147,16 +234,175 @@ public static class EchoSpeechEvents {
 '@
 }
 
+function Initialize-EchoHttpAudioPlayer {
+    if ('EchoHttpAudioPlayer' -as [type]) { return }
+    Add-Type -AssemblyName System.Net.Http
+    Add-Type -ReferencedAssemblies System.dll,System.Net.Http.dll -ErrorAction Stop -TypeDefinition @'
+using System;
+using System.Collections.Concurrent;
+using System.IO;
+using System.Media;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+
+public static class EchoHttpAudioPlayer {
+    public sealed class Handle {
+        internal readonly CancellationTokenSource CancelSource = new CancellationTokenSource();
+        internal volatile SoundPlayer Player;
+    }
+
+    public static void Cancel(Handle h) {
+        if (h == null) return;
+        try { h.CancelSource.Cancel(); } catch {}
+        try { var player = h.Player; if (player != null) player.Stop(); } catch {}
+    }
+
+    // RIFF chunks can include metadata and odd-length padding before the samples.
+    public static byte[] ScaleWave(byte[] data, int volume) {
+        if (data.Length < 12 || Encoding.ASCII.GetString(data,0,4) != "RIFF" ||
+            Encoding.ASCII.GetString(data,8,4) != "WAVE")
+            throw new InvalidDataException("服务端返回了非 WAV 音频，请确认 media_type=wav。");
+        bool pcm16 = false;
+        for (int p = 12; p <= data.Length - 8; ) {
+            string name = Encoding.ASCII.GetString(data,p,4);
+            int size = BitConverter.ToInt32(data,p+4);
+            p += 8;
+            if (size < 0 || size > data.Length-p) break;
+            if (name == "fmt " && size >= 16)
+                pcm16 = BitConverter.ToUInt16(data,p) == 1 && BitConverter.ToUInt16(data,p+14) == 16;
+            if (name == "data" && size > 0) {
+                if (!pcm16 || volume == 100) return data;
+                byte[] copy = (byte[])data.Clone();
+                double gain = Math.Max(0, Math.Min(100,volume)) / 100.0;
+                for (int i=p; i<p+size-1; i+=2) {
+                    int sample = (int)Math.Round(BitConverter.ToInt16(data,i)*gain);
+                    copy[i]=(byte)sample;
+                    copy[i+1]=(byte)(sample >> 8);
+                }
+                return copy;
+            }
+            p += size + (size & 1);
+        }
+        throw new InvalidDataException("WAV 音频数据不完整。");
+    }
+
+    public static Handle StartHttpSpeech(HttpClient client, string url, string jsonBody,
+        string bearerToken, int timeoutSec, int volumePercent, int utteranceId,
+        bool playAudio, ConcurrentQueue<string> stateQueue) {
+        var h = new Handle();
+        var token = h.CancelSource.Token;
+        string id = utteranceId.ToString();
+        Action<string> fail = message => {
+            if (!token.IsCancellationRequested) stateQueue.Enqueue("E"+id+"|"+message);
+        };
+        Task.Run(async () => {
+            try {
+                byte[] data;
+                using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(token))
+                using (var request = new HttpRequestMessage(HttpMethod.Post,url)) {
+                    timeout.CancelAfter(TimeSpan.FromSeconds(timeoutSec));
+                    request.Content = new StringContent(jsonBody,Encoding.UTF8,"application/json");
+                    if (!String.IsNullOrWhiteSpace(bearerToken))
+                        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer",bearerToken.Trim());
+                    using (var response = await client.SendAsync(request,timeout.Token).ConfigureAwait(false)) {
+                        data = response.Content == null ? new byte[0] :
+                            await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+                        timeout.Token.ThrowIfCancellationRequested();
+                        if (!response.IsSuccessStatusCode) {
+                            string error = "HTTP " + (int)response.StatusCode + " " + Encoding.UTF8.GetString(data).Trim();
+                            if (!String.IsNullOrEmpty(bearerToken)) error = error.Replace(bearerToken,"***");
+                            fail(error.Substring(0,Math.Min(error.Length,160)));
+                            return;
+                        }
+                    }
+                }
+                if (data.Length == 0) { fail("服务端返回了空音频。"); return; }
+                if (!playAudio) { stateQueue.Enqueue("S"+id); return; }
+                using (var stream = new MemoryStream(ScaleWave(data,volumePercent)))
+                using (var player = new SoundPlayer(stream)) {
+                    player.Load();
+                    h.Player = player;
+                    token.ThrowIfCancellationRequested();
+                    stateQueue.Enqueue("S"+id);
+                    player.PlaySync();
+                    if (!token.IsCancellationRequested) stateQueue.Enqueue("D"+id);
+                }
+            } catch (OperationCanceledException) { fail("语音合成超时。"); }
+              catch (InvalidDataException e) { fail(e.Message); }
+              catch (Exception) { fail("语音合成或播放失败，请检查服务地址、参考音频和输出设备。"); }
+            finally { h.Player = null; h.CancelSource.Dispose(); }
+        });
+        return h;
+    }
+}
+'@
+}
+
+function Set-EchoGsvWeights($Session,[string]$GptPath='',[string]$SovitsPath='') {
+    $cfg=$Session.Config
+    $url=Resolve-EchoVoiceEndpoint $cfg.GsvBaseUrl $cfg.Provider
+    $result=[pscustomobject]@{ OK=$false; Text=''; Error=$url.Error }
+    if (!$url.OK) { return $result }
+    if ($Session.Disposed -or !$Session.HttpClient) { $result.Error='语音服务未连接。'; return $result }
+    if (!$GptPath -and !$SovitsPath) {
+        $GptPath=$cfg.GsvGptWeightsPath
+        $SovitsPath=$cfg.GsvSovitsWeightsPath
+    }
+    if (!$GptPath -and !$SovitsPath) { $result.Error='请指定权重路径。'; return $result }
+    $paths=[ordered]@{ gpt=$GptPath; sovits=$SovitsPath }
+    foreach ($kind in $paths.Keys) {
+        if (!$paths[$kind]) { continue }
+        $target=$url.RootUrl+"/set_${kind}_weights?weights_path="+[uri]::EscapeDataString($paths[$kind])
+        $timer=[Threading.CancellationTokenSource]::new([timespan]::FromSeconds($cfg.GsvTimeoutSec))
+        $request=[Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Get,$target)
+        $response=$null
+        try {
+            if ($Session.MemoryApiKey) { $request.Headers.Authorization=[Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer',$Session.MemoryApiKey) }
+            $response=$Session.HttpClient.SendAsync($request,$timer.Token).GetAwaiter().GetResult()
+            if (!$response.IsSuccessStatusCode) { $result.Error="加载 $kind 权重失败，HTTP $([int]$response.StatusCode)。"; return $result }
+        } catch { $result.Error="加载 $kind 权重失败，请检查服务和路径。"; return $result }
+        finally {
+            if ($response) { $response.Dispose() }
+            $request.Dispose()
+            $timer.Dispose()
+        }
+    }
+    $result.OK=$true
+    $result.Text='语音模型权重已加载。'
+    return $result
+}
+
 function New-EchoVoiceSession {
     param(
         $Config=(New-EchoVoiceConfig),
         [ValidateSet('system','mock')][string]$Backend='system',
         [scriptblock]$MockSpeakHandler=$null,
-        [scriptblock]$MockRecognizeHandler=$null
+        [scriptblock]$MockRecognizeHandler=$null,
+        $HttpClient=$null
     )
+    $owned=$Backend -eq 'system' -and !$HttpClient
+    if ($owned) {
+        Add-Type -AssemblyName System.Net.Http
+        $handler=[Net.Http.HttpClientHandler]::new()
+        $handler.AllowAutoRedirect=$false
+        $handler.UseCookies=$false
+        $HttpClient=[Net.Http.HttpClient]::new($handler)
+        $HttpClient.Timeout=[Threading.Timeout]::InfiniteTimeSpan
+        $HttpClient.MaxResponseContentBufferSize=33554432
+    }
     return [pscustomobject]@{
         Config=Repair-EchoVoiceConfig $Config
         Backend=$Backend
+        HttpClient=$HttpClient
+        OwnsHttpClient=$owned
+        MemoryApiKey=''
+        ActiveHttpHandle=$null
+        Synthesizing=$false
+        AudioEvents=[Collections.Concurrent.ConcurrentQueue[string]]::new()
+        MockHttpRequests=[Collections.ArrayList]::new()
         Speaking=$false
         Listening=$false
         CurrentText=''
@@ -182,44 +428,75 @@ function New-EchoVoiceSession {
     }
 }
 
+function Start-EchoSystemSpeech($Session,[string]$clean) {
+    Initialize-EchoSpeechEvents
+    if (!$Session.Synth) { $Session.Synth=[System.Speech.Synthesis.SpeechSynthesizer]::new() }
+    $cfg=$Session.Config
+    $name=Select-EchoPreferredVoice @(Get-EchoInstalledVoices) $cfg.VoiceName $cfg.Culture
+    if ($name) { $Session.Synth.SelectVoice($name) }
+    $Session.Synth.Rate=$cfg.Rate
+    $Session.Synth.Volume=$cfg.Volume
+    $Session.Prompt=[EchoSpeechEvents]::Speak($Session.Synth,$clean,$Session.UtteranceId,$Session.Completed)
+}
+
 function Start-EchoSpeech($Session,[string]$Text,[switch]$Force) {
     $result=[pscustomobject]@{ OK=$false; Reason=''; Interrupted=$false; UtteranceId=0 }
     if ($Session.Disposed) { $result.Reason='disposed'; return $result }
     if (!$Force -and !$Session.Config.TtsEnabled) { $result.Reason='tts_disabled'; return $result }
     $clean=Format-EchoSpeechText $Text
     if (!$clean) { $result.Reason='empty'; return $result }
-    if ($Session.Speaking) { $result.Interrupted=Stop-EchoSpeech $Session -CountInterrupt }
+    if ($Session.Speaking -or $Session.Synthesizing) { $result.Interrupted=Stop-EchoSpeech $Session -CountInterrupt }
     $Session.UtteranceId++
     $result.UtteranceId=$Session.UtteranceId
-    $Session.Speaking=$true
+    $cfg=$Session.Config
     $Session.CurrentText=$clean
     $Session.LastError=''
     try {
+        if ($cfg.Provider -ne 'system') {
+            $req=New-EchoGsvRequest $cfg $clean $Session.MemoryApiKey
+            if (!$req.OK) {
+                $Session.LastError=$req.Error
+                $Session.CurrentText=''
+                $result.Reason='invalid_endpoint'
+                return $result
+            }
+            if ($Session.Backend -eq 'mock') {
+                [void]$Session.MockHttpRequests.Add([pscustomobject]@{ Endpoint=$req.Endpoint; BodyJson=$req.BodyJson })
+            }
+            if ($Session.HttpClient) {
+                Initialize-EchoHttpAudioPlayer
+                $Session.Synthesizing=$true
+                $Session.ActiveHttpHandle=[EchoHttpAudioPlayer]::StartHttpSpeech(
+                    $Session.HttpClient,$req.Endpoint,$req.BodyJson,$Session.MemoryApiKey.Trim(),
+                    $cfg.GsvTimeoutSec,$cfg.Volume,$Session.UtteranceId,($Session.Backend -eq 'system'),$Session.AudioEvents)
+                $result.OK=$true
+                return $result
+            }
+        }
+        $Session.Speaking=$true
         if ($Session.Backend -eq 'mock') {
             [void]$Session.MockSpokenLog.Add($clean)
             if ($Session.MockSpeakHandler) { $null=& $Session.MockSpeakHandler $clean $Session }
-        } else {
-            Initialize-EchoSpeechEvents
-            if (!$Session.Synth) { $Session.Synth=[System.Speech.Synthesis.SpeechSynthesizer]::new() }
-            $cfg=$Session.Config
-            $name=Select-EchoPreferredVoice @(Get-EchoInstalledVoices) $cfg.VoiceName $cfg.Culture
-            if ($name) { $Session.Synth.SelectVoice($name) }
-            $Session.Synth.Rate=$cfg.Rate
-            $Session.Synth.Volume=$cfg.Volume
-            $Session.Prompt=[EchoSpeechEvents]::Speak($Session.Synth,$clean,$Session.UtteranceId,$Session.Completed)
-        }
+        } else { Start-EchoSystemSpeech $Session $clean }
         $result.OK=$true
     } catch {
         $Session.Speaking=$false
         $Session.CurrentText=''
         $Session.LastError='无法朗读，请检查系统语音和音频输出设备。'
+        $Session.Synthesizing=$false
+        if ($cfg.Provider -ne 'system') { $Session.LastError='无法启动语音合成服务。' }
         $result.Reason='tts_unavailable'
     }
     return $result
 }
 
 function Stop-EchoSpeech($Session,[switch]$CountInterrupt) {
-    if (!$Session.Speaking) { return $false }
+    if (!$Session.Speaking -and !$Session.Synthesizing) { return $false }
+    if ($Session.ActiveHttpHandle) {
+        [EchoHttpAudioPlayer]::Cancel($Session.ActiveHttpHandle)
+        $Session.ActiveHttpHandle=$null
+    }
+    $Session.Synthesizing=$false
     $Session.Speaking=$false
     $Session.CurrentText=''
     $Session.InterruptCount++
@@ -237,6 +514,9 @@ function Stop-EchoSpeech($Session,[switch]$CountInterrupt) {
 
 function Complete-EchoMockSpeech($Session,[int]$UtteranceId=0) {
     if ($Session.Backend -eq 'mock' -and (!$UtteranceId -or $UtteranceId -eq $Session.UtteranceId)) {
+        if ($Session.ActiveHttpHandle) { [EchoHttpAudioPlayer]::Cancel($Session.ActiveHttpHandle) }
+        $Session.ActiveHttpHandle=$null
+        $Session.Synthesizing=$false
         $Session.Speaking=$false
         $Session.CurrentText=''
     }
@@ -247,7 +527,7 @@ function Start-EchoPushToTalk($Session) {
         return [pscustomobject]@{ OK=$false; Reason='mic_disabled'; Text='麦克风默认关闭。请先在「语音」抽屉启用麦克风后再按键说话。' }
     }
     if ($Session.Disposed) { return [pscustomobject]@{ OK=$false; Reason='disposed'; Text='语音会话已关闭。' } }
-    if ($Session.Speaking) { $null=Stop-EchoSpeech $Session -CountInterrupt }
+    if ($Session.Speaking -or $Session.Synthesizing) { $null=Stop-EchoSpeech $Session -CountInterrupt }
     if ($Session.Listening) { return [pscustomobject]@{ OK=$true; AlreadyListening=$true } }
     $Session.LastError=''
     $Session.FinalText=$Session.Hypothesis=$Session.PartialTranscript=$Session.MockPendingTranscript=''
@@ -350,6 +630,9 @@ function Get-EchoVoiceStatus($Session) {
     $cfg=$Session.Config
     return [pscustomobject]@{
         TtsEnabled=$cfg.TtsEnabled; AutoSpeak=$cfg.AutoSpeak; MicEnabled=$cfg.MicEnabled
+        Provider=$cfg.Provider; Synthesizing=$Session.Synthesizing
+        GsvBaseUrl=$cfg.GsvBaseUrl; GsvSpeed=$cfg.GsvSpeed; GsvRefAudioPath=$cfg.GsvRefAudioPath
+        GsvPromptLang=$cfg.GsvPromptLang; GsvTextLang=$cfg.GsvTextLang
         Speaking=$Session.Speaking; Listening=$Session.Listening
         VoiceName=$cfg.VoiceName; Rate=$cfg.Rate; Volume=$cfg.Volume
         InterruptCount=$Session.InterruptCount; CurrentText=$Session.CurrentText
@@ -358,6 +641,27 @@ function Get-EchoVoiceStatus($Session) {
 }
 
 function Sync-EchoVoiceState($Session) {
+    $eventText=''
+    while ($Session.AudioEvents.TryDequeue([ref]$eventText)) {
+        if (!$Session.ActiveHttpHandle -or $eventText -notmatch '(?s)^([SDE])(\d+)(?:\|(.*))?$' -or
+            $Matches[2] -ne [string]$Session.UtteranceId) { continue }
+        $Session.Synthesizing=$false
+        if ($Matches[1] -eq 'S') { $Session.Speaking=$true; continue }
+        $Session.ActiveHttpHandle=$null
+        $Session.Speaking=$false
+        $clean=$Session.CurrentText
+        $Session.CurrentText=''
+        if ($Matches[1] -eq 'E') {
+            $Session.LastError=$Matches[3]
+            if ($Session.Config.FallbackToSystem -and $Session.Backend -eq 'system') {
+                try {
+                    Start-EchoSystemSpeech $Session $clean
+                    $Session.CurrentText=$clean
+                    $Session.Speaking=$true
+                } catch { $Session.LastError+=' 本机语音也无法播放。' }
+            }
+        }
+    }
     if ($Session.Backend -eq 'system') {
         $id=0
         while ($Session.Completed.TryDequeue([ref]$id)) {
@@ -368,7 +672,7 @@ function Sync-EchoVoiceState($Session) {
             }
         }
         # Ready before the new prompt starts can belong to the previous cancellation.
-        if ($Session.Speaking -and $Session.Synth) {
+        if ($Session.Speaking -and !$Session.ActiveHttpHandle -and $Session.Synth) {
             if ($Session.Synth.State -eq 'Ready' -and $Session.Prompt.IsCompleted) {
                 $Session.Speaking=$false
                 $Session.CurrentText=''
@@ -386,6 +690,9 @@ function Close-EchoVoiceSession($Session) {
         try { $Session.Synth.Dispose() } catch {}
         $Session.Synth=$null
     }
+    if ($Session.OwnsHttpClient -and $Session.HttpClient) { $Session.HttpClient.Dispose() }
+    $Session.HttpClient=$null
+    $Session.MemoryApiKey=''
     $Session.Disposed=$true
 }
 
@@ -393,13 +700,33 @@ function Invoke-EchoVoiceCommand($Session,[string]$Message,[string]$LastReply=''
     $cfg=$Session.Config
     $changed=$false
     switch -Regex ($Message.Trim()) {
+        '^(?:切换|使用)(?:gsv|gpt-?sovits|早见沙织)(?:语音)?$' {
+            $null=Stop-EchoSpeech $Session
+            if (!$cfg.GsvBaseUrl) {
+                foreach ($field in (Get-EchoGsvPreset).PSObject.Properties) { $cfg.($field.Name)=$field.Value }
+            }
+            $cfg.Provider='gsv_v2'
+            $cfg.TtsEnabled=$changed=$true
+            $action='provider_gsv'; $text='已切换到 GPT-SoVITS v2。'
+            if (!$cfg.GsvRefAudioPath) { $text+=' 未指定参考音频，请确认服务端已配置默认参考。' }
+            break
+        }
+        '^(?:切换|使用)(?:本机|系统)语音$' {
+            $null=Stop-EchoSpeech $Session
+            $cfg.Provider='system'
+            $changed=$true
+            $action='provider_system'; $text='已切换到本机语音。'
+            break
+        }
         '^(?:语音状态|查看语音|语音设置)$' {
             $action='status'
             $voice=if ($cfg.VoiceName) { $cfg.VoiceName } else { '系统自动选择' }
+            $engine=@{ system='本机语音'; gsv_v2='GPT-SoVITS v2'; gsv_v1='GPT-SoVITS v1'; openai_tts='OpenAI TTS' }
             $flag=@('关','开')
             $text='语音合成：{0}，自动朗读：{1}，麦克风：{2}，声音：{3}，语速：{4}，音量：{5}%，正在朗读：{6}，正在聆听：{7}。' -f
                 $flag[[int]$cfg.TtsEnabled],$flag[[int]$cfg.AutoSpeak],$flag[[int]$cfg.MicEnabled],$voice,
                 $cfg.Rate,$cfg.Volume,$flag[[int]$Session.Speaking],$flag[[int]$Session.Listening]
+            $text+=" 引擎：$($engine[$cfg.Provider])。"
             break
         }
         '^(?:开启|打开)(?:语音|语音合成|朗读)$' {

@@ -194,8 +194,35 @@
                       <button type="button" class="meta-action-btn" id="voice-tts-btn" aria-pressed="false">朗读：关</button>
                       <button type="button" class="meta-action-btn" id="voice-stop-btn" hidden>停止朗读</button>
                       <button type="button" class="meta-action-btn" id="voice-mic-btn" aria-pressed="false" title="默认关闭麦克风，开启后可使用按键说话">麦克风：关</button>
+                      <button type="button" class="meta-action-btn" id="voice-settings-btn" aria-controls="voice-settings-panel" aria-expanded="false">语音设置 ▾</button>
                     </div>
                     <span id="live-date">--</span>
+                  </div>
+
+                  <div class="model-drawer" id="voice-settings-panel" hidden>
+                    <div class="model-drawer-head">
+                      <strong>语音引擎</strong>
+                      <button type="button" class="preset-chip" id="web-gsv-preset-hayami">早见沙织（中日跨语）</button>
+                    </div>
+                    <div class="byok-grid">
+                      <label class="byok-field"><span>朗读方式</span><select id="web-gsv-engine"><option value="browser">浏览器朗读（Web Speech）</option><option value="gsv">GPT-SoVITS</option></select></label>
+                      <label class="byok-field"><span>API 格式</span><select id="web-gsv-format"><option value="gsv_v2">GSV v2</option><option value="gsv_v1">GSV v1</option><option value="openai_tts">OpenAI TTS</option></select></label>
+                      <label class="byok-field"><span>服务地址</span><input id="web-gsv-url" type="url" placeholder="http://127.0.0.1:9880"></label>
+                      <label class="byok-field"><span>API Key（可选）</span><input id="web-gsv-key" type="password" autocomplete="off" placeholder="仅当前标签页"></label>
+                      <label class="byok-field"><span>参考音频（服务端路径）</span><input id="web-gsv-ref" placeholder="ref_audio_path"></label>
+                      <label class="byok-field"><span>参考台词</span><input id="web-gsv-prompt" placeholder="prompt_text"></label>
+                      <label class="byok-field"><span>参考语言</span><select id="web-gsv-promptLang"><option value="ja">日语 · ja</option><option value="zh">中文 · zh</option><option value="en">英语 · en</option><option value="auto">自动识别</option></select></label>
+                      <label class="byok-field"><span>朗读语言</span><select id="web-gsv-textLang"><option value="ja">日语 · ja</option><option value="zh">中文 · zh</option><option value="en">英语 · en</option><option value="auto">自动识别</option></select></label>
+                      <label class="byok-field"><span>语速（0.5 – 2.0）</span><input id="web-gsv-speed" type="number" min="0.5" max="2" step="0.1"></label>
+                      <label class="byok-field"><span>OpenAI 音色（可选）</span><input id="web-gsv-voice" placeholder="hayami_saori"></label>
+                    </div>
+                    <div class="byok-actions">
+                      <button type="button" class="byok-btn is-primary" id="web-gsv-save">保存并启用</button>
+                      <button type="button" class="byok-btn" id="web-gsv-test">试听 GSV</button>
+                      <button type="button" class="byok-btn is-ghost" id="web-gsv-clear">清空密钥</button>
+                      <span class="byok-status" id="web-gsv-status" role="status"></span>
+                    </div>
+                    <p class="byok-privacy">GSV 会把朗读内容发给所填服务。配置保存在本机，密钥仅存于当前标签页。从 pages.dev 访问 127.0.0.1 时，请在 GSV 服务端允许本站跨域（CORS），或使用已配置跨域的 HTTPS 反向代理。</p>
                   </div>
 
                   <!-- Collapsible Model Settings Drawer (Free Workers AI / BYOK / Local) -->
