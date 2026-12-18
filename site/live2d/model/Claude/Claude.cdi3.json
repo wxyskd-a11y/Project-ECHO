@@ -247,6 +247,11 @@
 			"Name": "PhysSash"
 		},
 		{
+			"Id": "ParamEchoSkirt",
+			"GroupId": "",
+			"Name": "EchoSkirt"
+		},
+		{
 			"Id": "ParamEchoHem",
 			"GroupId": "",
 			"Name": "EchoHem"

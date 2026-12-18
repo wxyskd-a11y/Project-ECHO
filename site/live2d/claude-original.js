@@ -184,7 +184,7 @@
       const tuck = action === 'shy' ? envelope(t, 0, .55, 1.4, 2.35) : 0;
       const weight = clamp(sign * (body * 0.039 - roll * 0.014), -0.26, 0.26);
       const drift = 0.025 * Math.sin(phase) + 0.016 * Math.sin(0.61 * time - sign);
-      const lift = (rich ? .5 * open + .38 * offer + .18 * bow
+      const lift = (rich ? .5 * open + .38 * offer + .1 * bow
         + .7 * waveSh + .05 * waveSwing * Math.sin(waveOsc)
         + .92 * heartSh + .035 * heartPress + .08 * heartHold * breathePulse
         + .88 * praySh + .07 * prayHold * breathePulse
@@ -194,7 +194,7 @@
         0.54 * open + 0.44 * offer + 0.14 * bow) + .24 * g;
       const shoulder = joint('Clavicle', lift + idle * level * (0.12 * (breath - 0.5) + weight * 0.34 + drift),
         13.5, 0.90, dt, still, 0, prepose);
-      const extension = (rich ? .76 * open + .48 * offer + .36 * bow
+      const extension = (rich ? .76 * open + .48 * offer + .17 * bow
         + .62 * waveUp + .055 * waveSwing * Math.sin(waveOsc + .35)
         - .98 * heartUp + .16 * heartArcIn + .14 * heartArcOut + .035 * heartHold * breathePulse
         - .94 * prayUp + .15 * prayArcIn + .13 * prayArcOut + .03 * prayHold * breathePulse
@@ -204,7 +204,7 @@
         0.48 * open + 0.32 * offer + 0.33 * bow) - .56 * g;
       const upper = joint('UpperArm', extension + idle * (0.14 * shoulder.x + level * (drift - weight * 0.1)),
         rich ? 15 : 11.2, 0.93, dt, still, 0, prepose);
-      const flex = (rich ? .53 * open + .9 * offer - .1 * returning + .26 * bow
+      const flex = (rich ? .53 * open + .9 * offer - .1 * returning + .08 * bow
         + .91 * waveEl + .085 * waveSwing * Math.sin(waveOsc)
         - .98 * heartEl + .1 * heartArcIn + .035 * heartHold * breathePulse
         - .94 * prayEl + .1 * prayArcIn + .03 * prayHold * breathePulse
@@ -214,7 +214,7 @@
         0.41 * open + 0.61 * offer - 0.22 * returning - 0.15 * bow) - .74 * g;
       const elbow = joint('Elbow', flex + idle * (level * (0.11 * weight -
         0.039 * Math.cos(phase - 0.24)) - 0.044 * upper.v), rich ? 14 : 9.8, 0.85, dt, still, 0, prepose);
-      const depth = joint('Reach', (rich ? .09 * open + .96 * offer + .24 * bow
+      const depth = joint('Reach', (rich ? .09 * open + .96 * offer + .14 * bow
         + .24 * waveUp + .14 * waveLift + .12 * waveDrop + .04 * waveSwing * Math.cos(waveOsc)
         + .94 * heartRe + .035 * heartPress + .055 * heartHold * breathePulse
         + .95 * prayRe + .05 * prayHold * breathePulse
@@ -222,7 +222,7 @@
         + .96 * giggleRe + .56 * peekArm :
         0.47 * open + 0.69 * offer + 0.21 * bow) + .48 * g, rich ? 14 : 10.8, 0.91, dt, still, 0, prepose);
       const softWrist = isHeart || isPray || isGiggle;
-      const wrist = joint('Wrist', (rich ? .84 * open + .92 * offer - .42 * bow - .16 * returning
+      const wrist = joint('Wrist', (rich ? .84 * open + .92 * offer - .22 * bow - .16 * returning
         + idle * (.035 * level * Math.sin(phase) - .065 * elbow.v)
         + .42 * waveWr + .54 * waveSwing * Math.sin(waveOsc - .85) - .28 * waveLift + .2 * waveDrop
         - .2 * heartWr - .04 * heartPress + .22 * heartArcIn - .16 * heartArcOut - .045 * heartHold * breathePulse
@@ -243,7 +243,7 @@
       // so holding a pose never leaves the cuff pulled to one side.
       const sleeveGain = rich ? .22 + .12 * Math.max(waveEl, chestEl, cheerEl) : 1;
       joint('Sleeve', sleeveGain * (-0.28 * elbow.v - 0.16 * depth.v - 0.08 * wrist.v), 14, 0.51, dt, still, 0, prepose);
-      joint('Hand', (rich ? .82 * open + .84 * offer + .44 * bow + .05 * wrist.v
+      joint('Hand', (rich ? .82 * open + .84 * offer + .24 * bow + .05 * wrist.v
         + .74 * waveHd + .12 * waveSwing * Math.sin(waveOsc - .95) - .14 * waveLift
         + .2 * heartHd + .1 * heartPress + .22 * heartArcIn + .14 * heartArcOut + .08 * heartHold * breathePulse
         + .24 * prayWr + .2 * prayArcIn + .06 * prayHold * breathePulse
@@ -486,6 +486,12 @@
       if (arms.length || folded || rich) {
         const dip = rich ? .022 * breathe + .04 * Math.max(0, -nod / 12) + .26 * peek + .22 * sighOut + .08 * pray : 0;
         put('EchoBow', follow('bow', clamp(bow + tBow + dip * (1 - bow), 0, 1), 13));
+      }
+      if (rich) {
+        const skirtLift = action === 'curtsy'
+          ? (folded ? .42 * bow : envelope(t, .14, .8, 1.24, 2.08))
+          : .14 * hop;
+        put('EchoSkirt', follow('skirt', clamp(skirtLift, 0, 1), 11));
       }
       if (folded) {
         // The two palms share one contact point. Each elbow independently

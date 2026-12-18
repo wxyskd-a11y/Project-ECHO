@@ -188,7 +188,7 @@ const richPhysics = ['HairFront','HairSideL','HairSideR','HairBackL','HairBackR'
 function richStage(fps, folded) {
   let time = 0, state = {}, native = false;
   const events = {}, values = {}, overrides = {};
-  const expected = {...limits, AngleZ:15, BodyAngleY:10, BodyAngleZ:10, EchoBow:1,
+  const expected = {...limits, AngleZ:15, BodyAngleY:10, BodyAngleZ:10, EchoBow:1, EchoSkirt:1,
     MouthForm:.85, MouthOpenY:.9, EyeLSmile:1, EyeRSmile:1, Cheek:1,
     BrowLY:1, BrowRY:1, BrowLAngle:1, BrowRAngle:1};
   const joints = folded ? ['JoinX','JoinY','Grip','FoldR','FoldL'] :
@@ -204,7 +204,7 @@ function richStage(fps, folded) {
         overrides[key] = value;
         return;
       }
-      const min = /Open|Smile|Cheek|Breath|Bow/.test(key) ? 0 : -expected[key];
+      const min = /Open|Smile|Cheek|Breath|Bow|Skirt/.test(key) ? 0 : -expected[key];
       assert.ok(value >= min && value <= expected[key], key + '=' + value);
       values[key] = value;
     }}
@@ -286,8 +286,9 @@ for (const folded of [false, true]) for (const fps of [24, 30, 60, 120]) {
       assert.ok(v.EyeBallX * (side === 'L' ? 1 : -1) > .38 && v.MouthForm > .5);
     }
     if (name === 'settle') assert.ok(v.EchoGrip > .75 && v.EchoJoinY > .55 && v.Cheek > .3);
-    if (name === 'curtsy') assert.ok(v.EchoBow > .9 && v.EyeLOpen < .08 && v.EyeROpen < .08 && v.MouthForm > .4);
+    if (name === 'curtsy') assert.ok(v.EchoBow > .9 && v.EchoSkirt > (folded ? .3 : .75) && v.EyeLOpen < .08 && v.EyeROpen < .08 && v.MouthForm > .4);
     advance(3.2);
+    if (name === 'curtsy') assert.ok(v.EchoSkirt < .02);
     rest(v);
   }
   assert.deepEqual(overrides, {});
