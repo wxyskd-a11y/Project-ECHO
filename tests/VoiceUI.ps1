@@ -110,6 +110,28 @@ try {
     Check-VoiceUI ($uiCfg.GsvSpeed -eq 1.1 -and (Get-DeskPart VoiceGsvSpeedValue).Text -eq '1.1x' -and
         $uiCfg.GsvBaseUrl -eq 'http://localhost:9880' -and $uiCfg.GsvRefAudioPath -eq 'hayami.wav' -and $uiCfg.GsvPromptText -eq 'こんにちは' -and
         $voiceMock.MemoryApiKey -eq 'ui-test-secret' -and ($uiCfg | ConvertTo-Json) -notmatch 'ui-test-secret|ApiKey') 'session key and saved fields'
+    Check-VoiceUI ((Get-DeskPart VoiceGsvEmotionInfo).Text.Contains('默认参考音频') -and !(Get-DeskPart VoiceGsvParallelInfer).IsChecked) 'CPU drawer defaults'
+    $uiCfg.GsvEmotionRefs=[ordered]@{
+        happy=@{RefAudioPath='happy.wav'; Speed=1.3}
+        shy=@{RefAudioPath='shy.wav'; Speed=0.9}
+    }
+    Render-EchoVoiceShelf
+    Check-VoiceUI ((Get-DeskPart VoiceGsvEmotionInfo).Text.Contains('2 种')) 'emotion count'
+    (Get-DeskPart VoiceGsvParallelInfer).IsChecked=$true
+    Check-VoiceUI $uiCfg.GsvParallelInfer 'parallel enabled'
+    (Get-DeskPart VoiceGsvParallelInfer).IsChecked=$false
+    Check-VoiceUI (!$uiCfg.GsvParallelInfer) 'parallel disabled'
+    Speak-EchoReply '太棒了，真开心！'
+    $uiWatch=[Diagnostics.Stopwatch]::StartNew()
+    while ($voiceMock.Synthesizing -and $uiWatch.ElapsedMilliseconds -lt 5000) {
+        Start-Sleep -Milliseconds 10
+        Step-EchoVoiceTick
+    }
+    $uiBody=$uiHandler.Body | ConvertFrom-Json
+    Check-VoiceUI ($uiHandler.Last -eq 'POST /tts' -and $uiBody.ref_audio_path -eq 'happy.wav' -and
+        $uiBody.speed_factor -eq 1.3 -and $voiceMock.CurrentEmotion -eq 'happy') 'automatic happy voice'
+    Interrupt-EchoVoice
+    Check-VoiceUI (!$voiceMock.CurrentEmotion) 'stop clears emotion'
     $uiHandler.Delay=$true
     Press-Chat VoiceTestBtn
     Check-VoiceUI ($uiHandler.Waiting.Wait(3000) -and (Get-DeskPart VoiceHeaderStatus).Text -eq '合成中' -and

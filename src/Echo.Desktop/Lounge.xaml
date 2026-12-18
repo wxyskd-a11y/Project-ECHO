@@ -475,6 +475,8 @@
          </DockPanel>
          <Button Name="VoiceGsvApplyWeights" Content="切换模型权重" BorderBrush="{StaticResource Rule}"/>
         </StackPanel>
+        <TextBlock Name="VoiceGsvEmotionInfo" Foreground="{StaticResource Faded}" FontSize="11" Margin="0,3"/>
+        <CheckBox Name="VoiceGsvParallelInfer" Content="启用并行推理（仅推荐独立显卡）" FontSize="11" Margin="0,3"/>
         <CheckBox Name="VoiceFallbackSystem" Content="GSV 不可用时回退本机语音"/>
         <Button Name="VoiceGsvSaveBtn" Content="保存语音配置" Foreground="{StaticResource Gold}" Background="#362A1F" Margin="0,3"/>
        </StackPanel>

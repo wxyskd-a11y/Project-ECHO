@@ -13,6 +13,11 @@ function New-EchoVoiceConfig {
         GsvPromptLang='ja'
         GsvTextLang='zh'
         GsvSpeed=1.0
+        GsvParallelInfer=$false
+        GsvTopK=15
+        GsvTopP=1.0
+        GsvTemperature=1.0
+        GsvEmotionRefs=[ordered]@{}
         GsvGptWeightsPath=''
         GsvSovitsWeightsPath=''
         GsvModel='gpt-sovits'
@@ -63,23 +68,51 @@ function Resolve-EchoVoiceEndpoint([string]$BaseUrl,[string]$Provider='gsv_v2') 
     return [pscustomobject]@{ OK=$true; Endpoint=$origin+$path; RootUrl=$origin+$prefix; Error='' }
 }
 
-function New-EchoGsvRequest($Config,[string]$Text,[string]$MemoryApiKey='') {
+function Resolve-EchoGsvRef($Config,[string]$Emotion='') {
+    $result=[pscustomobject]@{
+        RefAudioPath=$Config.GsvRefAudioPath; PromptText=$Config.GsvPromptText
+        PromptLang=$Config.GsvPromptLang; Speed=$Config.GsvSpeed; MatchedEmotion=''
+    }
+    # Direct callers can supply sparse entries before a settings round trip.
+    $refs=Repair-EchoEmotionRefs $Config.GsvEmotionRefs
+    $key=$Emotion.Trim().ToLowerInvariant()
+    if (!$refs[$key] -or !$refs[$key].RefAudioPath) {
+        if ($result.RefAudioPath) { return $result }
+        $key='calm'
+    }
+    $entry=$refs[$key]
+    if ($entry -and $entry.RefAudioPath) {
+        $result.MatchedEmotion=$key
+        $result.RefAudioPath=$entry.RefAudioPath
+        if ($null -ne $entry.Speed) { $result.Speed=$entry.Speed }
+        foreach ($field in 'PromptText','PromptLang') {
+            if ($entry.$field) { $result.$field=$entry.$field }
+        }
+    }
+    return $result
+}
+
+function New-EchoGsvRequest($Config,[string]$Text,[string]$MemoryApiKey='',[string]$Emotion='') {
     $url=Resolve-EchoVoiceEndpoint $Config.GsvBaseUrl $Config.Provider
-    $req=[pscustomobject]@{ OK=$false; Endpoint=''; Method='POST'; BodyJson=''; Headers=@{}; Error=$url.Error }
+    $req=[pscustomobject]@{ OK=$false; Endpoint=''; Method='POST'; BodyJson=''; MatchedEmotion=''; Headers=@{}; Error=$url.Error }
     if (!$url.OK) { return $req }
     $cfg=Repair-EchoVoiceConfig $Config
+    $ref=Resolve-EchoGsvRef $cfg $Emotion
+    $req.MatchedEmotion=$ref.MatchedEmotion
     switch ($cfg.Provider) {
         'gsv_v2' { $body=[ordered]@{
-            text=$Text; text_lang=$cfg.GsvTextLang; ref_audio_path=$cfg.GsvRefAudioPath
-            prompt_text=$cfg.GsvPromptText; prompt_lang=$cfg.GsvPromptLang; speed_factor=$cfg.GsvSpeed
+            text=$Text; text_lang=$cfg.GsvTextLang; ref_audio_path=$ref.RefAudioPath
+            prompt_text=$ref.PromptText; prompt_lang=$ref.PromptLang; speed_factor=$ref.Speed
+            parallel_infer=$cfg.GsvParallelInfer; batch_size=1; fragment_interval=0.25
+            top_k=$cfg.GsvTopK; top_p=$cfg.GsvTopP; temperature=$cfg.GsvTemperature
             media_type='wav'; streaming_mode=$false; text_split_method='cut5'
         } }
         'gsv_v1' { $body=[ordered]@{
-            text=$Text; text_language=$cfg.GsvTextLang; refer_wav_path=$cfg.GsvRefAudioPath
-            prompt_text=$cfg.GsvPromptText; prompt_language=$cfg.GsvPromptLang; speed=$cfg.GsvSpeed
+            text=$Text; text_language=$cfg.GsvTextLang; refer_wav_path=$ref.RefAudioPath
+            prompt_text=$ref.PromptText; prompt_language=$ref.PromptLang; speed=$ref.Speed
         } }
         'openai_tts' { $body=[ordered]@{
-            model=$cfg.GsvModel; voice=$cfg.GsvVoice; input=$Text; speed=$cfg.GsvSpeed; response_format='wav'
+            model=$cfg.GsvModel; voice=$cfg.GsvVoice; input=$Text; speed=$ref.Speed; response_format='wav'
         } }
     }
     if ($MemoryApiKey.Trim()) { $req.Headers.Authorization='Bearer '+$MemoryApiKey.Trim() }
@@ -87,6 +120,41 @@ function New-EchoGsvRequest($Config,[string]$Text,[string]$MemoryApiKey='') {
     $req.Endpoint=$url.Endpoint
     $req.OK=$true
     return $req
+}
+
+function ConvertTo-EchoVoiceNumber($Value,[double]$Min,[double]$Max,$Default) {
+    $n=0.0
+    if ($Value -isnot [array] -and [double]::TryParse([string]$Value,'Float',[cultureinfo]::InvariantCulture,[ref]$n) -and
+        ![double]::IsNaN($n) -and ![double]::IsInfinity($n)) {
+        return [math]::Max($Min,[math]::Min($Max,$n))
+    }
+    return $Default
+}
+
+function Repair-EchoEmotionRefs($Refs) {
+    $clean=[ordered]@{}
+    if ($Refs -is [Collections.IDictionary]) { $Refs=[pscustomobject]$Refs }
+    if ($Refs -isnot [pscustomobject]) { return $clean }
+    foreach ($key in 'calm','smile','happy','shy','sad','angry','surprised','focus') {
+        if (!$Refs.PSObject.Properties[$key]) { continue }
+        $item=$Refs.$key
+        if ($item -is [Collections.IDictionary]) { $item=[pscustomobject]$item }
+        if ($item -isnot [pscustomobject]) { continue }
+        $entry=[pscustomobject]@{ RefAudioPath=''; PromptText=''; PromptLang=''; Speed=$null }
+        foreach ($field in 'RefAudioPath','PromptText','PromptLang') {
+            if ($item.PSObject.Properties[$field] -and $item.$field -is [string]) {
+                $entry.$field=$item.$field.Trim()
+            }
+        }
+        if (!$entry.RefAudioPath) { continue }
+        $entry.PromptLang=$entry.PromptLang.ToLowerInvariant()
+        if ($entry.PromptLang -notin 'ja','zh','en','yue','ko','all_zh','all_ja','auto') { $entry.PromptLang='' }
+        if ($item.PSObject.Properties['Speed']) {
+            $entry.Speed=ConvertTo-EchoVoiceNumber $item.Speed 0.5 2.0 $null
+        }
+        $clean[$key]=$entry
+    }
+    return $clean
 }
 
 function Repair-EchoVoiceConfig($Config) {
@@ -104,14 +172,17 @@ function Repair-EchoVoiceConfig($Config) {
             if ([int]::TryParse([string]$value,[ref]$n)) {
                 if ($key -eq 'Rate') { $clean.Rate=[math]::Max(-10,[math]::Min(10,$n)) }
                 elseif ($key -eq 'GsvTimeoutSec') { $clean.GsvTimeoutSec=[math]::Max(5,[math]::Min(120,$n)) }
+                elseif ($key -eq 'GsvTopK') { $clean.GsvTopK=[math]::Max(1,[math]::Min(100,$n)) }
                 else { $clean.Volume=[math]::Max(0,[math]::Min(100,$n)) }
             }
+        } elseif ($key -eq 'GsvEmotionRefs') {
+            $clean.GsvEmotionRefs=Repair-EchoEmotionRefs $value
         } elseif ($key -eq 'GsvSpeed') {
-            $speed=0.0
-            if ([double]::TryParse([string]$value,'Float',[cultureinfo]::InvariantCulture,[ref]$speed) -and
-                ![double]::IsNaN($speed) -and ![double]::IsInfinity($speed)) {
-                $clean.GsvSpeed=[math]::Max(0.5,[math]::Min(2.0,$speed))
-            }
+            $clean.GsvSpeed=ConvertTo-EchoVoiceNumber $value 0.5 2.0 1.0
+        } elseif ($key -eq 'GsvTopP') {
+            $clean.GsvTopP=ConvertTo-EchoVoiceNumber $value 0.1 1.0 1.0
+        } elseif ($key -eq 'GsvTemperature') {
+            $clean.GsvTemperature=ConvertTo-EchoVoiceNumber $value 0.1 2.0 1.0
         } elseif ($value -is [string] -and $value.Trim()) {
             $value=$value.Trim()
             switch ($key) {
@@ -141,7 +212,7 @@ function Read-EchoVoiceConfig([string]$Path="$env:LOCALAPPDATA\EchoDesktop\voice
 
 function Write-EchoVoiceConfig([string]$Path="$env:LOCALAPPDATA\EchoDesktop\voice.json",$Config) {
     if (!$Path) { return }
-    $json=Repair-EchoVoiceConfig $Config | ConvertTo-Json
+    $json=Repair-EchoVoiceConfig $Config | ConvertTo-Json -Depth 5
     $Path=[IO.Path]::GetFullPath($Path)
     [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($Path))
     $tmp="$Path.$([guid]::NewGuid()).tmp"
@@ -405,6 +476,7 @@ function New-EchoVoiceSession {
         MockHttpRequests=[Collections.ArrayList]::new()
         Speaking=$false
         Listening=$false
+        CurrentEmotion=''
         CurrentText=''
         UtteranceId=0
         InterruptCount=0
@@ -439,7 +511,7 @@ function Start-EchoSystemSpeech($Session,[string]$clean) {
     $Session.Prompt=[EchoSpeechEvents]::Speak($Session.Synth,$clean,$Session.UtteranceId,$Session.Completed)
 }
 
-function Start-EchoSpeech($Session,[string]$Text,[switch]$Force) {
+function Start-EchoSpeech($Session,[string]$Text,[switch]$Force,[string]$Emotion='') {
     $result=[pscustomobject]@{ OK=$false; Reason=''; Interrupted=$false; UtteranceId=0 }
     if ($Session.Disposed) { $result.Reason='disposed'; return $result }
     if (!$Force -and !$Session.Config.TtsEnabled) { $result.Reason='tts_disabled'; return $result }
@@ -453,15 +525,16 @@ function Start-EchoSpeech($Session,[string]$Text,[switch]$Force) {
     $Session.LastError=''
     try {
         if ($cfg.Provider -ne 'system') {
-            $req=New-EchoGsvRequest $cfg $clean $Session.MemoryApiKey
+            $req=New-EchoGsvRequest $cfg $clean $Session.MemoryApiKey -Emotion $Emotion
             if (!$req.OK) {
                 $Session.LastError=$req.Error
-                $Session.CurrentText=''
+                $Session.CurrentText=$Session.CurrentEmotion=''
                 $result.Reason='invalid_endpoint'
                 return $result
             }
+            $Session.CurrentEmotion=$req.MatchedEmotion
             if ($Session.Backend -eq 'mock') {
-                [void]$Session.MockHttpRequests.Add([pscustomobject]@{ Endpoint=$req.Endpoint; BodyJson=$req.BodyJson })
+                [void]$Session.MockHttpRequests.Add([pscustomobject]@{ Method=$req.Method; Emotion=$req.MatchedEmotion; Endpoint=$req.Endpoint; BodyJson=$req.BodyJson })
             }
             if ($Session.HttpClient) {
                 Initialize-EchoHttpAudioPlayer
@@ -481,7 +554,7 @@ function Start-EchoSpeech($Session,[string]$Text,[switch]$Force) {
         $result.OK=$true
     } catch {
         $Session.Speaking=$false
-        $Session.CurrentText=''
+        $Session.CurrentText=$Session.CurrentEmotion=''
         $Session.LastError='无法朗读，请检查系统语音和音频输出设备。'
         $Session.Synthesizing=$false
         if ($cfg.Provider -ne 'system') { $Session.LastError='无法启动语音合成服务。' }
@@ -498,7 +571,7 @@ function Stop-EchoSpeech($Session,[switch]$CountInterrupt) {
     }
     $Session.Synthesizing=$false
     $Session.Speaking=$false
-    $Session.CurrentText=''
+    $Session.CurrentText=$Session.CurrentEmotion=''
     $Session.InterruptCount++
     if ($Session.Backend -eq 'mock') { $Session.MockCancels++ }
     elseif ($Session.Synth) {
@@ -518,7 +591,7 @@ function Complete-EchoMockSpeech($Session,[int]$UtteranceId=0) {
         $Session.ActiveHttpHandle=$null
         $Session.Synthesizing=$false
         $Session.Speaking=$false
-        $Session.CurrentText=''
+        $Session.CurrentText=$Session.CurrentEmotion=''
     }
 }
 
@@ -635,7 +708,7 @@ function Get-EchoVoiceStatus($Session) {
         GsvPromptLang=$cfg.GsvPromptLang; GsvTextLang=$cfg.GsvTextLang
         Speaking=$Session.Speaking; Listening=$Session.Listening
         VoiceName=$cfg.VoiceName; Rate=$cfg.Rate; Volume=$cfg.Volume
-        InterruptCount=$Session.InterruptCount; CurrentText=$Session.CurrentText
+        InterruptCount=$Session.InterruptCount; CurrentText=$Session.CurrentText; CurrentEmotion=$Session.CurrentEmotion
         PartialTranscript=$Session.PartialTranscript; LastTranscript=$Session.LastTranscript; LastError=$Session.LastError
     }
 }
@@ -650,7 +723,7 @@ function Sync-EchoVoiceState($Session) {
         $Session.ActiveHttpHandle=$null
         $Session.Speaking=$false
         $clean=$Session.CurrentText
-        $Session.CurrentText=''
+        $Session.CurrentText=$Session.CurrentEmotion=''
         if ($Matches[1] -eq 'E') {
             $Session.LastError=$Matches[3]
             if ($Session.Config.FallbackToSystem -and $Session.Backend -eq 'system') {
@@ -668,14 +741,14 @@ function Sync-EchoVoiceState($Session) {
             if ($Session.Speaking -and [math]::Abs($id) -eq $Session.UtteranceId) {
                 if ($id -lt 0) { $Session.LastError='朗读失败，请检查音频输出设备。' }
                 $Session.Speaking=$false
-                $Session.CurrentText=''
+                $Session.CurrentText=$Session.CurrentEmotion=''
             }
         }
         # Ready before the new prompt starts can belong to the previous cancellation.
         if ($Session.Speaking -and !$Session.ActiveHttpHandle -and $Session.Synth) {
             if ($Session.Synth.State -eq 'Ready' -and $Session.Prompt.IsCompleted) {
                 $Session.Speaking=$false
-                $Session.CurrentText=''
+                $Session.CurrentText=$Session.CurrentEmotion=''
             }
         }
         Receive-EchoTranscript $Session

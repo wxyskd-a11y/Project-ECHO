@@ -10,6 +10,7 @@ $voice=@{
         Model='GsvModel'; Voice='GsvVoice'; GptWeights='GsvGptWeightsPath'; SovitsWeights='GsvSovitsWeightsPath'
     }
     Checks=@{
+        VoiceGsvParallelInfer='GsvParallelInfer'
         VoiceFallbackSystem='FallbackToSystem'
         VoiceTtsEnabled='TtsEnabled'
         VoiceAutoSpeak='AutoSpeak'
@@ -120,14 +121,22 @@ function Open-EchoVoiceShelf {
 }
 function Close-EchoVoiceShelf { (Get-DeskPart VoiceShelf).Visibility='Collapsed' }
 
-function Speak-EchoReply([string]$Text,[switch]$Manual) {
+function Speak-EchoReply([string]$Text,[switch]$Manual,[string]$Emotion='') {
     $cfg=$voice.Session.Config
     if (!$Manual -and !($cfg.TtsEnabled -and $cfg.AutoSpeak)) { return }
     if (Test-EchoVoiceListening) {
         if (!$Manual) { return }
         Abort-EchoVoicePushToTalk
     }
-    $result=Start-EchoSpeech $voice.Session $Text -Force:$Manual
+    $resolvedEmotion=$Emotion.Trim()
+    if (!$resolvedEmotion) {
+        if ((Get-Command Get-EchoActiveEmotion -ErrorAction SilentlyContinue) -and $live2d.EmotionPin) {
+            $resolvedEmotion=Get-EchoActiveEmotion
+        } elseif (Get-Command Get-EchoTextEmotion -ErrorAction SilentlyContinue) {
+            $resolvedEmotion=Get-EchoTextEmotion -Text $Text -Mood $state.Mood
+        }
+    }
+    $result=Start-EchoSpeech $voice.Session $Text -Force:$Manual -Emotion $resolvedEmotion
     Sync-EchoVoiceActivity
     if (!$result.OK) {
         Open-EchoVoiceShelf
@@ -292,7 +301,11 @@ function Sync-EchoProviderControls {
         $btn.BorderBrush=if ($active) {$btn.Foreground} else {[Windows.Media.Brushes]::Transparent}
         $btn.Background=if ($active) {[Windows.Media.BrushConverter]::new().ConvertFromString('#362A1F')} else {[Windows.Media.Brushes]::Transparent}
     }
+    $count=$cfg.GsvEmotionRefs.Count
+    (Get-DeskPart VoiceGsvEmotionInfo).Text=if ($count) { "情绪音色：已联动 $count 种情绪参考音频" } else { '情绪音色：使用上方默认参考音频' }
     $rows=@{
+        VoiceGsvParallelInfer=$provider -eq 'gsv_v2'
+        VoiceGsvEmotionInfo=$provider -like 'gsv_*'
         VoiceSelect=$provider -eq 'system'
         VoiceRateRow=$provider -eq 'system'
         VoiceGsvPanel=$provider -ne 'system'

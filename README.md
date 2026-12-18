@@ -99,6 +99,10 @@ flowchart LR
 
 桌面「语音」和网页「语音设置」均支持 GPT-SoVITS（api_v2、api_v1 或 OpenAI TTS 兼容接口）。先启动服务（默认 `http://127.0.0.1:9880`），选择「早见沙织（中日跨语）」预设，填入服务端可读的参考音频路径及对应日文台词，试听中文朗读。预设不含模型或音频。桌面 GSV v2 可选填 GPT 和 SoVITS 权重路径并手动切换。
 
+桌面端可在 `%LOCALAPPDATA%\EchoDesktop\voice.json` 中添加 `"GsvEmotionRefs": {"happy": {"RefAudioPath": "happy.wav", "Speed": 1.1}}`。可选填 `PromptText` 和 `PromptLang`。朗读优先采用固定的 Live2D 表情，否则根据回复和心情选音。未匹配时使用默认音频，默认路径为空时尝试 `calm`。桌面与网页 v2 默认关闭并行推理，独显用户可在桌面抽屉开启。
+
+网页连接本机 v2 时，将 `ECHO_GSV_DIR` 设为含 `api_v2.py` 的目录，运行 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Start-EchoGsv.ps1 -DryRun` 检查命令，去掉 `-DryRun` 后启动。可用 `-PythonExe` 指定解释器，或用 `-AllowOrigin` 添加可信网页来源。启动器仅监听回环地址，无需修改 GPT-SoVITS。
+
 桌面 API Key 仅保存在内存中，网页密钥仅存于当前标签页的 `sessionStorage`。参考路径和台词会随设置保存在本机。网页每次加载默认关闭朗读和麦克风，跨域调用需服务端允许本站来源。
 
 朗读时 Claude 的 Live2D 口型随播放状态联动。点击「停止朗读」、按 Esc、按键说话或发送新消息都可立即打断。也可直接输入本地指令 `语音状态`、`开启朗读`、`关闭朗读`、`朗读 …`、`停止朗读`、`开启麦克风`、`关闭麦克风`。

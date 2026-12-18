@@ -12,6 +12,50 @@ Confirm-Voice ($voiceConfig.PushToTalkAutoSend -and $voiceConfig.Culture -eq 'zh
 $tmpVoice=Join-Path ([IO.Path]::GetTempPath()) "$([guid]::NewGuid()).json"
 try {
     Confirm-Voice (!(Read-EchoVoiceConfig $tmpVoice).MicEnabled) 'missing file'
+    $voiceConfig.GsvEmotionRefs=@{
+        happy=@{RefAudioPath=' happy.wav '; PromptText='やった'; PromptLang='ja'; Speed=3; ApiKey='discard'}
+        shy=@{RefAudioPath='shy.wav'; PromptLang='bad'; Speed=0}
+        calm=@{RefAudioPath='calm.wav'}
+        sad=@{RefAudioPath=' '}
+        other=@{RefAudioPath='discard'}
+    }
+    $sparse=Resolve-EchoGsvRef $voiceConfig 'CALM'
+    Confirm-Voice ($sparse.MatchedEmotion -ceq 'calm' -and $sparse.Speed -eq 1.0 -and $sparse.PromptLang -eq 'ja') 'sparse reference'
+    Write-EchoVoiceConfig $tmpVoice $voiceConfig
+    $emCfg=Read-EchoVoiceConfig $tmpVoice
+    $refs=$emCfg.GsvEmotionRefs
+    Confirm-Voice ($refs.Count -eq 3 -and !$refs.Contains('other') -and !$refs.Contains('sad') -and
+        [IO.File]::ReadAllText($tmpVoice) -notmatch 'ApiKey|discard') 'reference allowlist'
+    Confirm-Voice ($refs.happy.Speed -eq 2 -and $refs.shy.Speed -eq 0.5 -and !$refs.shy.PromptLang -and
+        $null -eq $refs.calm.Speed) 'reference normalization'
+    $emCfg.Provider='gsv_v2'
+    $emCfg.GsvPromptLang='zh'
+    $emCfg.GsvPromptText='默认'
+    $emCfg.GsvSpeed=1.2
+    $fallback=Resolve-EchoGsvRef $emCfg 'unknown'
+    Confirm-Voice ($fallback.MatchedEmotion -eq 'calm' -and $fallback.RefAudioPath -eq 'calm.wav' -and $fallback.Speed -eq 1.2) 'calm fallback'
+    $emCfg.GsvRefAudioPath='base.wav'
+    $happy=New-EchoGsvRequest $emCfg '测试' -Emotion 'Happy'
+    $payload=$happy.BodyJson | ConvertFrom-Json
+    Confirm-Voice ($happy.MatchedEmotion -ceq 'happy' -and $payload.ref_audio_path -eq 'happy.wav' -and
+        $payload.prompt_text -eq 'やった' -and $payload.prompt_lang -eq 'ja' -and $payload.speed_factor -eq 2) 'happy override'
+    Confirm-Voice ($payload.parallel_infer -is [bool] -and !$payload.parallel_infer -and $payload.batch_size -eq 1 -and
+        $payload.top_k -eq 15 -and $payload.top_p -eq 1 -and $payload.temperature -eq 1 -and $payload.fragment_interval -eq 0.25) 'CPU defaults'
+    $shy=New-EchoGsvRequest $emCfg '测试' -Emotion shy
+    $payload=$shy.BodyJson | ConvertFrom-Json
+    Confirm-Voice ($shy.MatchedEmotion -eq 'shy' -and $payload.ref_audio_path -eq 'shy.wav' -and $payload.prompt_text -eq '默认' -and
+        $payload.prompt_lang -eq 'zh' -and $payload.speed_factor -eq 0.5) 'shy inheritance'
+    $unknown=New-EchoGsvRequest $emCfg '测试' -Emotion unknown
+    Confirm-Voice (!$unknown.MatchedEmotion -and ($unknown.BodyJson | ConvertFrom-Json).ref_audio_path -eq 'base.wav') 'default before calm'
+    $tuned=Repair-EchoVoiceConfig @{GsvTopK=105; GsvTopP=-1; GsvTemperature=4; GsvParallelInfer=$true}
+    Confirm-Voice ($tuned.GsvTopK -eq 100 -and $tuned.GsvTopP -eq 0.1 -and $tuned.GsvTemperature -eq 2 -and $tuned.GsvParallelInfer) 'sampling bounds'
+    $emSession=New-EchoVoiceSession $emCfg -Backend mock
+    $null=Start-EchoSpeech $emSession '测试' -Force -Emotion happy
+    Confirm-Voice ((Get-EchoVoiceStatus $emSession).CurrentEmotion -eq 'happy' -and $emSession.MockHttpRequests[0].Emotion -eq 'happy' -and
+        $emSession.MockHttpRequests[0].BodyJson -eq $happy.BodyJson) 'mock route'
+    Complete-EchoMockSpeech $emSession
+    Confirm-Voice (!$emSession.CurrentEmotion) 'clear completed emotion'
+    Close-EchoVoiceSession $emSession
     $voiceConfig.VoiceName='语音 A'
     $voiceConfig.MicEnabled=$true
     $voiceConfig.PushToTalkAutoSend=$false
@@ -171,8 +215,11 @@ Confirm-Voice ($r.Endpoint -eq "$($cfg.GsvBaseUrl)/" -and !$r.Headers.Count -and
     $r.BodyJson -ceq '{"text":"你好","text_language":"zh","refer_wav_path":"音声.wav","prompt_text":"こんにちは","prompt_language":"ja","speed":1.25}') 'v1 request'
 $cfg.Provider='gsv_v2'
 $r=New-EchoGsvRequest $cfg '你好'
+$v2Body=$r.BodyJson | ConvertFrom-Json
 Confirm-Voice ($r.OK -and $r.Method -eq 'POST' -and $r.Endpoint -eq "$($cfg.GsvBaseUrl)/tts" -and
-    $r.BodyJson -ceq '{"text":"你好","text_lang":"zh","ref_audio_path":"音声.wav","prompt_text":"こんにちは","prompt_lang":"ja","speed_factor":1.25,"media_type":"wav","streaming_mode":false,"text_split_method":"cut5"}') 'v2 request'
+    $v2Body.text -eq '你好' -and $v2Body.text_lang -eq 'zh' -and $v2Body.ref_audio_path -eq '音声.wav' -and
+    $v2Body.prompt_text -eq 'こんにちは' -and $v2Body.prompt_lang -eq 'ja' -and $v2Body.speed_factor -eq 1.25 -and
+    $v2Body.media_type -eq 'wav' -and $v2Body.streaming_mode -eq $false -and $v2Body.text_split_method -eq 'cut5') 'v2 request'
 
 $v=New-EchoVoiceSession -Backend mock
 try {

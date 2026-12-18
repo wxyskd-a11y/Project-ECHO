@@ -44,6 +44,10 @@ sequenceDiagram
 
 [Desktop/Voice.ps1](../src/Echo.Desktop/Voice.ps1) 连接暮色电台「语音」抽屉、输入框旁的按键说话、单条朗读与自然语言指令，并将朗读状态同步到 Live2D 口型。桌面也可通过 HttpClient 调用 GPT-SoVITS api_v2（/tts）、api_v1（原地址）或 OpenAI TTS（/v1/audio/speech）。早见沙织预设使用日文参考、中文输出。v2 可通过 /set_gpt_weights 和 /set_sovits_weights 手动切换权重。密钥仅在会话内存中。异步合成完成后调整 PCM 音量并播放，界面轮询状态，合成和播放均可打断，只有播放触发语音口型。
 
+桌面 `voice.json` 的 `GsvEmotionRefs` 只接受 `calm`、`smile`、`happy`、`shy`、`sad`、`angry`、`surprised`、`focus`。每项必须有 `RefAudioPath`，可覆盖 `PromptText`、`PromptLang`、`Speed`。解析顺序为指定情绪、默认参考、`calm`。v1/v2 使用解析后的参考，OpenAI TTS 仅使用语速。v2 默认单批次、关闭并行，桌面可调 `GsvParallelInfer`、`GsvTopK`、`GsvTopP` 和 `GsvTemperature`。
+
+[Start-EchoGsv.ps1](../scripts/Start-EchoGsv.ps1) 检查回环地址与端口，调用 [Python 包装器](../scripts/gsv_cors_wrapper.py) 在进程内给 `api_v2.APP` 添加 CORS 与私有网络预检支持。默认允许 ECHO Pages 主站、预览子域和 localhost、127.0.0.1 上的网页。只应向可信来源开放，跨域规则覆盖整个 API，包括权重切换接口。
+
 网页默认使用 Web Speech，也可直接请求上述三种接口（默认 http://127.0.0.1:9880）。服务需允许网页来源跨域访问。中断时取消 fetch、暂停音频并释放对象 URL。非密钥字段保存在 localStorage 的 echo_web_voice_cfg_v1，密钥仅存 sessionStorage，麦克风和朗读开关每次加载均关闭。
 
 ### Echo Bridge（可选 QQ / AstrBot 适配器）

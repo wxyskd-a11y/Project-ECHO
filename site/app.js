@@ -995,7 +995,8 @@
       };
       return {
         text, text_lang: cfg.textLang, ref_audio_path: cfg.ref, prompt_text: cfg.prompt,
-        prompt_lang: cfg.promptLang, speed_factor: cfg.speed, streaming_mode: false, media_type: 'wav', text_split_method: 'cut5'
+        prompt_lang: cfg.promptLang, speed_factor: cfg.speed, streaming_mode: false, media_type: 'wav', text_split_method: 'cut5',
+        parallel_infer: false, batch_size: 1, top_k: 15, top_p: 1, temperature: 1, fragment_interval: 0.25
       };
     }
 
