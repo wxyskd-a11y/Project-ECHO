@@ -2,7 +2,7 @@
 
 回响计划是一款从 Windows 桌面起步的个人陪伴助手。默认离线运行，支持专注计时、本地规则和可选的模型对话。Claude 是角色名，实际模型由你指定。
 
-[线上官网与 Live2D 预览](https://project-echo-254.pages.dev) · [架构与实施顺序](docs/architecture.md) · [运行与测试规范](docs/spec.md) · [自动测试](https://github.com/wxyskd-a11y/Project-ECHO/actions)
+[English](README_EN.md) · [线上官网与 Live2D 预览](https://project-echo-254.pages.dev) · [架构与实施顺序](docs/architecture.md) · [运行与测试规范](docs/spec.md) · [自动测试](https://github.com/wxyskd-a11y/Project-ECHO/actions)
 
 ## 快速开始
 
@@ -143,3 +143,7 @@ flowchart LR
 - **三档动作与氛围差分**：「静默 / 柔和 / 活跃」会实时联动角色立绘呼吸与摆动幅度、拱门光晕亮度、暖金浮尘节奏与麦田视讯播放倍速；点击暮色电台或信号站的角色画面可触发弹跳反馈与模式专属互动轻语。
 - **本地差分素材槽**：可将自定义差分素材放入 `runtime/`（`field-silent.mp4` / `field-active.mp4` 或 `claude-silent.png` / `claude-active.png`，均不入库），切换模式时自动生效，缺失时无缝回退默认素材。
 - **可选 Live2D 舞台（WebView2）**：支持加载你本机的 Cubism 4/5 模型（`*.model3.json`），支持鼠标视线跟随、点击触发 Motion、流式输出口型动效，以及「静默 / 柔和 / 活跃 / 专注」自动切换 Expression 与 Motion。运行 `powershell -ExecutionPolicy Bypass -File scripts\Setup-Live2D.ps1` 准备运行库，再将 `live2dcubismcore.min.js` 放入 `runtime\live2d\vendor\`、模型放入 `runtime\live2d\model\` 即可自动启用；未配置模型时默认使用麦田视讯与动作差分。
+
+## 开源协议
+
+Project ECHO 仓库内原创源代码采用 [MIT License](LICENSE) 开源。`site/live2d/vendor/` 下的第三方运行库遵循各自原协议；`runtime/` 下的本机私人素材不随仓库分发。
