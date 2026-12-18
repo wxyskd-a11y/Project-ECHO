@@ -51,4 +51,5 @@ Confirm-Result ($s.Text.Contains('Claude')) 'local chat'
 . "$PSScriptRoot\PresenceCore.ps1"
 . "$PSScriptRoot\MemoryCore.ps1"
 . "$PSScriptRoot\BridgeCore.ps1"
+. "$PSScriptRoot\VoiceCore.ps1"
 & "$PSScriptRoot\..\src\Echo.Desktop\Desktop.ps1" -TestUI

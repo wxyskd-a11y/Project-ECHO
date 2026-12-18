@@ -19,6 +19,8 @@ powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File tests\Run.ps1
 
 模块边界及后续计划见 [架构文档](architecture.md)。
 
+`tests/VoiceCore.ps1` 与 `tests/VoiceUI.ps1` 严格使用模拟语音后端，不打开音频设备或麦克风。
+
 ## 暮色电台
 
 Echo.Desktop/Lounge.xaml 与 Lounge.ps1 实现默认对话窗口。Window.xaml 保留信号站。Emblem.ps1 为两个界面和窗口图标绘制点阵标志。切换时复用角色画面与计时状态。会话和草稿仅存在内存中。计时提醒进入当前会话。自定义壁纸可从信号站的图片菜单载入。

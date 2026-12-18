@@ -205,7 +205,7 @@ try {
     # Copy reply button check (without modifying real Windows clipboard in TestUI).
     $msgs=(Get-DeskPart Messages).Children
     $headerGrid=$msgs[$msgs.Count-2]
-    $copyBtn=$headerGrid.Children[1]
+    $copyBtn=$headerGrid.Children[1].Children[0]
     $copyBtn.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
     Check-Model ($api.CopiedText -eq '你好，测试成功！' -and $copyBtn.Content -eq '已复制') 'copy reply'
     # Real SSE streaming incremental update test.

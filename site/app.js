@@ -166,6 +166,13 @@
   /* -------------------------------------------------------------
      4. Mood Switcher, Live2D Web Stage & Hero Interaction
      ------------------------------------------------------------- */
+  let isStreamSpeaking = false;
+  let isTtsSpeaking = false;
+
+  function syncSpeaking() {
+    live2dBridge.setSpeaking(isStreamSpeaking || isTtsSpeaking);
+  }
+
   const live2dBridge = {
     frame: null,
     ready: false,
@@ -239,7 +246,7 @@
       if (opts && opts.liveStream) {
         clearTimeout(this.speakTimer);
         this.thinking = false;
-        this.speaking = false;
+        this.speaking = isTtsSpeaking;
         this.syncState({ emotion: emo });
         const gesture = this.inferGesture(text);
         if (gesture) {
@@ -256,10 +263,7 @@
       this.syncState({ speaking: true, emotion: emo });
       clearTimeout(this.speakTimer);
       const duration = Math.min(2800, Math.max(950, text.length * 48));
-      this.speakTimer = setTimeout(() => {
-        this.speaking = false;
-        this.syncState({ speaking: false });
-      }, duration);
+      this.speakTimer = setTimeout(syncSpeaking, duration);
     },
     setFocus(active) {
       this.mood = active ? 'focus' : 'ready';
@@ -836,6 +840,184 @@
       }
     }
 
+    // Voice preferences last only for this page. Only a PTT gesture can open the mic.
+    const ttsBtn = document.getElementById('voice-tts-btn');
+    const micBtn = document.getElementById('voice-mic-btn');
+    const stopBtn = document.getElementById('voice-stop-btn');
+    const pttBtn = document.getElementById('voice-ptt-btn');
+    const voiceStatus = document.getElementById('voice-status');
+    const micTitle = pttBtn.title;
+    let ttsEnabled = false;
+    let micEnabled = false;
+    let utterance = null;
+    let readingBtn = null;
+    let recognition = null;
+    let hintTimer;
+
+    function voiceHint(text) {
+      clearTimeout(hintTimer);
+      voiceStatus.textContent = text;
+      hintTimer = setTimeout(() => { voiceStatus.textContent = ''; }, 4500);
+    }
+
+    function finishSpeech() {
+      utterance = null;
+      if (readingBtn) readingBtn.textContent = '朗读';
+      readingBtn = null;
+      stopBtn.hidden = true;
+      isTtsSpeaking = false;
+      syncSpeaking();
+    }
+
+    function stopSpeech() {
+      if (!utterance) return;
+      finishSpeech();
+      window.speechSynthesis.cancel();
+    }
+
+    function speak(text, button) {
+      const synth = window.speechSynthesis;
+      if (!synth || !window.SpeechSynthesisUtterance) {
+        voiceHint('当前浏览器不支持网页朗读。');
+        return;
+      }
+      stopSpeech();
+      abortListening();
+      const next = new window.SpeechSynthesisUtterance(text);
+      next.lang = 'zh-CN';
+      const voice = synth.getVoices().find((v) => /^zh[-_]CN$/i.test(v.lang));
+      if (voice) next.voice = voice;
+      utterance = next;
+      readingBtn = button;
+      button.textContent = '停止朗读';
+      stopBtn.hidden = false;
+      next.onstart = () => {
+        if (utterance !== next) return;
+        isTtsSpeaking = true;
+        syncSpeaking();
+      };
+      next.onend = next.onerror = (event) => {
+        if (utterance !== next) return;
+        finishSpeech();
+        if (event?.error) voiceHint('朗读失败，请检查浏览器语音设置。');
+      };
+      try {
+        synth.speak(next);
+      } catch {
+        next.onerror({ error: 'synthesis-failed' });
+      }
+    }
+
+    function addReadButton(parent, text, autoRead) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'msg-mini-btn';
+      button.textContent = '朗读';
+      button.addEventListener('click', () => {
+        if (readingBtn === button) stopSpeech();
+        else speak(text, button);
+      });
+      parent.appendChild(button);
+      if (autoRead && ttsEnabled && !recognition) speak(text, button);
+    }
+
+    function setListening(session) {
+      recognition = session;
+      if (!session) voiceHint('');
+      pttBtn.classList.toggle('is-listening', !!session);
+      pttBtn.setAttribute('aria-pressed', String(!!session));
+    }
+
+    function abortListening() {
+      const session = recognition;
+      if (!session) return;
+      setListening(null);
+      session.abort();
+    }
+
+    function toggleListening() {
+      if (!micEnabled) return voiceHint('请先点击「麦克风：关」开启麦克风，再按键说话。');
+      if (recognition) return recognition.stop();
+      const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!Recognition) return voiceHint('当前浏览器不支持网页语音识别，推荐使用桌面版或 Chrome/Edge。');
+      stopSpeech();
+      const draft = chatInput.value;
+      try {
+        const session = new Recognition();
+        session.lang = 'zh-CN';
+        session.interimResults = true;
+        session.continuous = false;
+        session.onresult = (event) => {
+          if (recognition !== session) return;
+          chatInput.value = draft + Array.from(event.results, (result) => result[0].transcript).join('');
+        };
+        session.onend = () => {
+          if (recognition === session) setListening(null);
+        };
+        session.onerror = (event) => {
+          if (recognition !== session) return;
+          setListening(null);
+          voiceHint(event.error === 'not-allowed' ? '麦克风权限未开启，请检查浏览器设置。' : '没有听清，请再试一次或直接输入。');
+        };
+        setListening(session);
+        session.start();
+        voiceHint('正在聆听，再按一次结束。识别后请确认文字再发送。');
+      } catch {
+        setListening(null);
+        voiceHint('无法启动语音识别，请检查麦克风权限。');
+      }
+    }
+
+    function setTts(enabled) {
+      ttsEnabled = enabled;
+      ttsBtn.textContent = enabled ? '朗读：开' : '朗读：关';
+      ttsBtn.setAttribute('aria-pressed', String(enabled));
+      if (!enabled) stopSpeech();
+    }
+
+    function setMic(enabled) {
+      micEnabled = enabled;
+      micBtn.textContent = enabled ? '麦克风：开' : '麦克风：关';
+      micBtn.setAttribute('aria-pressed', String(enabled));
+      pttBtn.title = enabled ? '按键说话（点击切换或按住说话）' : micTitle;
+      if (!enabled) abortListening();
+      voiceHint(enabled ? '按键说话时才会请求麦克风权限。浏览器可能使用在线识别服务。' : '已关闭麦克风。');
+    }
+
+    ttsBtn.addEventListener('click', () => setTts(!ttsEnabled));
+    micBtn.addEventListener('click', () => setMic(!micEnabled));
+    stopBtn.addEventListener('click', stopSpeech);
+    chatInput.addEventListener('input', abortListening);
+    let pressedAt = 0;
+    pttBtn.addEventListener('pointerdown', (event) => {
+      if (!event.isPrimary || event.button !== 0) return;
+      pttBtn.setPointerCapture(event.pointerId);
+      pressedAt = event.timeStamp;
+      toggleListening();
+    });
+    pttBtn.addEventListener('pointerup', (event) => {
+      if (event.isPrimary && event.timeStamp - pressedAt >= 350) recognition?.stop();
+    });
+    pttBtn.addEventListener('pointercancel', abortListening);
+    pttBtn.addEventListener('click', (event) => {
+      if (!event.detail || !window.PointerEvent) toggleListening();
+    });
+    function interruptVoice() {
+      stopSpeech();
+      abortListening();
+    }
+    window.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') interruptVoice();
+    });
+    window.addEventListener('beforeunload', () => {
+      interruptVoice();
+      isStreamSpeaking = false;
+      syncSpeaking();
+    });
+
+    const welcome = chatLog?.querySelector('.is-claude');
+    if (welcome) addReadButton(welcome.querySelector('small'), welcome.querySelector('span').textContent, false);
+
     function appendMessage(role, text, opts) {
       if (!chatLog) return null;
       const box = document.createElement('div');
@@ -850,15 +1032,15 @@
       box.appendChild(label);
       box.appendChild(body);
       chatLog.appendChild(box);
-      chatLog.scrollTop = chatLog.scrollHeight;
-
-      if (role !== 'user' && !(opts && (opts.streaming || opts.silent))) {
-        live2dBridge.reactReply(text);
+      if (role !== 'user' && !opts?.streaming) {
+        if (!opts?.silent) live2dBridge.reactReply(text);
+        addReadButton(label, text, !opts?.silent);
       }
+      chatLog.scrollTop = chatLog.scrollHeight;
       return { box, body };
     }
 
-    function attachMessageFooter(box, metaText, replyText, retryPrompt, isError) {
+    function attachMessageFooter(box, metaText, replyText, retryPrompt, isError, autoRead = false) {
       const foot = document.createElement('div');
       foot.className = 'msg-foot';
       const meta = document.createElement('span');
@@ -867,6 +1049,7 @@
       actions.className = 'msg-foot-actions';
 
       if (replyText && !isError) {
+        addReadButton(actions, replyText, autoRead);
         const copyBtn = document.createElement('button');
         copyBtn.type = 'button';
         copyBtn.className = 'msg-mini-btn';
@@ -956,11 +1139,19 @@
       }
     }
 
+    function resetStream() {
+      if (!activeAbort) return;
+      activeAbort.abort();
+      activeAbort = null;
+      isStreamSpeaking = false;
+      live2dBridge.setThinking(false);
+      syncSpeaking();
+      setStreamingUI(false);
+    }
+
     async function streamAIReply(userText, isRetry) {
-      if (activeAbort) {
-        activeAbort.abort();
-        activeAbort = null;
-      }
+      if (isRetry) interruptVoice();
+      resetStream();
 
       lastUserPrompt = userText;
       if (!isRetry) {
@@ -1052,10 +1243,12 @@
         }
 
         await readAIStream(resp, (delta) => {
+          if (controller.signal.aborted) return;
           if (!firstToken) {
             firstToken = true;
             if (entry) entry.body.textContent = '';
-            live2dBridge.setSpeaking(true);
+            isStreamSpeaking = true;
+            syncSpeaking();
           }
           fullText += delta;
           if (entry) {
@@ -1064,6 +1257,7 @@
           }
         });
 
+        controller.signal.throwIfAborted();
         if (!fullText.trim()) {
           throw new Error('模型未返回有效文本，请重试或更换模型。');
         }
@@ -1074,7 +1268,7 @@
         const elapsed = ((performance.now() - started) / 1000).toFixed(1);
         if (entry) {
           entry.box.classList.remove('is-streaming');
-          attachMessageFooter(entry.box, `${labelTag} · ${elapsed}s`, fullText, userText, false);
+          attachMessageFooter(entry.box, `${labelTag} · ${elapsed}s`, fullText, userText, false, true);
         }
         live2dBridge.reactReply(fullText, { liveStream: true });
       } catch (err) {
@@ -1084,11 +1278,9 @@
             entry.body.textContent = fullText ? `${fullText}\n（已停止生成）` : '（已停止生成）';
             attachMessageFooter(entry.box, '已中断', fullText, userText, false);
           }
-          if (fullText.trim()) {
+          if (activeAbort === controller && fullText.trim()) {
             chatHistory.push({ role: 'assistant', content: fullText });
           }
-          live2dBridge.setThinking(false);
-          live2dBridge.setSpeaking(false);
         } else {
           let message = err?.message || '网络连接异常，请稍后再试。';
           if (useByok && /Failed to fetch|NetworkError|Load failed/i.test(message)) {
@@ -1100,11 +1292,12 @@
             entry.body.textContent = message;
             attachMessageFooter(entry.box, useByok ? '自定义 API 异常' : '免费通道提示', '', userText, true);
           }
-          live2dBridge.setThinking(false);
-          live2dBridge.setSpeaking(false);
         }
       } finally {
         if (activeAbort === controller) {
+          live2dBridge.setThinking(false);
+          isStreamSpeaking = false;
+          syncSpeaking();
           activeAbort = null;
           setStreamingUI(false);
         }
@@ -1190,13 +1383,17 @@
     function handleUserInput(raw) {
       const text = raw.trim();
       if (!text) return;
-      if (activeAbort) {
-        activeAbort.abort();
-        activeAbort = null;
-      }
+      interruptVoice();
+      resetStream();
       appendMessage('user', text);
 
       // 1. Local instant commands (always zero-latency, zero-token, matching Desktop Workflow.ps1)
+      if (/^(语音状态|开启朗读|关闭朗读|停止朗读|开启麦克风|关闭麦克风)$/.test(text)) {
+        if (text === '开启朗读' || text === '关闭朗读') setTts(text === '开启朗读');
+        if (text.endsWith('麦克风')) setMic(text === '开启麦克风');
+        appendMessage('claude', text === '停止朗读' ? '已停止朗读。' : `${ttsBtn.textContent}，${micBtn.textContent}。`, { silent: true });
+        return;
+      }
       if (/^(取消|停止|结束)$/.test(text)) {
         cancelTimer(false);
         return;
@@ -1349,10 +1546,8 @@
     });
 
     chatClearBtn?.addEventListener('click', () => {
-      if (activeAbort) {
-        activeAbort.abort();
-        activeAbort = null;
-      }
+      interruptVoice();
+      resetStream();
       chatHistory.length = 0;
       lastUserPrompt = '';
       if (chatLog) {
@@ -1363,6 +1558,7 @@
 
     chatForm?.addEventListener('submit', (e) => {
       e.preventDefault();
+      interruptVoice();
       if (activeAbort) {
         activeAbort.abort();
         return;

@@ -38,13 +38,19 @@ sequenceDiagram
 
 [Memory.ps1](../src/Echo.Memory/Memory.ps1) 提供无 WPF 依赖的长期记忆核心：按 `PersonaId` 严格隔离保存、查询、搜索、修改、置顶、删除与清空操作，使用原子文件替换读写 `%LOCALAPPDATA%\EchoDesktop\memory.json`，并提供有界的 `Format-EchoMemoryContext` 供可选 API 模式按开关注入系统提示词。[Desktop/Memory.ps1](../src/Echo.Desktop/Memory.ps1) 负责暮色电台「记忆」抽屉渲染与本地自然语言指令接线。
 
+### Echo Voice
+
+[Voice.ps1](../src/Echo.Voice/Voice.ps1) 不依赖 WPF，通过 Windows `System.Speech` 提供可中断的语音合成与按键听写。麦克风与语音合成默认关闭，`%LOCALAPPDATA%\EchoDesktop\voice.json` 仅保存语音设置，不含密钥或录音。测试使用模拟后端。
+
+[Desktop/Voice.ps1](../src/Echo.Desktop/Voice.ps1) 连接暮色电台「语音」抽屉、输入框旁的按键说话、单条朗读与自然语言指令，并将朗读状态同步到 Live2D 口型。网页端使用浏览器语音接口，开关仅在当前页面生效。
+
 ### Echo Bridge（可选 QQ / AstrBot 适配器）
 
 [AstrBotBridge.ps1](../src/Echo.Bridge/AstrBotBridge.ps1) 提供无 WPF 依赖的桥接核心，配合本机回环插件 [astrbot_plugin_echo_bridge](../integrations/astrbot_plugin_echo_bridge) 实现 AstrBot 与 Echo 的双向记忆同步、QQ 私聊/群聊 `@机器人` 事件流联动以及可切换的白名单接管模式。[Desktop/Bridge.ps1](../src/Echo.Desktop/Bridge.ps1) 接入暮色电台「QQ」抽屉与非阻塞轮询，[Start-EchoQQBridge.ps1](../scripts/Start-EchoQQBridge.ps1) 提供无界面命令行运行入口。桥接配置 `%LOCALAPPDATA%\EchoDesktop\bridge.json` 不包含任何令牌或密钥。
 
 ### Echo Desktop
 
-[Desktop.ps1](../src/Echo.Desktop/Desktop.ps1) 是启动入口，组合角色数据、核心和 [Window.xaml](../src/Echo.Desktop/Window.xaml)。窗口负责按钮、表情、立绘缓存、系统提示音和每秒时钟。系统提示音独立于未来的语音模块。
+[Desktop.ps1](../src/Echo.Desktop/Desktop.ps1) 是启动入口，组合角色数据、核心和 [Window.xaml](../src/Echo.Desktop/Window.xaml)。窗口负责按钮、表情、立绘缓存、系统提示音和每秒时钟。系统提示音独立于 Echo Voice。
 
 ## 实施顺序
 
@@ -52,11 +58,13 @@ sequenceDiagram
 | --- | --- | --- |
 | 1 · 已完成 | Echo Core、Echo Persona、Echo Desktop 分离 | 断网可运行，切换视图不重置计时，旧角色 ID 回退到 Claude |
 | 2 · 已完成 | Echo Core 可选模型与短期上下文 | 可选择本地规则或模型，网络超时可取消，计时不中断，测试使用模拟响应 |
-| 3 · 当前 | Echo Memory | 用户主动保存、查询、修改、删除记忆，默认按角色隔离 |
-| 4 | Echo Voice | 可选语音合成与按键说话，支持中断，默认关闭麦克风 |
+| 3 · 已完成 | Echo Memory | 用户主动保存、查询、修改、删除记忆，默认按角色隔离 |
+| 4 · 已完成 | Echo Voice | 可选语音合成与按键说话，支持中断，默认关闭麦克风 |
 | 5 | Echo Mobile | 设备配对、撤销和跨端消息，复用核心事件 |
 | 6 | Echo Robotics | 先用模拟设备验证表情和状态同步，再接实际硬件 |
 
 ## 边界
 
-第一阶段不依赖外部服务。规划中的三个模块（Voice、Mobile、Robotics）暂不建立空实现。M2 的密钥由进程环境提供，也可在模型设置里临时输入，角色配置、记忆文件、桥接配置和日志均不记录密钥或令牌。QQ / AstrBot 桥接作为可选本地回环适配器提供，默认关闭，不启用时项目仍完全离线运行；AnimaVN、n8n 可按同样边界作为后续适配器接入。
+第一阶段不依赖外部服务。规划中的两个模块（Mobile、Robotics）暂不建立空实现。Echo Voice 默认关闭麦克风，按键说话才启动听写，ECHO 不保存录音。网页语音服务可能由浏览器在线处理。
+
+M2 的密钥由进程环境提供，也可在模型设置里临时输入，角色配置、记忆文件、桥接配置和日志均不记录密钥或令牌。QQ / AstrBot 桥接作为可选本地回环适配器提供，默认关闭。AnimaVN、n8n 可按同样边界作为后续适配器接入。

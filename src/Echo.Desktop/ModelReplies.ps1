@@ -106,6 +106,7 @@ function Complete-ModelReply($Session,[string]$Text,[bool]$Success,[int]$Elapsed
         foreach ($turn in $Session.Turns) {Add-TurnView $turn}
         (Get-DeskPart Transcript).ScrollToEnd()
         Sync-ModelStatus
+        if ($Success -and (Get-Command Speak-EchoReply -ErrorAction SilentlyContinue)) { Speak-EchoReply $Text }
         if (Get-Command Sync-CompanionPresence -ErrorAction SilentlyContinue) { Sync-CompanionPresence }
     }
 }
@@ -132,6 +133,7 @@ function Start-ProactiveModelReply([string]$Prompt,[string]$FallbackText) {
 }
 
 function Start-ModelReply([string]$Text,[switch]$IsRetry) {
+    if (Get-Command Interrupt-EchoVoice -ErrorAction SilentlyContinue) { Interrupt-EchoVoice }
     $item=$book.Items[$book.Index]
     if ($item.Pending) {
         $api.Blocked=$true

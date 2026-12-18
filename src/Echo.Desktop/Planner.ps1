@@ -267,6 +267,7 @@ function Step-EchoProactiveTick {
         $shelf.Visibility='Collapsed'
     } else {
         (Get-DeskPart Shelf).Visibility='Collapsed'
+        Close-EchoVoiceShelf
         (Get-DeskPart MemoryShelf).Visibility='Collapsed'
         (Get-DeskPart BridgeShelf).Visibility='Collapsed'
         Set-PlanFeedback ''

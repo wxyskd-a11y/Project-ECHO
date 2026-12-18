@@ -294,6 +294,7 @@ function Try-HandleMemoryMessage([string]$Text) {
         $shelf.Visibility='Collapsed'
     } else {
         (Get-DeskPart Shelf).Visibility='Collapsed'
+        Close-EchoVoiceShelf
         (Get-DeskPart PlanShelf).Visibility='Collapsed'
         (Get-DeskPart BridgeShelf).Visibility='Collapsed'
         $memory.ConfirmClear=$false

@@ -291,7 +291,8 @@ function Set-EchoLive2DExpressionPin([string]$Name) {
 
 function Get-Live2DStatePayload {
     $pending=if ($book.Index -ge 0) { $book.Items[$book.Index].Pending } else { $null }
-    $speaking=$pending -and $pending.Streaming
+    $voiceSpeaking=(Get-Command Test-EchoVoiceSpeaking -ErrorAction SilentlyContinue) -and (Test-EchoVoiceSpeaking)
+    $speaking=[bool](($pending -and $pending.Streaming) -or $voiceSpeaking)
     $mode=if ((Get-Variable -Name planner -ErrorAction SilentlyContinue) -and $planner.Proactive) { $planner.Proactive.Mode } else { 'gentle' }
     $prof=Get-EchoPresenceProfile -Mode $mode -Mood $state.Mood -Speaking $speaking -ReducedMotion (!(Test-MotionAllowed))
     return [ordered]@{

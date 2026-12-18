@@ -82,6 +82,7 @@ function Sync-LoungeFigureLayout {
     }
 }
 function Set-Lounge([bool]$Open) {
+    if (!$Open -and (Test-EchoVoiceListening)) { Abort-EchoVoicePushToTalk }
     if ($book.Open -eq $Open) {return}
     $book.Open=$Open
     $scene.Parent.Children.Remove($scene)
@@ -177,7 +178,20 @@ function Add-TurnView($Turn) {
             Copy-EchoText $this.Tag.Text
             $this.Content='已复制'
         })
-        [void]$header.Children.Add($copy)
+        $actions=[Windows.Controls.StackPanel]::new()
+        $actions.Orientation='Horizontal'
+        $actions.HorizontalAlignment='Right'
+        $read=[Windows.Controls.Button]::new()
+        $read.Content='朗读'
+        $read.ToolTip='朗读这条回复，再次点击停止'
+        $read.FontSize=$copy.FontSize
+        $read.Foreground=$copy.Foreground
+        $read.Padding=$copy.Padding
+        $read.Tag=$Turn
+        $read.Add_Click({ Invoke-EchoTurnSpeech $this.Tag.Text })
+        [void]$actions.Children.Add($copy)
+        [void]$actions.Children.Add($read)
+        [void]$header.Children.Add($actions)
         [void](Get-DeskPart Messages).Children.Add($header)
         [void](Get-DeskPart Messages).Children.Add($line)
     }
@@ -239,6 +253,7 @@ function Open-Sessions {
     (Get-DeskPart PlanShelf).Visibility='Collapsed'
     (Get-DeskPart MemoryShelf).Visibility='Collapsed'
     (Get-DeskPart BridgeShelf).Visibility='Collapsed'
+    Close-EchoVoiceShelf
     (Get-DeskPart Shelf).Visibility='Visible'
 }
 function Send-Draft {
@@ -254,7 +269,14 @@ $draft.Add_PreviewKeyDown({
         Send-Draft
     }
 })
-$lounge.Add_PreviewKeyDown({if ($_.Key -eq 'Escape') {(Get-DeskPart Shelf).Visibility='Collapsed'; (Get-DeskPart PlanShelf).Visibility='Collapsed'; (Get-DeskPart MemoryShelf).Visibility='Collapsed'; (Get-DeskPart BridgeShelf).Visibility='Collapsed'}})
+$window.Add_PreviewKeyDown({
+    if ($_.Key -eq 'Escape') {
+        Interrupt-EchoVoice -StopListening
+        foreach ($key in 'Shelf','PlanShelf','MemoryShelf','BridgeShelf','VoiceShelf') {
+            (Get-DeskPart $key).Visibility='Collapsed'
+        }
+    }
+})
 (Get-DeskPart LoungeHandle).Add_MouseLeftButtonDown({$window.DragMove()})
 (Get-DeskPart New).Add_Click({New-Conversation})
 (Get-DeskPart Post).Add_Click({Send-Draft})

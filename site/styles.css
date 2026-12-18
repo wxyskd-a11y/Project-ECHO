@@ -1115,7 +1115,9 @@ input:focus-visible {
 }
 
 .chat-msg small {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin-bottom: 4px;
   font-size: 11px;
   color: var(--gold);
@@ -1217,6 +1219,42 @@ input:focus-visible {
 
 .chat-composer input::placeholder {
   color: var(--muted);
+}
+
+#voice-status:not(:empty) {
+  margin-bottom: 8px;
+  color: var(--gold-bright);
+  font-size: 12px;
+}
+
+.ptt-btn {
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  height: 34px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 50%;
+  color: var(--faded);
+  touch-action: none;
+  user-select: none;
+}
+
+.ptt-btn:hover,
+.meta-action-btn[aria-pressed="true"] {
+  color: var(--gold-bright);
+  border-color: var(--gold);
+  background: var(--wash-strong);
+}
+
+.ptt-btn.is-listening {
+  color: #19120C;
+  background: var(--gold-bright);
+}
+
+.msg-foot,
+.msg-foot-actions,
+.module-top {
+  flex-wrap: wrap;
 }
 
 .send-btn {
@@ -1544,7 +1582,7 @@ input:focus-visible {
   margin-bottom: 18px;
 }
 
-.arch-planned {
+.arch-extensions {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
@@ -1602,7 +1640,7 @@ input:focus-visible {
 
 .roadmap-list {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
 }
 
@@ -1797,7 +1835,6 @@ input:focus-visible {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .arch-planned,
   .screenshot-caption {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1811,7 +1848,7 @@ input:focus-visible {
   .hero-facts,
   .features-grid,
   .arch-modules,
-  .arch-planned,
+  .arch-extensions,
   .roadmap-list,
   .screenshot-caption {
     grid-template-columns: 1fr;
@@ -1819,7 +1856,19 @@ input:focus-visible {
 
   .sandbox-chat,
   .sandbox-side {
+    min-width: 0;
     padding: 18px;
+  }
+
+  .chat-meta-left,
+  .signal-btn {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .chat-composer {
+    gap: 6px;
+    padding-inline: 10px;
   }
 
   .chat-welcome h3 {

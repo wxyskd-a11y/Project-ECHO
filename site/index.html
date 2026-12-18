@@ -77,7 +77,7 @@
               </div>
               <div class="fact-item">
                 <strong>默认完全离线</strong>
-                <span>聊天不落盘、无麦克风、无云端追踪</span>
+                <span>聊天不落盘，默认关闭麦克风与朗读</span>
               </div>
               <div class="fact-item">
                 <strong>模型与舞台可选</strong>
@@ -191,6 +191,9 @@
                         <span class="signal-caret" aria-hidden="true">模型设置 ▾</span>
                       </button>
                       <button type="button" class="meta-action-btn" id="chat-clear-btn" title="清空当前网页会话">新对话</button>
+                      <button type="button" class="meta-action-btn" id="voice-tts-btn" aria-pressed="false">朗读：关</button>
+                      <button type="button" class="meta-action-btn" id="voice-stop-btn" hidden>停止朗读</button>
+                      <button type="button" class="meta-action-btn" id="voice-mic-btn" aria-pressed="false" title="默认关闭麦克风，开启后可使用按键说话">麦克风：关</button>
                     </div>
                     <span id="live-date">--</span>
                   </div>
@@ -217,7 +220,7 @@
 
                     <div class="mode-pane" id="mode-pane-local" hidden>
                       <p class="mode-note">
-                        纯离线本地规则模式：零网络请求，快速体验问候、专注倒计时、今日计划与 M3 长期记忆指令。
+                        本地规则模式不调用聊天模型。可选的网页语音服务可能需要联网。
                       </p>
                     </div>
 
@@ -281,8 +284,15 @@
                     <button type="button" class="prompt-chip" data-prompt="专注 5">专注 5</button>
                   </div>
 
+                  <div id="voice-status" role="status"></div>
                   <form class="chat-composer" id="chat-form">
                     <input type="text" id="chat-input" placeholder="给 Claude 写一条消息，或输入「记住 …」「专注 5」「取消」…" autocomplete="off">
+                    <button type="button" class="ptt-btn" id="voice-ptt-btn" aria-label="按键说话" aria-pressed="false" title="按键说话（默认关闭麦克风，请先开启麦克风）">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                        <rect x="9" y="2" width="6" height="13" rx="3"/>
+                        <path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6"/>
+                      </svg>
+                    </button>
                     <button type="submit" class="send-btn" id="chat-send-btn" aria-label="发送消息">
                       <svg class="icon-send" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 13V3m0 0L4 7m4-4 4 4"/></svg>
                       <svg class="icon-stop" width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9" rx="2"/></svg>
@@ -402,8 +412,8 @@
 
             <article class="feature-card">
               <div class="feature-index">05 · ECHO MOTION</div>
-              <h3>表情联动与可选 Live2D 舞台</h3>
-              <p>支持 WebView2 + PixiJS 表情差分、双骨骼手臂 IK 与本地 Cubism 4/5 专用绑定，对话文本与互动轻点可自动联动 7 种表情与多组姿态，尊重系统减少动态效果设置。</p>
+              <h3>Live2D 舞台与 M4 语音互动</h3>
+              <p>支持 WebView2 + PixiJS 表情差分、双骨骼手臂 IK 与 Cubism 4/5 绑定。对话与轻点可联动 7 种表情和多组姿态，朗读时口型同步。可随时打断朗读，开启麦克风后按键说话。</p>
             </article>
 
             <article class="feature-card">
@@ -423,7 +433,7 @@
               <p class="section-kicker">Architecture &amp; Roadmap</p>
               <h2 class="section-title">七大模块分离与六阶段演进</h2>
               <p class="section-desc">
-                界面不直接改写核心状态，先在单进程里把桌面、角色与核心逻辑解耦，再向记忆、语音、移动端与实体设备延展。
+                桌面、角色、记忆与语音各自独立，界面通过核心事件联动，后续扩展到移动端与实体设备。
               </p>
             </div>
           </div>
@@ -459,11 +469,11 @@
             </div>
           </div>
 
-          <div class="arch-planned">
-            <div class="module-box is-planned">
+          <div class="arch-extensions">
+            <div class="module-box">
               <div class="module-top">
                 <strong>Echo Voice</strong>
-                <span class="module-tag">规划中</span>
+                <span class="module-tag">M4 已接通</span>
               </div>
               <p>可选语音合成与按键说话，支持随时中断，默认关闭麦克风。</p>
             </div>
@@ -494,10 +504,15 @@
               <h4>Echo Memory 与 QQ 本地桥接</h4>
               <p>按角色严格隔离的长期记忆管理与可控上下文注入，以及可选 127.0.0.1 本地回环 AstrBot / QQ 双向联动适配器。</p>
             </div>
+            <div class="roadmap-step is-done">
+              <div class="roadmap-phase">STAGE 04 · 已落地</div>
+              <h4>Echo Voice</h4>
+              <p>桌面与网页均可单条朗读、自动朗读或按键说话。朗读时 Claude 的口型同步动作，随时可以打断。</p>
+            </div>
             <div class="roadmap-step">
-              <div class="roadmap-phase">STAGE 04 – 06 · 持续演进</div>
-              <h4>Voice → Mobile → Robotics</h4>
-              <p>不建立空壳实现，按验收条件逐阶段推进语音、移动端与实体陪伴设备。</p>
+              <div class="roadmap-phase">STAGE 05 – 06 · 持续演进</div>
+              <h4>Mobile → Robotics</h4>
+              <p>先实现手机配对与消息同步，再探索实体陪伴设备的表情与状态联动。</p>
             </div>
           </div>
         </div>

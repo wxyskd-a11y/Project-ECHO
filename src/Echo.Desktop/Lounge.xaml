@@ -42,26 +42,35 @@
  <Grid Grid.RowSpan="3" Name="WelcomeDust" IsHitTestVisible="False" Visibility="{Binding Visibility, ElementName=Welcome}"/>
  <Border Grid.RowSpan="3" BorderBrush="#534033" BorderThickness="1" IsHitTestVisible="False"/>
  <Grid Name="LoungeHandle" Background="Transparent" Cursor="SizeAll">
-  <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="30,0,0,0">
+  <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="30,0,0,0">
    <Image Name="LoungeMark" Width="50" Height="50" Margin="-7,0,-4,0"/>
    <TextBlock Text="ECHO" FontFamily="Georgia" FontSize="23" Margin="11,0,18,0" VerticalAlignment="Center"/>
    <Border Height="17" Width="1" Background="#644A34"/>
    <TextBlock Text="暮色电台" FontFamily="{StaticResource Reading}" FontSize="15" Margin="18,0" Foreground="{StaticResource Faded}" VerticalAlignment="Center"/>
   </StackPanel>
  </Grid>
- <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0">
-  <Button Name="PlanToggle" ToolTip="今日计划表与主动陪伴"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M0 3H3 M6 3H15 M0 8H3 M6 8H15 M0 13H3 M6 13H15"/><TextBlock Name="PlanToggleText" Margin="8,0,0,0" Text="计划"/></StackPanel></Button>
-  <Button Name="MemoryToggle" ToolTip="长期记忆（按角色隔离）"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M2 1H12V14L7 10.8L2 14Z"/><TextBlock Name="MemoryToggleText" Margin="8,0,0,0" Text="记忆"/></StackPanel></Button>
-  <Button Name="BridgeToggle" ToolTip="连接 QQ 与 AstrBot 双向记忆同步"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M2 3H14V11H8L4 14V11H2Z"/><TextBlock Name="BridgeToggleText" Margin="7,0,0,0" Text="QQ"/><Ellipse Name="BridgeDot" Width="6" Height="6" Fill="#7D6C5A" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel></Button>
-  <Button Name="ModelSettings" ToolTip="配置对话服务、地址、密钥和模型"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M0 4H4 M9 4H17 M0 12H10 M15 12H17 M4 2H9V6H4Z M10 10H15V14H10Z"/><TextBlock Margin="8,0,0,0">模型设置</TextBlock></StackPanel></Button>
-  <Button Name="History" ToolTip="本次打开的对话"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M1 6 A7 7 0 1 1 2 12 M1 1V6H6 M8 4V9L11 11"/><TextBlock Margin="8,0,0,0" Text="会话"/></StackPanel></Button>
-  <Button Name="New" ToolTip="新建对话"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M0 7H14 M7 0V14"/><TextBlock Margin="8,0,0,0" Text="新对话"/></StackPanel></Button>
+ <Viewbox Margin="272,0,12,0" HorizontalAlignment="Right" StretchDirection="DownOnly">
+  <StackPanel Orientation="Horizontal">
+  <Button Name="PlanToggle" Padding="8,6" ToolTip="今日计划表与主动陪伴"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M0 3H3 M6 3H15 M0 8H3 M6 8H15 M0 13H3 M6 13H15"/><TextBlock Name="PlanToggleText" Margin="8,0,0,0" Text="计划"/></StackPanel></Button>
+  <Button Name="MemoryToggle" Padding="8,6" ToolTip="长期记忆（按角色隔离）"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M2 1H12V14L7 10.8L2 14Z"/><TextBlock Name="MemoryToggleText" Margin="8,0,0,0" Text="记忆"/></StackPanel></Button>
+  <Button Name="BridgeToggle" Padding="8,6" ToolTip="连接 QQ 与 AstrBot 双向记忆同步"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M2 3H14V11H8L4 14V11H2Z"/><TextBlock Name="BridgeToggleText" Margin="7,0,0,0" Text="QQ"/><Ellipse Name="BridgeDot" Width="6" Height="6" Fill="#7D6C5A" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel></Button>
+  <Button Name="VoiceToggle" Padding="8,6" ToolTip="语音合成与按键说话（默认关闭麦克风）">
+   <StackPanel Orientation="Horizontal">
+    <Path Style="{StaticResource Icon}" Data="M1 6V10 M5 2V14 M9 0V16 M13 4V12 M17 6V10"/>
+    <TextBlock Name="VoiceToggleText" Margin="7,0,0,0" Text="语音"/>
+    <Ellipse Name="VoiceDot" Width="6" Height="6" Fill="#7D6C5A" Margin="6,0,0,0"/>
+   </StackPanel>
+  </Button>
+  <Button Name="ModelSettings" Padding="8,6" ToolTip="配置对话服务、地址、密钥和模型"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M0 4H4 M9 4H17 M0 12H10 M15 12H17 M4 2H9V6H4Z M10 10H15V14H10Z"/><TextBlock Margin="8,0,0,0">模型设置</TextBlock></StackPanel></Button>
+  <Button Name="History" Padding="8,6" ToolTip="本次打开的对话"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M1 6 A7 7 0 1 1 2 12 M1 1V6H6 M8 4V9L11 11"/><TextBlock Margin="8,0,0,0" Text="会话"/></StackPanel></Button>
+  <Button Name="New" Padding="8,6" ToolTip="新建对话"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M0 7H14 M7 0V14"/><TextBlock Margin="8,0,0,0" Text="新对话"/></StackPanel></Button>
   <Border Width="1" Height="16" Background="#634833" Margin="11,0"/>
-  <Button Name="StationView" ToolTip="切回信号站"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M0 0H17V13H0Z M10 0V13 M12 4H15 M12 7H15"/><TextBlock Margin="8,0,0,0" Text="信号站"/></StackPanel></Button>
+  <Button Name="StationView" Padding="8,6" ToolTip="切回信号站"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M0 0H17V13H0Z M10 0V13 M12 4H15 M12 7H15"/><TextBlock Margin="8,0,0,0" Text="信号站"/></StackPanel></Button>
   <Button Name="Zoom" Style="{StaticResource Tool}" ToolTip="放大或还原"><Path Style="{StaticResource Icon}" Data="M0 5V0H5 M9 0H14V5 M14 9V14H9 M5 14H0V9"/></Button>
   <Button Name="Min" Style="{StaticResource Tool}" ToolTip="最小化"><Path Style="{StaticResource Icon}" Data="M0 0H14"/></Button>
   <Button Name="Quit" Style="{StaticResource Tool}" ToolTip="退出"><Path Style="{StaticResource Icon}" Data="M0 0L12 12 M0 12L12 0"/></Button>
- </StackPanel>
+  </StackPanel>
+ </Viewbox>
  <Border VerticalAlignment="Bottom" Height="1" Background="{StaticResource Rule}" Margin="30,0"/>
  <Grid Grid.Row="1" Margin="50,0,45,0">
   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="58"/><ColumnDefinition Width="306"/></Grid.ColumnDefinitions>
@@ -89,8 +98,20 @@
    <Border Grid.Row="2" Background="#B825211D" CornerRadius="13" BorderThickness="1">
     <Border.Style><Style TargetType="Border"><Setter Property="BorderBrush" Value="#64503D"/><Style.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="{StaticResource Gold}"/></Trigger></Style.Triggers></Style></Border.Style>
     <Grid>
-     <TextBlock Name="Prompt" Margin="20,16,70,0" Foreground="#B29B81" FontSize="15" IsHitTestVisible="False"/>
-     <TextBox Name="Draft" AcceptsReturn="True" MaxLength="8000" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="16,13,72,12" Foreground="{StaticResource Paper}" CaretBrush="{StaticResource Gold}" Background="Transparent" BorderThickness="0" FontSize="16"/>
+     <TextBlock Name="Prompt" Margin="20,16,112,0" Foreground="#B29B81" FontSize="15" IsHitTestVisible="False"/>
+     <TextBox Name="Draft" AcceptsReturn="True" MaxLength="8000" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="16,13,112,12" Foreground="{StaticResource Paper}" CaretBrush="{StaticResource Gold}" Background="Transparent" BorderThickness="0" FontSize="16"/>
+     <Button Name="VoicePtt" Width="38" Height="38" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,60,14" Padding="0" ToolTip="按键说话（默认关闭麦克风，点击或先在「语音」抽屉启用）">
+      <Button.Template><ControlTemplate TargetType="Button">
+       <Grid>
+        <Ellipse Name="MicRing" Fill="{TemplateBinding Background}" Stroke="{StaticResource Gold}"/>
+        <Path HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.6" Data="M4 4A4 4 0 0 1 12 4V10A4 4 0 0 1 4 10Z M1 9V10A7 7 0 0 0 15 10V9 M8 17V21 M4 21H12"/>
+       </Grid>
+       <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Opacity" Value=".8"/></Trigger>
+        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="MicRing" Property="StrokeThickness" Value="2"/></Trigger>
+       </ControlTemplate.Triggers>
+      </ControlTemplate></Button.Template>
+     </Button>
      <Button Name="Post" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="14" Padding="0" ToolTip="发送 · Enter">
       <Grid Width="38" Height="38"><Ellipse Fill="{StaticResource Gold}"/><Path HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="#321F12" StrokeThickness="2" Data="M0 7L7 0L14 7 M7 0V16"/></Grid>
      </Button>
@@ -129,6 +150,8 @@
  <TextBlock Grid.Row="2" Text="Enter 发送    /    Shift + Enter 换行" Margin="53,0" Foreground="#A2917F" VerticalAlignment="Center" FontSize="11"/>
  <Button Grid.Row="2" Name="AbortReply" HorizontalAlignment="Left" Margin="288,3,0,3" Visibility="Collapsed" Foreground="{StaticResource Gold}" FontSize="13" Content="停止生成"/>
  <Button Grid.Row="2" Name="RetryReply" HorizontalAlignment="Left" Margin="288,3,0,3" Visibility="Collapsed" Foreground="{StaticResource Gold}" FontSize="12" Content="重试上一条" ToolTip="重新请求上一条模型回复"/>
+ <Button Grid.Row="2" Name="VoiceStopBar" HorizontalAlignment="Left" Margin="390,3,0,3" Visibility="Collapsed" Foreground="{StaticResource Gold}" FontSize="12" Content="停止朗读" ToolTip="立即中断当前语音朗读（Esc）"/>
+ <TextBlock Grid.Row="2" Name="VoiceLiveBar" Margin="600,0,28,0" VerticalAlignment="Center" Visibility="Collapsed" Foreground="{StaticResource Gold}" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
  <Button Grid.Row="2" Name="Commands" HorizontalAlignment="Left" Margin="500,3,0,3" Foreground="{StaticResource Faded}" FontSize="12" Content="指令帮助"/>
  <Border Name="Shelf" Grid.Row="1" Grid.RowSpan="2" Width="288" HorizontalAlignment="Left" Background="#FF181511" BorderBrush="{StaticResource Rule}" BorderThickness="0,0,1,0" Visibility="Collapsed">
   <DockPanel Margin="16,10,16,20">
@@ -348,6 +371,68 @@
         </Border>
         <Button Grid.Column="2" Name="BridgeSendBtn" Background="{StaticResource Gold}" Foreground="#25190F" Padding="12,4" FontSize="12" Content="发送"/>
        </Grid>
+      </StackPanel>
+     </Border>
+    </StackPanel>
+   </ScrollViewer>
+  </DockPanel>
+ </Border>
+ <Border Name="VoiceShelf" Grid.Row="1" Grid.RowSpan="2" Width="356" HorizontalAlignment="Left" Background="#FF181511" BorderBrush="{StaticResource Rule}" BorderThickness="0,0,1,0" Visibility="Collapsed">
+  <DockPanel Margin="16,10,16,14">
+   <DockPanel.Resources>
+    <Style TargetType="CheckBox">
+     <Setter Property="Foreground" Value="{StaticResource Paper}"/>
+     <Setter Property="Margin" Value="0,4"/>
+     <Setter Property="FontSize" Value="12"/>
+    </Style>
+   </DockPanel.Resources>
+   <Grid DockPanel.Dock="Top" Height="42">
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+     <TextBlock Text="语音与按键说话" Foreground="{StaticResource Gold}" FontFamily="{StaticResource Reading}" FontSize="17"/>
+     <TextBlock Name="VoiceHeaderStatus" Foreground="{StaticResource Faded}" FontSize="11.5" Margin="10,2,0,0" VerticalAlignment="Center"/>
+    </StackPanel>
+    <Button Name="DismissVoice" HorizontalAlignment="Right" Content="×" FontSize="18" Padding="8,2" ToolTip="关闭语音面板"/>
+   </Grid>
+   <TextBlock DockPanel.Dock="Bottom" Name="VoiceFeedback" Visibility="Collapsed" TextWrapping="Wrap" Foreground="{StaticResource Gold}" Margin="0,8,0,0"/>
+   <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel>
+     <Border Background="#231D18" CornerRadius="10" Padding="14,10">
+      <StackPanel>
+       <CheckBox Name="VoiceTtsEnabled" Content="启用语音合成（本机离线 TTS）"/>
+       <CheckBox Name="VoiceAutoSpeak" Content="自动朗读角色回复"/>
+       <ComboBox Name="VoiceSelect" Margin="0,6" Padding="6,4" Background="#F9E9D4" Foreground="#181511" ToolTip="朗读声音"/>
+       <Grid>
+        <TextBlock Text="语速" VerticalAlignment="Center" Foreground="{StaticResource Faded}"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+         <Button Name="VoiceRateLess" Content="−" Style="{StaticResource Tool}"/>
+         <TextBlock Name="VoiceRateValue" Width="52" TextAlignment="Center" VerticalAlignment="Center"/>
+         <Button Name="VoiceRateMore" Content="+" Style="{StaticResource Tool}"/>
+        </StackPanel>
+       </Grid>
+       <Grid>
+        <TextBlock Text="音量" VerticalAlignment="Center" Foreground="{StaticResource Faded}"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+         <Button Name="VoiceVolumeLess" Content="−" Style="{StaticResource Tool}"/>
+         <TextBlock Name="VoiceVolumeValue" Width="52" TextAlignment="Center" VerticalAlignment="Center"/>
+         <Button Name="VoiceVolumeMore" Content="+" Style="{StaticResource Tool}"/>
+        </StackPanel>
+       </Grid>
+       <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+        <Button Name="VoiceTestBtn" Content="试听" Background="{StaticResource Gold}" Foreground="#181511"/>
+        <Button Name="VoiceStopBtn" Content="停止朗读" Margin="6,0,0,0"/>
+       </StackPanel>
+      </StackPanel>
+     </Border>
+     <Border Background="#231D18" CornerRadius="10" Padding="14,10" Margin="0,10,0,0">
+      <StackPanel>
+       <TextBlock Text="麦克风默认关闭。仅在下方启用且按住/开启「按键说话」期间短暂聆听，绝不保存录音文件。" TextWrapping="Wrap" Foreground="{StaticResource Faded}" LineHeight="19" Margin="0,0,0,6"/>
+       <CheckBox Name="VoiceMicEnabled" Content="允许麦克风（按键说话）" IsChecked="False"/>
+       <CheckBox Name="VoicePttAutoSend" Content="识别完成后自动发送（取消则填入输入框）"/>
+       <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+        <Button Name="VoiceDrawerPtt" Content="开始按键说话" Foreground="{StaticResource Gold}" BorderBrush="{StaticResource Rule}"/>
+        <Button Name="VoiceCancelPttBtn" Content="取消" Visibility="Collapsed" Margin="6,0,0,0"/>
+       </StackPanel>
+       <TextBlock Name="VoicePartialText" Visibility="Collapsed" TextWrapping="Wrap" Foreground="{StaticResource Gold}" Margin="0,8,0,0"/>
       </StackPanel>
      </Border>
     </StackPanel>

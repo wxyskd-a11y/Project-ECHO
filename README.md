@@ -23,7 +23,7 @@
 
 麦田视讯使用本机 runtime/field.mp4 和 runtime/field.jpg（封面），私人素材不随仓库分发。缺少这些素材时使用 Q 版角色。影片静音循环，最小化时暂停。系统关闭动态效果时使用静帧。
 
-默认仅持久化角色 ID、今日计划与用户主动保存的长期记忆。项目当前不写入聊天流水，不启用麦克风、开机启动或云端服务。
+桌面端仅在本机保存角色偏好、今日计划、主动保存的长期记忆与语音设置。语音配置不含密钥，不保存录音或聊天流水。麦克风、自动朗读、开机启动与云端服务默认关闭。
 
 ## 线上官网与网页端 Live2D 舞台
 
@@ -31,7 +31,7 @@
 
 - **在线预览**：https://project-echo-254.pages.dev （由 Cloudflare Pages 直接从本仓库 `site/` 目录自动构建部署）
 - **实时 Live2D 交互舞台**（[site/live2d](site/live2d)）：支持全页鼠标视线跟随、镜头切换（近景 / 中景 / 全身）、三段式自然衔接的「交叠 ↔ 垂手」双站姿切换，以及「摸头 / 招手 / 扶胸 / 眨眼 / 开心」等动作与表情联动；开启系统减少动态效果时自动回退静帧立绘。
-- **浏览器互动试玩**：可在页面中直接切换「静默 / 柔和 / 活跃」陪伴氛围、体验本地对话指令、专注倒计时与 M3 长期记忆抽屉（纯前端运行，不上传个人数据）。
+- **浏览器互动试玩**支持免费 Workers AI 流式对话和本地规则。可选浏览器朗读与按键说话，每次加载页面默认关闭。开启麦克风后按键才会请求权限，识别文字可先修改再发送。浏览器语音服务可能联网，在线对话会发送消息及已启用的记忆上下文。
 
 ## 项目架构
 
@@ -45,7 +45,7 @@ flowchart LR
     Mobile["Echo Mobile · 移动端"] -.-> Core
     Robotics["Echo Robotics · 实体机器人"] -.-> Core
     Core --> Memory["Echo Memory · 长期记忆"]
-    Core -.-> Voice["Echo Voice · 语音"]
+    Core --> Voice["Echo Voice · 语音"]
 ```
 
 | 模块 | 当前进度 |
@@ -54,7 +54,7 @@ flowchart LR
 | [Echo Persona](src/Echo.Persona) | 角色配置、立绘校验、角色偏好 |
 | [Echo Desktop](src/Echo.Desktop) | WPF 悬浮窗、视图切换和交互 |
 | [Echo Memory](src/Echo.Memory) | 用户主动管理的长期记忆（按角色隔离与可选上下文注入） |
-| Echo Voice | 规划中，语音输入与合成 |
+| [Echo Voice](src/Echo.Voice) | 可中断的离线朗读、按键说话与 Live2D 口型联动，默认关闭麦克风 |
 | Echo Mobile | 规划中，手机端配对与交互 |
 | Echo Robotics | 远期，实体设备连接 |
 
@@ -93,6 +93,12 @@ flowchart LR
 - **QQ 共存联动与可切换接管**：在暮色电台顶部点击「QQ」打开桥接抽屉。默认「共存联动」模式下，AstrBot 继续正常回复 QQ，Echo 同步展示私聊及群内 `@机器人` 对话流并触发 Live2D 反馈；也支持随时切换为「Echo 接管」白名单回复（带心跳租约保护，关闭 Echo 后自动恢复 AstrBot 原回复），以及通过抽屉或对话指令（`同步记忆`、`QQ状态`、`发QQ <QQ号> <内容>`、`发QQ 群 <群号> <内容>`）交互。
 - **独立无界面运行**：纯 PowerShell 核心 [Echo.Bridge](src/Echo.Bridge/AstrBotBridge.ps1) 不依赖 WPF，可运行 `powershell -ExecutionPolicy Bypass -File scripts\Start-EchoQQBridge.ps1`（或加 `-SyncOnly` 仅同步记忆）在命令行后台常驻。配置文件保存在 `%LOCALAPPDATA%\EchoDesktop\bridge.json`，不含任何密钥或令牌。
 
+## M4 · Echo Voice 语音合成与按键说话
+
+在桌面端暮色电台打开「语音」抽屉，按需开启 Windows 离线合成，选择自动朗读或只朗读单条回复。麦克风默认关闭，开启后按住输入框旁的说话键听写。可用语音与识别语言取决于系统安装的语音组件。
+
+朗读时 Claude 的 Live2D 口型随播放状态联动。点击「停止朗读」、按 Esc、按键说话或发送新消息都可立即打断。也可直接输入本地指令 `语音状态`、`开启朗读`、`关闭朗读`、`朗读 …`、`停止朗读`、`开启麦克风`、`关闭麦克风`。
+
 ## Claude 全身 Cubism 舞台
 
 安装好 Cubism 运行库后，将个人模型包里的 `Claude` 目录放到 `runtime/live2d/model/`。ECHO 通过目录中的 `Claude.model3.json` 和 `Claude.echo.json` 识别专用绑定。标记文件的 `version` 为 1，`profile` 指定控制器。请保留配套的标记文件，不同版本的参数和动作不通用。仓库不分发个人模型、图集或 Cubism 运行库。
@@ -102,7 +108,7 @@ flowchart LR
 - **分层版**使用 `"profile": "portrait"`，默认近景。肩、肘、腕和手型有独立绑定，支持挥手、托腮等动作。`palm` 指向张开手掌的 ArtMesh ID，供掌心花火定位。
 - 早期没有 `profile` 字段的专用包保留原来的全身视角和动作映射。
 
-通过形象菜单选择「Claude · 全身」「Claude · 近景」或「Claude · 动作」。整图版和分层版支持平滑切换镜头。系统开启减少动态效果后直接切换，并保持角色静止。说话口型根据流式回复状态模拟，无需摄像头和麦克风。
+通过形象菜单选择「Claude · 全身」「Claude · 近景」或「Claude · 动作」。整图版和分层版支持平滑切换镜头。系统开启减少动态效果后直接切换，并保持角色静止。说话口型根据流式回复与朗读状态模拟，无需摄像头和麦克风。
 
 可以通过形象菜单切换到其他模型，再选择 Claude 返回。未安装专用模型时保留原有 WebGL 立绘。运行 `node tests/Motion.js` 检查各套动作控制器。
 

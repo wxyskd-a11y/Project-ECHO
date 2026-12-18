@@ -591,6 +591,7 @@ foreach ($boxName in 'BridgeUrl','BridgeAllowUsers','BridgeAllowGroups','BridgeT
         $shelf.Visibility='Collapsed'
     } else {
         (Get-DeskPart Shelf).Visibility='Collapsed'
+        Close-EchoVoiceShelf
         (Get-DeskPart PlanShelf).Visibility='Collapsed'
         (Get-DeskPart MemoryShelf).Visibility='Collapsed'
         Set-BridgeFeedback ''

@@ -22,6 +22,7 @@ function Test-MotionAllowed {return !$ReducedMotion -and [Windows.SystemParamete
 . "$PSScriptRoot\..\Echo.Core\Presence.ps1"
 . "$PSScriptRoot\..\Echo.Memory\Memory.ps1"
 . "$PSScriptRoot\..\Echo.Bridge\AstrBotBridge.ps1"
+. "$PSScriptRoot\..\Echo.Voice\Voice.ps1"
 . "$PSScriptRoot\ModelSettings.ps1"
 . "$PSScriptRoot\ModelReplies.ps1"
 . "$PSScriptRoot\Planner.ps1"
@@ -29,6 +30,8 @@ function Test-MotionAllowed {return !$ReducedMotion -and [Windows.SystemParamete
 . "$PSScriptRoot\Bridge.ps1"
 . "$PSScriptRoot\ClaudeStage.ps1"
 . "$PSScriptRoot\Live2D.ps1"
+. "$PSScriptRoot\Voice.ps1"
+$window.Add_Closed({ Close-EchoVoiceRuntime })
 . "$PSScriptRoot\Presence.ps1"
 
 function Update-Clock {
@@ -131,6 +134,8 @@ function Submit-Message([string]$Text) {
     $api.Blocked=$false
     if (!$Text.Trim()) {return}
     Touch-EchoUserActivity $planner.Proactive
+    if (Try-HandleVoiceMessage $Text) { return }
+    Interrupt-EchoVoice
     if (Try-HandlePlanMessage $Text) { return }
     if (Try-HandleMemoryMessage $Text) { return }
     if (Try-HandleBridgeMessage $Text) { return }
@@ -156,6 +161,7 @@ function Submit-Message([string]$Text) {
     Update-CompanionView
     Add-ConversationTurn $Text $true
     Add-ConversationTurn $state.Text $false
+    Speak-EchoReply $state.Text
 }
 
 $window.FindName('Compact').Add_Click({Set-DisplaySize (!$ui.Large)})
@@ -197,6 +203,7 @@ $timer=[Windows.Threading.DispatcherTimer]::new()
 $timer.Interval=[TimeSpan]::FromMilliseconds(250)
 $timer.Add_Tick({
     Receive-ModelReplies
+    if (Get-Command Step-EchoVoiceTick -ErrorAction SilentlyContinue) { Step-EchoVoiceTick }
     $ui.EmotionTick=($ui.EmotionTick+1)%4
     if (!$ui.EmotionTick -and !$live2d.EmotionPin -and $live2d.Emotion -and (Get-Date) -ge $live2d.EmotionUntil) {
         $live2d.Emotion=''
