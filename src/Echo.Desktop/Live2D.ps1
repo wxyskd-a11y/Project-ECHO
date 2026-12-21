@@ -3,17 +3,15 @@ $live2d=@{
     Emotion=''
     EmotionUntil=[datetime]::MinValue
     EmotionPin=''
+    ChatTurn=$null
+    ChatSequence=0
     Assets=Find-EchoLive2DAssets (Join-Path $PSScriptRoot '..\..\runtime')
     RigReady=$false
-    Palm=''
-    PalmTip=-1
-    PortraitRig=$false
-    OriginalRig=$false
-    RichRig=$false
-    ArmRig=$false
-    OriginalUrl='Claude/Claude.model3.json'
-    FoldedUrl=''
-    ClaudeUrl='Claude/Claude.model3.json'
+    Bundles=@{}
+    BuiltInUrls=@()
+    ActivePersona=''
+    PreferFolded=!($PreviewPersona -and $PreviewStance -eq 'relaxed')
+    LoadingUrl=''
     ShowMedium=$false
     StageError=''
     Kind='claude-rig' # 'claude-rig' or 'cubism'
@@ -42,6 +40,9 @@ if ($live2d.RigReady) {
     if (Test-Path -LiteralPath $motionFile) {
         try {
             $motionSettings=Get-Content -LiteralPath $motionFile -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+            if ($motionSettings.PSObject.Properties['heart']) {
+                $live2d.Motion.heart=$motionSettings.heart
+            }
             foreach ($key in 'turn','sway','follow') {
                 if ($motionSettings.PSObject.Properties[$key] -and $motionSettings.$key -is [ValueType]) {
                     $live2d.Motion[$key]=[double]$motionSettings.$key
@@ -51,28 +52,46 @@ if ($live2d.RigReady) {
     }
 }
 
-$live2d.CubismClaude=$false
-if ($live2d.Assets.Ready -and @($live2d.Assets.Models | Where-Object RelativeUrl -eq $live2d.OriginalUrl).Count -gt 0) {
-    $marker=Join-Path $live2d.Assets.ModelDir 'Claude\Claude.echo.json'
-    if (Test-Path -LiteralPath $marker) {
-        try {
-            $bundle=Get-Content -LiteralPath $marker -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
-            $live2d.CubismClaude=($bundle.version -eq 1)
-            $live2d.OriginalRig=($bundle.PSObject.Properties['profile'] -and $bundle.profile -eq 'original')
-            $live2d.RichRig=($live2d.OriginalRig -and $bundle.PSObject.Properties['rich'] -and $bundle.rich -eq 1)
-            $live2d.ArmRig=($live2d.OriginalRig -and $bundle.PSObject.Properties['armRig'] -and $bundle.armRig -eq 1)
-            $folded='Claude/Folded/ClaudeFolded.model3.json'
-            if ($live2d.ArmRig -and $bundle.PSObject.Properties['folded'] -and $bundle.folded -eq 1 -and
-                ($live2d.Assets.Models.RelativeUrl -contains $folded)) {
-                $live2d.FoldedUrl=$folded
-                $live2d.ClaudeUrl=$folded
-            }
-            $live2d.PortraitRig=($bundle.PSObject.Properties['profile'] -and $bundle.profile -eq 'portrait')
-            if ($bundle.PSObject.Properties['palm']) { $live2d.Palm=[string]$bundle.palm }
-            if ($bundle.PSObject.Properties['palmTip'] -and $bundle.palmTip -is [ValueType]) { $live2d.PalmTip=[int]$bundle.palmTip }
-        } catch { $live2d.CubismClaude=$false }
-    }
+function Get-EchoPersonaBundle([string]$Name,[string]$Original,[string]$Folded) {
+    $marker=Join-Path $live2d.Assets.ModelDir "$Name/$Name.echo.json"
+    if (!$live2d.Assets.Ready -or $original -notin $live2d.Assets.Models.RelativeUrl -or !(Test-Path -LiteralPath $marker)) { return }
+    try {
+        $meta=Get-Content -LiteralPath $marker -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+        if ($meta.version -ne 1) { return }
+        $keys=$meta.PSObject.Properties
+        $isOriginal=$keys['profile'] -and $meta.profile -eq 'original'
+        $arms=$isOriginal -and $keys['armRig'] -and $meta.armRig -eq 1
+        return @{
+            OriginalUrl=$original
+            FoldedUrl=if ($arms -and $keys['folded'] -and $meta.folded -eq 1 -and $folded -in $live2d.Assets.Models.RelativeUrl) { $folded } else { '' }
+            OriginalRig=$isOriginal
+            ArmRig=$arms
+            RichRig=($isOriginal -and $keys['rich'] -and $meta.rich -eq 1)
+            PortraitRig=($keys['profile'] -and $meta.profile -eq 'portrait')
+            Palm=if ($keys['palm']) { [string]$meta.palm } else { '' }
+            PalmTip=if ($keys['palmTip'] -and $meta.palmTip -is [ValueType]) { [int]$meta.palmTip } else { -1 }
+        }
+    } catch { return }
 }
+foreach ($modelName in 'Claude','Kurisu') {
+    $originalUrl="$modelName/$modelName.model3.json"
+    $foldedUrl="$modelName/Folded/$($modelName)Folded.model3.json"
+    $live2d.BuiltInUrls+=@($originalUrl,$foldedUrl)
+    $bundle=Get-EchoPersonaBundle $modelName $originalUrl $foldedUrl
+    if ($bundle) { $live2d.Bundles[$modelName.ToLowerInvariant()]=$bundle }
+}
+
+function Sync-ActiveLive2DBundle {
+    $live2d.ActivePersona=$state.Persona.id
+    $bundle=$live2d.Bundles[$state.Persona.id]
+    $live2d.CubismClaude=($null -ne $bundle)
+    if (!$bundle) {
+        $bundle=@{OriginalUrl=''; FoldedUrl=''; OriginalRig=$false; ArmRig=$false; RichRig=$false; PortraitRig=$false; Palm=''; PalmTip=-1}
+    }
+    foreach ($key in $bundle.Keys) { $live2d[$key]=$bundle[$key] }
+    $live2d.ClaudeUrl=if ($live2d.PreferFolded -and $live2d.FoldedUrl) { $live2d.FoldedUrl } else { $live2d.OriginalUrl }
+}
+
 function Test-ClaudeCubism {
     return $live2d.CubismClaude -and $live2d.Kind -eq 'cubism' -and $live2d.Assets.ModelRelativeUrl -eq $live2d.ClaudeUrl
 }
@@ -80,13 +99,14 @@ function Get-StageConfig {
     if (Test-ClaudeCubism) {
         $folded=$live2d.ClaudeUrl -eq $live2d.FoldedUrl
         return @{
+            Persona=$state.Persona.id
             EchoClaude=$true; Original=$live2d.OriginalRig; Portrait=$live2d.PortraitRig
             Palm=$live2d.Palm; PalmTip=$live2d.PalmTip
             Full=$live2d.ShowFull; Medium=$live2d.ShowMedium
             Motion=($live2d.Motion + @{arms=($live2d.ArmRig -and !$folded); folded=$folded; rich=$live2d.RichRig})
         }
     }
-    return $live2d.Assets.Config
+    return $live2d.Assets.Config | Select-Object *,@{Name='Persona';Expression={$state.Persona.id}}
 }
 
 function Set-ClaudeFraming([bool]$Full,[switch]$Medium) {
@@ -115,7 +135,7 @@ function Set-ClaudeFraming([bool]$Full,[switch]$Medium) {
 
 function Get-Live2DStageUrl {
     if ($live2d.Kind -eq 'claude-rig') { return 'https://echo.stage/claude_rig.html' }
-    return 'https://echo.stage/stage.html'
+    return 'https://echo.stage/stage.html?v=echo-ja-14'
 }
 
 function Request-StageRegion {
@@ -209,6 +229,7 @@ function Initialize-EchoLive2DHost {
                                     } | ConvertTo-Json -Depth 6 -Compress
                                     [void]$s.ExecuteScriptAsync("window.echoRig && window.echoRig.init($initObj);")
                                 } else {
+                                    $live2d.LoadingUrl=$live2d.Assets.ModelRelativeUrl
                                     $initObj=[ordered]@{
                                         modelUrl='https://echo.model/'+$live2d.Assets.ModelRelativeUrl
                                         config=(Get-StageConfig)
@@ -219,8 +240,15 @@ function Initialize-EchoLive2DHost {
                                 }
                             }
                             'ready' {
+                                if ($live2d.Enabled -and $live2d.Kind -eq 'cubism' -and $live2d.LoadingUrl -ne $live2d.Assets.ModelRelativeUrl) {
+                                    # A selection changed between the WebView boot and first render.
+                                    $live2d.Ready=$true
+                                    [void](Select-EchoLive2DModel $live2d.Assets.ModelRelativeUrl -Transient)
+                                    return
+                                }
                                 $live2d.Ready=$true
                                 $live2d.Failed=$false
+                                $live2d.StageError=''
                                 Sync-Live2DState -Force
                                 Update-Backdrop
                             }
@@ -229,6 +257,11 @@ function Initialize-EchoLive2DHost {
                                 Invoke-CompanionStageTap $area
                             }
                             'error' {
+                                if ($live2d.Enabled -and $live2d.Kind -eq 'cubism' -and $live2d.LoadingUrl -ne $live2d.Assets.ModelRelativeUrl) {
+                                    # The previous model failed during boot. Initialize a fresh stage for the current choice.
+                                    $s.Reload()
+                                    return
+                                }
                                 $live2d.StageError=$raw
                                 if (Test-ClaudeCubism) {
                                     $live2d.CubismClaude=$false
@@ -276,11 +309,26 @@ function Get-EchoActiveEmotion {
     return ''
 }
 
+# The two stages share the classifier. Pass only the active turn, never the history.
+function Set-KurisuChatTurn([string]$UserText, [string]$Reply='', [switch]$Done) {
+    if ($state.Persona.id -ne 'kurisu') { return }
+    if (!$Done -or !$live2d.ChatTurn -or $live2d.ChatTurn.done) { $live2d.ChatSequence++ }
+    $live2d.Emotion=''
+    $live2d.ChatTurn=@{
+        id=$live2d.ChatSequence
+        user=$UserText.Substring(0,[Math]::Min(600,$UserText.Length))
+        reply=$Reply.Substring(0,[Math]::Min(600,$Reply.Length))
+        done=[bool]$Done
+    }
+}
+
 function Set-EchoLive2DEmotion([string]$Text, [string]$Mood=$state.Mood, [int]$HoldSeconds=7) {
+    $hadTurn=$null -ne $live2d.ChatTurn
+    $live2d.ChatTurn=$null
     $previous=Get-EchoActiveEmotion
     $live2d.Emotion=Get-EchoTextEmotion -Text $Text -Mood $Mood
     $live2d.EmotionUntil=(Get-Date).AddSeconds($HoldSeconds)
-    if ($previous -ne (Get-EchoActiveEmotion)) { Sync-Live2DState }
+    if ($hadTurn -or $previous -ne (Get-EchoActiveEmotion)) { Sync-Live2DState }
 }
 
 function Set-EchoLive2DExpressionPin([string]$Name) {
@@ -292,7 +340,21 @@ function Set-EchoLive2DExpressionPin([string]$Name) {
 function Get-Live2DStatePayload {
     $pending=if ($book.Index -ge 0) { $book.Items[$book.Index].Pending } else { $null }
     $voiceSpeaking=(Get-Command Test-EchoVoiceSpeaking -ErrorAction SilentlyContinue) -and (Test-EchoVoiceSpeaking)
-    $speaking=[bool](($pending -and $pending.Streaming) -or $voiceSpeaking)
+    $autoVoice=(Get-Command Test-EchoVoiceSpeaking -ErrorAction SilentlyContinue) -and $voice.Session.Config.TtsEnabled -and $voice.Session.Config.AutoSpeak
+    $speaking=[bool](($pending -and $pending.Streaming -and !$autoVoice) -or $voiceSpeaking)
+    if ($speaking -and !$voiceSpeaking) {
+        if (!$live2d.ContainsKey('StreamSpeechStartedMs') -or !$live2d.StreamSpeechStartedMs) {
+            $live2d.StreamSpeechStartedMs=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+        }
+    } else {
+        $live2d.StreamSpeechStartedMs=[long]0
+    }
+    $mouthTrack=$null
+    if ($voiceSpeaking -and (Get-Command Get-EchoMouthTrack -ErrorAction SilentlyContinue)) {
+        $mouthTrack=Get-EchoMouthTrack $voice.Session
+    } elseif ($speaking -and $state.Text) {
+        $mouthTrack=[ordered]@{ text=$state.Text; startedMs=$live2d.StreamSpeechStartedMs }
+    }
     $mode=if ((Get-Variable -Name planner -ErrorAction SilentlyContinue) -and $planner.Proactive) { $planner.Proactive.Mode } else { 'gentle' }
     $prof=Get-EchoPresenceProfile -Mode $mode -Mood $state.Mood -Speaking $speaking -ReducedMotion (!(Test-MotionAllowed))
     return [ordered]@{
@@ -300,6 +362,9 @@ function Get-Live2DStatePayload {
         mood=$prof.Mood
         emotion=(Get-EchoActiveEmotion)
         emotionPinned=[bool]$live2d.EmotionPin
+        chatTurn=if ($state.Persona.id -eq 'kurisu') { $live2d.ChatTurn } else { $null }
+        speechPending=[bool]($autoVoice -and $voice.Session.Synthesizing)
+        mouthTrack=$mouthTrack
         speaking=$prof.Speaking
         thinking=($null -ne $pending -and !$speaking)
         reducedMotion=$prof.ReducedMotion
@@ -314,7 +379,7 @@ function Sync-Live2DState([switch]$Force) {
     $visible=$live2d.Enabled -and $live2d.Ready -and !$live2d.Failed -and ($window.WindowState -ne 'Minimized')
     $live2d.Control.Visibility=if ($visible) {'Visible'} else {'Collapsed'}
     if (!$visible -or !$live2d.Control.CoreWebView2) { return }
-    $json=(Get-Live2DStatePayload) | ConvertTo-Json -Depth 4 -Compress
+    $json=(Get-Live2DStatePayload) | ConvertTo-Json -Depth 5 -Compress
     if (!$Force -and $json -ceq $live2d.LastStateJson) { return }
     $live2d.LastStateJson=$json
     $fn=if ($live2d.Kind -eq 'claude-rig') {'window.echoRig && window.echoRig.setState'} else {'window.echoStage && window.echoStage.setState'}
@@ -350,7 +415,7 @@ function Enable-ClaudeWebGLRig([bool]$Enable) {
         }
         return $false
     }
-    if (!$live2d.RigReady) { return $false }
+    if ($state.Persona.id -ne 'claude' -or !$live2d.RigReady -or $TestUI) { return $false }
     if (Get-Command Enable-ClaudeLiveStage -ErrorAction SilentlyContinue) { $claudeLive.Enabled=$false }
     $switching=($live2d.Kind -ne 'claude-rig')
     $live2d.Kind='claude-rig'
@@ -375,9 +440,12 @@ function Select-EchoLive2DModel([string]$ModelName,[switch]$Transient) {
         if ($m.Name -ieq $ModelName -or $m.RelativeUrl -ieq $ModelName) { $picked=$m; break }
     }
     if (!$picked) { return $false }
+    if ($picked.RelativeUrl -in $live2d.BuiltInUrls -and
+        ($TestUI -or $picked.RelativeUrl -notin @($live2d.OriginalUrl,$live2d.FoldedUrl))) { return $false }
     if (Get-Command Enable-ClaudeLiveStage -ErrorAction SilentlyContinue) { $claudeLive.Enabled=$false }
     if ($picked.RelativeUrl -in @($live2d.OriginalUrl,$live2d.FoldedUrl)) {
         $live2d.ClaudeUrl=$picked.RelativeUrl
+        if ($live2d.FoldedUrl) { $live2d.PreferFolded=$picked.RelativeUrl -eq $live2d.FoldedUrl }
     }
     $live2d.Assets.ModelName=$picked.Name
     $live2d.Assets.ModelRelativeUrl=$picked.RelativeUrl
@@ -389,7 +457,7 @@ function Select-EchoLive2DModel([string]$ModelName,[switch]$Transient) {
             [IO.File]::WriteAllText($live2d.Assets.ConfigPath,$json,[Text.UTF8Encoding]::new($false))
         } catch {}
     }
-    $switching=($live2d.Kind -ne 'cubism')
+    $switching=($live2d.Kind -ne 'cubism' -or ($live2d.Failed -and !$live2d.Ready))
     $live2d.Kind='cubism'
     $live2d.Enabled=$true
     $live2d.Failed=$false
@@ -398,8 +466,11 @@ function Select-EchoLive2DModel([string]$ModelName,[switch]$Transient) {
         [void](Initialize-EchoLive2DHost)
     } elseif ($switching -and $live2d.Control) {
         $live2d.Ready=$false
-        $live2d.Control.Source=[uri](Get-Live2DStageUrl)
+        $stageUri=[uri](Get-Live2DStageUrl)
+        if ($live2d.Control.Source -eq $stageUri) { $live2d.Control.Reload() }
+        else { $live2d.Control.Source=$stageUri }
     } elseif ($live2d.Control -and $live2d.Control.CoreWebView2 -and $live2d.Ready) {
+        $live2d.LoadingUrl=$picked.RelativeUrl
         $url='https://echo.model/'+$picked.RelativeUrl
         $cfgJson=(Get-StageConfig) | ConvertTo-Json -Depth 5 -Compress
         $urlJson=ConvertTo-Json $url
@@ -446,23 +517,33 @@ $window.Add_MouseMove({
     try { [void]$view.CoreWebView2.ExecuteScriptAsync("(window.echoRig || window.echoStage)?.setPointer(...$argsJson);") } catch {}
 })
 
-# Prefer the local Claude Cubism bundle, retaining the previous fallback stages.
-if (!$TestUI) {
-    if ($live2d.CubismClaude) {
-        $live2d.ShowFull=!($live2d.PortraitRig -or $live2d.OriginalRig)
-        $live2d.ShowMedium=$live2d.ArmRig
+function Switch-EchoPersonaLive2D {
+    if ($live2d.ActivePersona -eq $state.Persona.id) { return }
+    $startup=!$live2d.ActivePersona
+    $custom=$live2d.Enabled -and $live2d.Kind -eq 'cubism' -and $live2d.Assets.ModelRelativeUrl -notin $live2d.BuiltInUrls
+    Sync-ActiveLive2DBundle
+    if ($state.Persona.id -ne 'claude') { $claudeLive.Enabled=$false }
+    if ($custom) { return }
+
+    if (!$TestUI -and $live2d.CubismClaude) {
+        if ($startup -or !$live2d.Enabled) {
+            $live2d.ShowFull=!($live2d.PortraitRig -or $live2d.OriginalRig)
+            $live2d.ShowMedium=$live2d.ArmRig
+        }
         [void](Select-EchoLive2DModel $live2d.ClaudeUrl -Transient)
-    } elseif ($live2d.RigReady) {
-        if (Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) { $claudeLive.Enabled=$false }
-        $live2d.Kind='claude-rig'
-        $live2d.Enabled=$true
-        [void](Initialize-EchoLive2DHost)
-    } elseif ($live2d.Assets.Ready -and !((Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) -and $claudeLive.Enabled)) {
-        $live2d.Kind='cubism'
-        $live2d.Enabled=$true
-        [void](Initialize-EchoLive2DHost)
+        return
+    }
+
+    $live2d.Enabled=$false
+    Sync-Live2DState
+    if ($TestUI -or $state.Persona.id -ne 'claude') { return }
+    if (Enable-ClaudeWebGLRig $true) { return }
+    if ($claudeLive.Assets.Ready -and (Enable-ClaudeLiveStage $true)) { return }
+    if ($startup -and $live2d.Assets.Ready -and $live2d.Assets.ModelRelativeUrl -notin $live2d.BuiltInUrls) {
+        [void](Select-EchoLive2DModel $live2d.Assets.ModelRelativeUrl -Transient)
     }
 }
+Switch-EchoPersonaLive2D
 
 $window.Add_Closed({
     if ($live2d.Control) {

@@ -175,8 +175,8 @@ Confirm-Voice ($cfg.Provider -eq 'system' -and !$cfg.FallbackToSystem -and $cfg.
     !$cfg.GsvRefAudioPath -and !$cfg.GsvPromptText -and !$cfg.GsvGptWeightsPath -and !$cfg.GsvSovitsWeightsPath) 'GSV defaults'
 $preset=Get-EchoGsvPreset
 Confirm-Voice ($preset.Provider -eq 'gsv_v2' -and $preset.GsvBaseUrl -eq 'http://127.0.0.1:9880' -and
-    $preset.GsvPromptLang -eq 'ja' -and $preset.GsvTextLang -eq 'zh' -and $preset.GsvSpeed -eq 1.0 -and
-    $preset.GsvVoice -eq 'hayami_saori' -and $preset.GsvModel -eq 'gpt-sovits') 'Japanese to Chinese preset'
+    $preset.GsvPromptLang -eq 'ja' -and $preset.GsvTextLang -eq 'ja' -and $preset.GsvSpeed -eq 1.0 -and
+    $preset.GsvVoice -eq 'hayami_saori' -and $preset.GsvModel -eq 'gpt-sovits') 'Japanese speech preset'
 foreach ($url in 'http://127.0.0.1:9880','http://localhost:9880','http://[::1]:9880','https://gsv.example.com') {
     Confirm-Voice ((Resolve-EchoVoiceEndpoint $url).Endpoint -eq "$url/tts") "valid $url"
 }
@@ -216,6 +216,8 @@ Confirm-Voice ($r.Endpoint -eq "$($cfg.GsvBaseUrl)/" -and !$r.Headers.Count -and
 $cfg.Provider='gsv_v2'
 $r=New-EchoGsvRequest $cfg '你好'
 $v2Body=$r.BodyJson | ConvertFrom-Json
+$jp=(New-EchoGsvRequest $cfg 'お疲れさま。').BodyJson | ConvertFrom-Json
+Confirm-Voice ($jp.text_lang -eq 'ja' -and $jp.prompt_lang -eq $cfg.GsvPromptLang) 'Japanese reply with an older voice profile'
 Confirm-Voice ($r.OK -and $r.Method -eq 'POST' -and $r.Endpoint -eq "$($cfg.GsvBaseUrl)/tts" -and
     $v2Body.text -eq '你好' -and $v2Body.text_lang -eq 'zh' -and $v2Body.ref_audio_path -eq '音声.wav' -and
     $v2Body.prompt_text -eq 'こんにちは' -and $v2Body.prompt_lang -eq 'ja' -and $v2Body.speed_factor -eq 1.25 -and
@@ -280,6 +282,7 @@ function Wait-EchoTestSpeech($Session) {
     Confirm-Voice (!$Session.Synthesizing) 'async event deadline'
 }
 $wave=[EchoVoiceTestHandler]::Wave
+Confirm-Voice (([EchoHttpAudioPlayer]::LipLevels($wave))[0] -eq 200) 'PCM amplitude before output gain'
 Confirm-Voice ([EchoHttpAudioPlayer]::ScaleWave($wave,50)[44] -eq 100 -and $wave[44] -eq 200) 'PCM volume on copy'
 $handler=[EchoVoiceTestHandler]::new()
 $client=[Net.Http.HttpClient]::new($handler)
@@ -323,5 +326,25 @@ try {
     Close-EchoVoiceSession $v
     $client.Dispose()
 }
+
+# SAPI viseme mapping and unified mouthTrack generation (both system visemes and text fallback).
+Confirm-Voice ((ConvertTo-EchoSapiViseme 0) -ceq 'sil' -and (ConvertTo-EchoSapiViseme 2) -ceq 'a' -and
+    (ConvertTo-EchoSapiViseme 6) -ceq 'i' -and (ConvertTo-EchoSapiViseme 7) -ceq 'u' -and
+    (ConvertTo-EchoSapiViseme 4) -ceq 'e' -and (ConvertTo-EchoSapiViseme 8) -ceq 'o' -and
+    (ConvertTo-EchoSapiViseme 21) -ceq 'mbp' -and (ConvertTo-EchoSapiViseme 18) -ceq 'fv') 'SAPI viseme mapping'
+$lipSession=New-EchoVoiceSession -Backend 'mock'
+try {
+    $rLip=Start-EchoSpeech $lipSession 'お疲れさま。少し休もうね。' -Force
+    $t0=Get-EchoMouthTrack $lipSession
+    Confirm-Voice ($t0 -and $t0.text -eq 'お疲れさま。少し休もうね。' -and $t0.startedMs -gt 0 -and !$t0.Contains('cues')) 'text mouthTrack without visemes'
+    $lipSession.VisemeQueue.Enqueue("$($rLip.UtteranceId)|0.050|0.120|o")
+    $lipSession.VisemeQueue.Enqueue("$($rLip.UtteranceId)|0.170|0.060|mbp")
+    $lipSession.VisemeQueue.Enqueue("$($rLip.UtteranceId)|0.230|0.140|a")
+    $null=Sync-EchoVoiceState $lipSession
+    $t1=Get-EchoMouthTrack $lipSession
+    Confirm-Voice ($t1.cues.Count -eq 3 -and $t1.cues[1].v -ceq 'mbp' -and $t1.cues[2].v -ceq 'a') 'SAPI viseme cues queued into mouthTrack'
+    $null=Stop-EchoSpeech $lipSession
+    Confirm-Voice ($null -eq (Get-EchoMouthTrack $lipSession) -and $lipSession.SystemVisemes.Count -eq 0) 'mouthTrack cleared on stop'
+} finally { Close-EchoVoiceSession $lipSession }
 
 'Echo Voice Core OK'

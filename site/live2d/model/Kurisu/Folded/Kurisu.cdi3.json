@@ -1,0 +1,368 @@
+{
+	"Version": 3,
+	"Parameters": [
+		{
+			"Id": "ParamBreath",
+			"GroupId": "",
+			"Name": "Breath"
+		},
+		{
+			"Id": "ParamBodyAngleX",
+			"GroupId": "",
+			"Name": "BodyAngleX"
+		},
+		{
+			"Id": "ParamBodyAngleY",
+			"GroupId": "",
+			"Name": "BodyAngleY"
+		},
+		{
+			"Id": "ParamEchoBow",
+			"GroupId": "",
+			"Name": "EchoBow"
+		},
+		{
+			"Id": "ParamBodyAngleZ",
+			"GroupId": "",
+			"Name": "BodyAngleZ"
+		},
+		{
+			"Id": "ParamAngleZ",
+			"GroupId": "",
+			"Name": "AngleZ"
+		},
+		{
+			"Id": "ParamAngleX",
+			"GroupId": "",
+			"Name": "AngleX"
+		},
+		{
+			"Id": "ParamAngleY",
+			"GroupId": "",
+			"Name": "AngleY"
+		},
+		{
+			"Id": "ParamMouthOpenY",
+			"GroupId": "",
+			"Name": "MouthOpenY"
+		},
+		{
+			"Id": "ParamMouthForm",
+			"GroupId": "",
+			"Name": "MouthForm"
+		},
+		{
+			"Id": "ParamPhysRibbon",
+			"GroupId": "",
+			"Name": "PhysRibbon"
+		},
+		{
+			"Id": "ParamEyeROpen",
+			"GroupId": "",
+			"Name": "EyeROpen"
+		},
+		{
+			"Id": "ParamEyeLOpen",
+			"GroupId": "",
+			"Name": "EyeLOpen"
+		},
+		{
+			"Id": "ParamEyeRSmile",
+			"GroupId": "",
+			"Name": "EyeRSmile"
+		},
+		{
+			"Id": "ParamEyeLSmile",
+			"GroupId": "",
+			"Name": "EyeLSmile"
+		},
+		{
+			"Id": "ParamBrowLAngle",
+			"GroupId": "",
+			"Name": "BrowLAngle"
+		},
+		{
+			"Id": "ParamBrowLY",
+			"GroupId": "",
+			"Name": "BrowLY"
+		},
+		{
+			"Id": "ParamBrowRAngle",
+			"GroupId": "",
+			"Name": "BrowRAngle"
+		},
+		{
+			"Id": "ParamBrowRY",
+			"GroupId": "",
+			"Name": "BrowRY"
+		},
+		{
+			"Id": "ParamPhysHairFront",
+			"GroupId": "",
+			"Name": "PhysHairFront"
+		},
+		{
+			"Id": "ParamPhysHairY",
+			"GroupId": "",
+			"Name": "PhysHairY"
+		},
+		{
+			"Id": "ParamEchoHair",
+			"GroupId": "",
+			"Name": "EchoHair"
+		},
+		{
+			"Id": "ParamPhysHairSideL",
+			"GroupId": "",
+			"Name": "PhysHairSideL"
+		},
+		{
+			"Id": "ParamPhysHairSideR",
+			"GroupId": "",
+			"Name": "PhysHairSideR"
+		},
+		{
+			"Id": "ParamCheek",
+			"GroupId": "",
+			"Name": "Cheek"
+		},
+		{
+			"Id": "ParamEyeBallX",
+			"GroupId": "",
+			"Name": "EyeBallX"
+		},
+		{
+			"Id": "ParamEyeBallY",
+			"GroupId": "",
+			"Name": "EyeBallY"
+		},
+		{
+			"Id": "ParamPhysEyeBounceL",
+			"GroupId": "",
+			"Name": "PhysEyeBounceL"
+		},
+		{
+			"Id": "ParamPhysEyeBounceR",
+			"GroupId": "",
+			"Name": "PhysEyeBounceR"
+		},
+		{
+			"Id": "ParamEchoJoinX",
+			"GroupId": "",
+			"Name": "EchoJoinX"
+		},
+		{
+			"Id": "ParamEchoJoinY",
+			"GroupId": "",
+			"Name": "EchoJoinY"
+		},
+		{
+			"Id": "ParamEchoGrip",
+			"GroupId": "",
+			"Name": "EchoGrip"
+		},
+		{
+			"Id": "ParamEchoFoldR",
+			"GroupId": "",
+			"Name": "EchoFoldR"
+		},
+		{
+			"Id": "ParamPhysSleeveR",
+			"GroupId": "",
+			"Name": "PhysSleeveR"
+		},
+		{
+			"Id": "ParamEchoFoldL",
+			"GroupId": "",
+			"Name": "EchoFoldL"
+		},
+		{
+			"Id": "ParamPhysSleeveL",
+			"GroupId": "",
+			"Name": "PhysSleeveL"
+		},
+		{
+			"Id": "ParamEchoHem",
+			"GroupId": "",
+			"Name": "EchoHem"
+		},
+		{
+			"Id": "ParamPhysSkirt",
+			"GroupId": "",
+			"Name": "PhysSkirt"
+		},
+		{
+			"Id": "ParamEchoSkirt",
+			"GroupId": "",
+			"Name": "EchoSkirt"
+		},
+		{
+			"Id": "ParamPhysSash",
+			"GroupId": "",
+			"Name": "PhysSash"
+		},
+		{
+			"Id": "ParamPhysHairBackL",
+			"GroupId": "",
+			"Name": "PhysHairBackL"
+		},
+		{
+			"Id": "ParamPhysHairBackR",
+			"GroupId": "",
+			"Name": "PhysHairBackR"
+		}
+	],
+	"ParameterGroups": [],
+	"Parts": [
+		{
+			"Id": "PartHead",
+			"Name": "头部"
+		},
+		{
+			"Id": "PartHairBack",
+			"Name": "后发"
+		},
+		{
+			"Id": "PartFace",
+			"Name": "面部"
+		},
+		{
+			"Id": "PartHairFront",
+			"Name": "前发"
+		},
+		{
+			"Id": "PartHeadAccessories",
+			"Name": "头部附件"
+		},
+		{
+			"Id": "PartExtra",
+			"Name": "附加物"
+		},
+		{
+			"Id": "PartBody",
+			"Name": "身体"
+		}
+	],
+	"Drawables": [
+		{
+			"Id": "ArtMeshMouth_Seal",
+			"Name": "Mouth_Seal"
+		},
+		{
+			"Id": "ArtMeshEye_Closed_L",
+			"Name": "Eye_Closed_L"
+		},
+		{
+			"Id": "ArtMeshEyelash_L",
+			"Name": "Eyelash_L"
+		},
+		{
+			"Id": "ArtMeshEye_Closed_R",
+			"Name": "Eye_Closed_R"
+		},
+		{
+			"Id": "ArtMeshEyelash_R",
+			"Name": "Eyelash_R"
+		},
+		{
+			"Id": "ArtMeshBrow_L",
+			"Name": "Brow_L"
+		},
+		{
+			"Id": "ArtMeshBrow_R",
+			"Name": "Brow_R"
+		},
+		{
+			"Id": "ArtMeshFrontHair_Bangs",
+			"Name": "FrontHair_Bangs"
+		},
+		{
+			"Id": "ArtMeshFrontHair_SideL",
+			"Name": "FrontHair_SideL"
+		},
+		{
+			"Id": "ArtMeshFrontHair_SideR",
+			"Name": "FrontHair_SideR"
+		},
+		{
+			"Id": "ArtMeshMouth_LipLine",
+			"Name": "Mouth_LipLine"
+		},
+		{
+			"Id": "ArtMeshMouth_Interior",
+			"Name": "Mouth_Interior"
+		},
+		{
+			"Id": "ArtMeshMouth_Mask",
+			"Name": "Mouth_Mask"
+		},
+		{
+			"Id": "ArtMeshCheek_Blush",
+			"Name": "Cheek_Blush"
+		},
+		{
+			"Id": "ArtMeshEye_Highlight_L",
+			"Name": "Eye_Highlight_L"
+		},
+		{
+			"Id": "ArtMeshEye_Highlight_R",
+			"Name": "Eye_Highlight_R"
+		},
+		{
+			"Id": "ArtMeshEye_Iris_L",
+			"Name": "Eye_Iris_L"
+		},
+		{
+			"Id": "ArtMeshEye_Iris_R",
+			"Name": "Eye_Iris_R"
+		},
+		{
+			"Id": "ArtMeshEye_Mask_L",
+			"Name": "Eye_Mask_L"
+		},
+		{
+			"Id": "ArtMeshEye_Mask_R",
+			"Name": "Eye_Mask_R"
+		},
+		{
+			"Id": "ArtMeshEye_Socket_L",
+			"Name": "Eye_Socket_L"
+		},
+		{
+			"Id": "ArtMeshEye_Socket_R",
+			"Name": "Eye_Socket_R"
+		},
+		{
+			"Id": "ArtMeshHead_Base",
+			"Name": "Head_Base"
+		},
+		{
+			"Id": "ArtMeshHandwear",
+			"Name": "Arms_Folded"
+		},
+		{
+			"Id": "ArtMeshCape_L",
+			"Name": "Cape_L"
+		},
+		{
+			"Id": "ArtMeshCape_R",
+			"Name": "Cape_R"
+		},
+		{
+			"Id": "ArtMeshSash_Front",
+			"Name": "Sash_Front"
+		},
+		{
+			"Id": "ArtMeshBody_Base",
+			"Name": "Body_Base"
+		},
+		{
+			"Id": "ArtMeshBackHair_L",
+			"Name": "BackHair_L"
+		},
+		{
+			"Id": "ArtMeshBackHair_R",
+			"Name": "BackHair_R"
+		}
+	]
+}

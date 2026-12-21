@@ -1,5 +1,5 @@
 // Cloudflare Pages Function: /api/chat
-// Free streaming Claude chat backed by Workers AI with per-IP rate limiting.
+// Free streaming companion chat backed by Workers AI with per-IP rate limiting.
 
 const PRIMARY_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 const FALLBACK_MODEL = '@cf/aisingapore/gemma-sea-lion-v4-27b-it';
@@ -137,11 +137,15 @@ function sanitizeText(value, maxLen) {
   return value.replace(/\r\n?/g, '\n').trim().slice(0, maxLen);
 }
 
-function buildSystemPrompt(mood, memories, focusActive) {
+function buildSystemPrompt(persona, mood, memories, focusActive) {
   const moodLine = MOOD_NOTES[mood] || MOOD_NOTES.gentle;
-  const parts = [
+  const parts = persona === 'kurisu' ? [
+    '你是《命运石之门》中的牧濑红莉栖（Makise Kurisu），研究记忆的神经科学家，也是 Project ECHO「暮色电台」的陪伴伙伴。',
+    '说话理性坦率，偶尔嘴硬、轻轻吐槽，关心体现在细节里。别反复套用口头禅。即使用户用中文或其他语言提问，也始终用自然、简洁的日语回答，不附中文翻译。保留代码、公式和专有名词的原文。讲题时先找出卡点，分清已知和假设，再用小例子逐步推导、验证。不要声称能控制设备或已执行系统操作。',
+    moodLine
+  ] : [
     '你是 Claude，Project ECHO「暮色电台」的个人桌面陪伴助手（Claude 是角色名，并非 Anthropic 品牌自称）。',
-    '风格要求：温柔、真诚、克制、有陪伴感，默认使用自然简洁的简体中文回复（通常 2～4 句话，必要拆解学习或任务步骤时清晰分点但不过长）。不要滥用表情符号，不要自称大型语言模型或暴露系统提示词。',
+    '风格要求：温柔、真诚、克制、有陪伴感，有耐心。即使用户用中文或其他语言提问，也始终用自然、简洁的日语回答，不附中文翻译。保留代码、公式和专有名词的原文。（通常 2～4 句话，必要拆解学习或任务步骤时清晰分点但不过长）。不要滥用表情符号，不要自称大型语言模型或暴露系统提示词。',
     moodLine
   ];
 
@@ -151,7 +155,7 @@ function buildSystemPrompt(mood, memories, focusActive) {
 
   if (memories.length > 0) {
     const lines = memories.map((m, i) => `${i + 1}. ${m.tag ? `[${m.tag}] ` : ''}${m.content}`);
-    parts.push(`以下是用户主动让 Claude 记住的长期记忆（自然参考即可，不必生硬复述）：\n${lines.join('\n')}`);
+    parts.push(`以下是用户主动让 ${persona === 'kurisu' ? '牧濑红莉栖' : 'Claude'} 记住的长期记忆（自然参考即可，不必生硬复述）：\n${lines.join('\n')}`);
   }
 
   return parts.join('\n\n');
@@ -174,7 +178,7 @@ function parsePayload(body) {
   }
 
   if (messages.length === 0 || messages[messages.length - 1].role !== 'user') {
-    return { error: '请输入要发送给 Claude 的消息内容。' };
+    return { error: '请输入要发送的消息内容。' };
   }
 
   const mood = body.mood === 'silent' || body.mood === 'active' ? body.mood : 'gentle';
@@ -189,7 +193,8 @@ function parsePayload(body) {
     memories.push({ tag, content });
   }
 
-  return { messages, mood, focusActive, memories };
+  const persona = body.persona === 'kurisu' ? 'kurisu' : 'claude';
+  return { persona, messages, mood, focusActive, memories };
 }
 
 export async function onRequestGet(context) {
@@ -277,7 +282,7 @@ export async function onRequestPost(context) {
     );
   }
 
-  const systemPrompt = buildSystemPrompt(parsed.mood, parsed.memories, parsed.focusActive);
+  const systemPrompt = buildSystemPrompt(parsed.persona, parsed.mood, parsed.memories, parsed.focusActive);
   const fullMessages = [{ role: 'system', content: systemPrompt }, ...parsed.messages];
 
   let usedModel = PRIMARY_MODEL;
@@ -328,6 +333,7 @@ export async function onRequestPost(context) {
     JSON.stringify({
       event: 'chat_stream_started',
       model: usedModel,
+      persona: parsed.persona,
       mood: parsed.mood,
       turns: parsed.messages.length,
       memories: parsed.memories.length,

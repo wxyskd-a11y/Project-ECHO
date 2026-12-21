@@ -87,19 +87,19 @@ function Get-EchoProactiveCheckIn($Proactive,$PlanStore,$Persona,[datetime]$Now=
     $period=if ($hr -lt 5) {'深夜'} elseif ($hr -lt 11) {'上午'} elseif ($hr -lt 14) {'中午'} elseif ($hr -lt 18) {'下午'} else {'傍晚'}
 
     if ($nextPending) {
-        $when=if ($nextPending.Time) {"$($nextPending.Time) 的"} else {'今天计划里的'}
-        $localText="${period}好，休息得怎么样？${when}「$($nextPending.Title)」还在等你，准备好了可以点「计划」直接开一段 $($nextPending.Minutes) 分钟专注。"
+        $when=if ($nextPending.Time) {"$($nextPending.Time)からの"} else {'今日の'}
+        $localText="少し休めた？　$($when)「$($nextPending.Title)」、準備ができたら「计划」から$($nextPending.Minutes)分だけ集中してみよう。"
         $apiPrompt="现在是 $($Now.ToString('HH:mm'))（$period），用户有一段时间没有说话了。请以 $($Persona.name) 的口吻发一句简短温和的主动关心（不超过 2 句），顺带轻声提醒今天未完成的计划「$($nextPending.Title)」（预计 $($nextPending.Minutes) 分钟），不要催促或说教。"
     } elseif ($today.Count -gt 0 -and $doneCount -eq $today.Count) {
-        $localText="今天的 $doneCount 项计划已经全部完成啦。现在可以安心放松一会儿，想聊点什么随时叫我。"
+        $localText="今日の予定は$doneCount 件、全部終わったね。お疲れさま。ゆっくり休んでね。"
         $apiPrompt="现在是 $($Now.ToString('HH:mm'))（$period），用户今天安排的 $doneCount 项计划已全部完成。请以 $($Persona.name) 的口吻发一句轻松温暖的问候（不超过 2 句）。"
     } else {
         $localText=switch ($period) {
-            '深夜' {'夜深了，如果还在忙，记得喝口水、活动下肩膀；准备收工的话我可以陪你总结一下今天。'}
-            '上午' {'上午好。今天想先攻克哪一件小事？输入「安排 10:30 …」我帮你记进计划表。'}
-            '中午' {'中午啦，记得好好吃顿饭、让眼睛离开屏幕休息几分钟。'}
-            '下午' {'下午容易犯困，要不要伸个懒腰，或者一起开一段 25 分钟轻专注？'}
-            default {'傍晚的光线很适合收尾。今天过得怎么样，想聊聊还是安排个小任务？'}
+            '深夜' {'もう夜も遅いね。ひと息ついて、肩を回してみたら？'}
+            '上午' {'おはよう。今日は何から始めようか。'}
+            '中午' {'お昼だね。ご飯を食べて、少し目を休めよう。'}
+            '下午' {'ちょっと伸びをして、25分だけ集中してみる？'}
+            default {'今日も一日お疲れさま。少し話そうか。'}
         }
         $apiPrompt="现在是 $($Now.ToString('HH:mm'))（$period），请以 $($Persona.name) 的口吻向用户发一句自然、简洁、不打扰的主动陪伴问候（不超过 2 句）。"
     }
@@ -120,7 +120,7 @@ function Step-EchoProactiveEngine($Proactive,$PlanStore,$CompanionState,[datetim
     if ($due.Count -gt 0) {
         $item=$due[0]
         $Proactive.LastProactiveAt=$Now
-        $localText="到点啦（$($item.Time)）：计划「$($item.Title)」（预计 $($item.Minutes) 分钟）。准备好了就点击顶部「计划」直接开始专注吧。"
+        $localText="$($item.Time)だね。「$($item.Title)」の時間だよ。予定は$($item.Minutes)分だよ。"
         $apiPrompt="现在是 $($item.Time)，用户预定的计划「$($item.Title)」（预计 $($item.Minutes) 分钟）到点了。请以 $($CompanionState.Persona.name) 的口吻发一句简短温和的到点提醒（不超过 2 句），鼓励用户开始。"
         return [pscustomobject]@{
             Kind='plan_due'

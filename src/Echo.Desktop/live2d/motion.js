@@ -9,8 +9,11 @@
     return x * x * (3 - 2 * x);
   }
 
+  // Default lengths and contact point for the supplied arm atlas (body units).
+  const atlasArm = { upper: 251, lower: 211, x: 84, y: 156, minAngle: 56, palmAngle: 2.65 };
+
   // Angles measured from the downward vertical. Clamp unreachable targets before acos.
-  function solve(x, y, bend, upper = 251, lower = 211) {
+  function solve(x, y, bend, upper = atlasArm.upper, lower = atlasArm.lower) {
     const radius = clamp(Math.hypot(x, y), Math.abs(upper - lower) + 1, upper + lower - 0.5);
     const alpha = Math.atan2(x, y);
     const offset = (len, other) => Math.acos(clamp(
@@ -19,7 +22,7 @@
   }
 
   const durations = { wave: 2.7, tuck: 2.5, heart: 2.3, stretch: 3.6, fold: 3, think: 3 };
-  function pose(name, side, t) {
+  function pose(name, side, t, heart = atlasArm) {
     // Viewer left is the greeting arm. Mirror the other arm about the body axis.
     // Stagger the wrists below the belt so the near hand rests on the other.
     const left = side === 1;
@@ -42,8 +45,15 @@
       p = solve(83, 28, 1, 223, 230);
       p.wrist = 2.94 - p.b;
     } else if (name === 'heart' && side === -1) {
-      p = solve(84, 156, 1);
-      p.wrist = 2.65 - p.b;
+      // Positive bend keeps the elbow outside the wrist on the downward
+      // branch. Push close targets along the same ray to open the inner angle.
+      const { upper, lower, x, y, minAngle, palmAngle } = heart;
+      const radius = Math.hypot(x, y);
+      const minRadius = Math.hypot(upper - lower,
+        2 * Math.sqrt(upper * lower) * Math.sin(minAngle * Math.PI / 360));
+      const scale = radius ? Math.max(1, minRadius / radius) : 1;
+      p = solve(x * scale, radius ? y * scale : minRadius, 1, upper, lower);
+      p.wrist = palmAngle - p.b;
     } else if (name === 'stretch') {
       // Open the chest and extend the arms within the portrait viewport.
       p = solve(-232, 346, -1);
@@ -56,6 +66,12 @@
   class Motion {
     constructor(config = {}) {
       const gain = k => Number.isFinite(config[k]) ? clamp(config[k], 0, 1.5) : 1;
+      this.heart = { ...atlasArm };
+      for (const k of Object.keys(atlasArm)) {
+        const v = config.heart?.[k];
+        if (Number.isFinite(v) && (k === 'upper' || k === 'lower' ? v > 1 :
+          k === 'minAngle' ? v > 0 && v < 180 : true)) this.heart[k] = v;
+      }
       this.turn = gain('turn');
       this.sway = gain('sway');
       this.follow = clamp(gain('follow'), 0.5, 1.5);
@@ -91,7 +107,7 @@
         name === 'rest' ? (-0.046 + 0.023 * Math.sin(t * 0.73)) * energy : 0;
       this.tilt = reduced ? 0 : mix(this.tilt, tilt, 1 - Math.exp(-dt * 5));
       for (const arm of this.arms) {
-        const target = pose(name, arm.side, this.age);
+        const target = pose(name, arm.side, this.age, this.heart);
         if (target.resting) {
           // Counter-rotate both elbows with one breathing cycle to keep hands in contact.
           const breath = energy * 0.013 * Math.sin(t * 1.32);

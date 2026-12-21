@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
-require('../src/Echo.Desktop/live2d/claude-original.js');
+require(process.argv.includes('--web') ? '../site/live2d/claude-original.js' : '../src/Echo.Desktop/live2d/claude-original.js');
 const { bind, actions } = globalThis.EchoOriginal;
 
 // Parameters of the single ArtMesh model. No replacement hand or face layers.
@@ -185,7 +185,7 @@ console.log('Echo folded hands OK');
 // native solver, so record its writes separately from the animation pass.
 const richPhysics = ['HairFront','HairSideL','HairSideR','HairBackL','HairBackR','HairY',
   'Ribbon','Sash','Skirt','SleeveR','SleeveL','EyeBounceL','EyeBounceR'].map(k => 'Phys' + k);
-function richStage(fps, folded) {
+function richStage(fps, folded, persona) {
   let time = 0, state = {}, native = false;
   const events = {}, values = {}, overrides = {};
   const expected = {...limits, AngleZ:15, BodyAngleY:10, BodyAngleZ:10, EchoBow:1, EchoSkirt:1,
@@ -193,6 +193,7 @@ function richStage(fps, folded) {
     BrowLY:1, BrowRY:1, BrowLAngle:1, BrowRAngle:1};
   const joints = folded ? ['JoinX','JoinY','Grip','FoldR','FoldL'] :
     ['Rest','Clavicle','UpperArm','Elbow','Reach','Wrist','Sleeve','Hand'].flatMap(k => [k+'R',k+'L']).concat('HandOpenR');
+  if (persona === 'kurisu' && !folded) joints.push('ContactR', 'ContactL', 'ChestR', 'DrapeR');
   for (const joint of joints) expected['Echo' + joint] = 1;
   const internalModel = {
     on(event, fn) { events[event] = fn; },
@@ -209,7 +210,7 @@ function richStage(fps, folded) {
       values[key] = value;
     }}
   };
-  const driver = bind({internalModel}, {folded, arms:!folded, rich:true}, () => state, () => time);
+  const driver = bind({internalModel}, {persona, folded, arms:!folded, rich:true}, () => state, () => time);
   function advance(seconds, test) {
     for (let i = 0; i < Math.round(seconds * fps); i++) {
       time += 1000 / fps;
@@ -324,6 +325,7 @@ for (const folded of [false, true]) for (const fps of [24, 30, 60, 120]) {
   for (const emo of emotions) {
     set({emotion: emo});
     advance(0.8, rest);
+    if (emo === 'angry') assert.ok(v.EyeLOpen <= .88 && v.EyeROpen <= .88);
     if (emo === 'happy') assert.ok(v.EyeLSmile > 0.5 && v.MouthForm > 0.5 && v.Cheek > 0.35);
     if (emo === 'shy') assert.ok(v.Cheek > 0.6 && v.BrowLAngle > 0.25);
     if (emo === 'surprised') assert.ok(v.BrowLY > 0.5 && v.MouthOpenY > 0.35 && v.MouthForm < -0.3);
@@ -376,6 +378,7 @@ for (const folded of [false, true]) for (const fps of [24, 30, 60, 120]) {
     assert.equal(driver.action, 'wave');
     assert.ok(v.EchoUpperArmR > 0.45 && v.EchoElbowR > 0.75 && v.EchoRestR < 0.15 && v.EchoRestL > 0.99 && v.EchoHandOpenR === 0);
     advance(0.95, x => waveFrames.push({...x})); // t = 1.90s
+    assert.ok(waveFrames.every(x => x.EchoUpperArmR < .60 && x.EchoReachR < .20), 'compact wave');
     const wavePlateau = waveFrames.slice(Math.round(0.45 * fps));
     const span = key => Math.max(...wavePlateau.map(x => x[key])) - Math.min(...wavePlateau.map(x => x[key]));
     assert.ok(span('EchoElbowR') > 0.08, 'wave forearm sway');
@@ -508,3 +511,412 @@ for (const fps of [30, 60]) {
   hanging(rm.values);
 }
 console.log('Echo Phase 2B emotions, petting affection, wave/heart/joy/shy, crossfade hydrate and stance transitions OK');
+
+// Both hosts use the same stance-specific face despite their different idle labels.
+for (const fps of [24, 60, 120]) {
+  for (const emotion of ['', 'smile']) {
+    const pose = richStage(fps, true, 'kurisu');
+    pose.set({emotion});
+    pose.advance(.45);
+    const v = pose.values;
+    assert.ok(v.EyeBallX > .45 && v.EyeROpen < v.EyeLOpen && v.MouthForm < -.15);
+    pose.driver.setPointer(-.7, 0);
+    pose.advance(.42);
+    assert.ok(v.EyeBallX < -.3, 'pointer overrides folded glance');
+    pose.set({emotion:'happy'});
+    pose.advance(.36);
+    assert.ok(v.MouthForm > .65 && v.EyeLSmile > .7);
+  }
+  const {driver, values:v, advance, set} = richStage(fps, false, 'kurisu');
+  assert.ok(v.MouthForm > .5 && v.MouthOpenY === 0);
+  driver.play('wave');
+  advance(.4);
+  assert.ok(v.EchoElbowR > v.EchoUpperArmR + .14, 'elbow bends before the palm swings out');
+  advance(.53);
+  const frames = [];
+  advance(.75, p => frames.push({...p}));
+  const span = key => Math.max(...frames.map(x=>x[key])) - Math.min(...frames.map(x=>x[key]));
+  assert.ok(span('EchoWristR') > .7 && span('EchoUpperArmR') < .05);
+  advance(1.62);
+  hanging(v);
+  driver.play('offerL');
+  advance(1);
+  assert.ok(v.EchoElbowL > .57 && v.EchoElbowL < .68 && v.EchoUpperArmL < .3);
+  set({reducedMotion:true});
+  advance(.1);
+  hanging(v);
+}
+console.log('Kurisu stance faces, wrist-led wave and low offer OK');
+
+// Expression beats should resolve into a stable, repeatable hold even if
+// the host resends the same emotion or hands off to the other stance.
+for (const fps of [24, 60, 120]) for (const folded of [false, true]) {
+  const stage = richStage(fps, folded, 'kurisu');
+  const { values: v, set, advance } = stage;
+  set({ emotion: 'happy', emotionPinned: true });
+  advance(.64);
+  assert.ok(v.EyeLOpen < .08 && v.EyeROpen < .08 && v.MouthOpenY < .03, 'closed-eye smile');
+  set({ emotion: 'happy', emotionPinned: true });
+  advance(.69);
+  assert.ok(v.EyeLOpen > .5 && v.MouthForm > .65, 'smile settles without replaying');
+  set({ emotion: 'shy' });
+  advance(.27);
+  assert.ok(v.EyeBallX < -.6 && v.MouthOpenY > .07, 'shy intake of breath');
+  advance(.52);
+  assert.ok(v.MouthOpenY < .03 && v.MouthForm < 0 && v.Cheek > .54, 'shy lip press');
+  set({ emotion: 'surprised' });
+  advance(.24);
+  const peak = v.MouthOpenY;
+  advance(.65);
+  assert.ok(peak > v.MouthOpenY + .06 && v.MouthForm < -.74, 'rounded surprise relaxes');
+  set({ emotion: 'happy', speaking: true });
+  let high = 0, low = 1;
+  advance(2.86, p => { high = Math.max(high, p.MouthOpenY); low = Math.min(low, p.MouthOpenY); });
+  assert.ok(high > .65 && low < .03, 'speech opens and closes over a held smile');
+}
+console.log('Kurisu expression timing and speech OK');
+
+// The caption follows the evaluated action even if the host requests a
+// different action in the same frame, or reduced motion interrupts playback.
+for (const fps of [24, 60, 120]) {
+  const { driver, values, advance, set } = richStage(fps, false, 'kurisu');
+  const rig = globalThis.EchoOriginal.solveChest();
+  assert.equal(driver.actionLabel, '自然垂手');
+  driver.play('heart');
+  assert.equal(driver.actionLabel, '自然垂手');
+  let curl = values.EchoHandR, aperture = values.EchoHandOpenR;
+  let openingFrames = 0, closingFrames = 0;
+  const checkFingers = v => {
+    const step = v.EchoHandOpenR - aperture;
+    assert.ok(Math.abs(step) * fps < 3, 'finger opening jumped');
+    assert.ok(Math.abs(curl - v.EchoHandR) * fps < 5, 'finger curl jumped');
+    if (aperture > .1 && aperture < .9) {
+      if (step > 0) openingFrames++;
+      if (step < 0) closingFrames++;
+    }
+    aperture = v.EchoHandOpenR;
+    curl = v.EchoHandR;
+  };
+  advance(1, v => {
+    checkFingers(v);
+    assert.equal(driver.action, 'heart');
+    assert.equal(driver.actionLabel, '扶胸');
+    assert.equal(v.EchoContactR, 0);
+    if (v.EchoHandOpenR > .05) assert.ok(v.EchoElbowR < 0);
+    assert.ok(180 + v.EchoElbowR * (rig.bend + rig.reachBend * Math.max(0, v.EchoReachR)) >= 60 - 1e-6);
+  });
+  // At chest contact the shoulder must actually drive the upper sleeve.
+  // A barely nonzero channel used to leave the arm hanging vertically.
+  advance(.33, v => {
+    checkFingers(v);
+    assert.ok(v.EchoHandR > 0, 'release the fingers at the sternum');
+    const turn = v.EchoUpperArmR * rig.shoulderSweep;
+    const angle = 180 + v.EchoElbowR * (rig.bend + rig.reachBend * v.EchoReachR);
+    assert.ok(turn > 15 && turn < 32, 'outward shoulder rotation in degrees: ' + turn);
+    assert.ok(angle >= 60 - 1e-6 && angle < 85, 'chest elbow angle in degrees: ' + angle);
+    assert.ok(v.EchoChestR > .98 && v.EchoHandOpenR > .98);
+  });
+  advance(2, checkFingers);
+  assert.ok(Math.min(openingFrames, closingFrames) >= fps * .3, 'fingers should open and close gradually');
+  assert.ok(aperture < .001, 'relax the fingers on return');
+  assert.ok(values.EchoChestR < .001);
+  assert.equal(driver.actionLabel, '自然垂手');
+  driver.play('heart');
+  advance(.8);
+  driver.play('wave');
+  advance(1 / fps);
+  assert.equal(driver.actionLabel, '挥手');
+  advance(.9);
+  const raised = values.EchoElbowR;
+  driver.play('heart');
+  advance(1 / fps);
+  assert.ok(raised > .8 && values.EchoElbowR > .6, 'no elbow snap from wave to heart');
+  set({reducedMotion: true});
+  driver.play('heart');
+  advance(1 / fps);
+  assert.equal(driver.actionLabel, '自然垂手');
+  const folded = richStage(fps, true, 'kurisu');
+  folded.driver.play('heart');
+  folded.advance(.2);
+  assert.equal(folded.driver.actionLabel, '抱臂侧目');
+}
+{
+  const { solveChest } = globalThis.EchoOriginal;
+  const arm = solveChest();
+  const wider = solveChest({ target: [arm.target[0] - 30, arm.target[1]] });
+  const longer = solveChest({ wristPivot: [arm.wristPivot[0], arm.wristPivot[1] + 40] });
+  assert.ok(wider.upper > arm.upper && longer.upper > arm.upper, 'IK follows the wrist goal and link lengths');
+}
+console.log('Kurisu heart elbow angle, shoulder rotation and action label OK');
+
+// Allow Cubism Core to initialize before sampling the shipped model.
+const checkSleeve = require('./KurisuSleeve.js');
+setImmediate(() => checkSleeve(richStage(60, false, 'kurisu')));
+
+// A swap is driven by model time. In particular the first frame of the
+// released arms is already bent, and the two elbows do not move as a mirror.
+async function checkKurisuSwap(fps) {
+  const relaxed = richStage(fps, false, 'kurisu');
+  const folded = richStage(fps, true, 'kurisu');
+  folded.set({emotion:'smile', emotionPinned:true});
+  folded.advance(.5);
+  assert.ok(folded.values.MouthForm > .6, 'explicit smile overrides the idle side glance');
+  folded.set({emotion:'shy'});
+  folded.advance(.6);
+  assert.ok(folded.values.Cheek > .55 && folded.values.EyeBallX < -.5 && folded.values.EyeBallY < -.2);
+  folded.set({emotion:'angry'});
+  folded.advance(.6);
+  assert.ok(folded.values.BrowLY > folded.values.BrowRY && folded.values.MouthForm < -.42);
+  const release = folded.driver.prepareSwap(true);
+  folded.advance(.3);
+  assert.ok(!folded.driver.preparing && Math.abs(folded.values.EchoJoinY + folded.values.Breath * 6 / 92) < .001);
+  await release;
+  relaxed.driver.hydrate(folded.driver.snapshot());
+  relaxed.set({emotion:'angry'});
+  relaxed.driver.beginTransition('unfold-in', {prepose:true, duration:.64});
+  relaxed.advance(1/fps);
+  assert.ok(relaxed.values.EchoElbowL < -.75 && relaxed.values.EchoElbowR < -.55);
+  assert.equal(relaxed.values.EchoContactL, 1);
+  assert.equal(relaxed.values.EchoContactR, 1);
+  assert.ok(Math.abs(relaxed.values.MouthForm - folded.values.MouthForm) < .01);
+  relaxed.advance(1.15);
+  hanging(relaxed.values);
+  const gather = relaxed.driver.prepareSwap(false);
+  relaxed.advance(.32);
+  assert.ok(relaxed.driver.preparing);
+  assert.ok(relaxed.values.EchoElbowL < relaxed.values.EchoElbowR - .07);
+  const crossing = [];
+  relaxed.advance(.52, v => crossing.push([v.EchoContactL,v.EchoContactR]));
+  assert.ok(crossing.some(([l,r]) => l > r && l < 1), 'far wrist turns first');
+  assert.deepEqual(crossing.at(-1), [1,1]);
+  for (const side of [0, 1]) {
+    const path = crossing.map(pair => pair[side]);
+    assert.ok(path.filter(q => q > 0 && q < 1).length >= Math.floor(fps * .15));
+    assert.ok(path.every((q,i) => !i || q >= path[i-1]), 'no recoil before contact');
+  }
+  const seated = richStage(fps, true, 'kurisu');
+  seated.driver.hydrate(relaxed.driver.snapshot());
+  seated.driver.beginTransition('fold-in', {prepose:true, duration:.32});
+  seated.advance(1/fps);
+  for (const key of ['EchoJoinX','EchoJoinY','EchoFoldL','EchoFoldR','EchoGrip']) {
+    assert.ok(Math.abs(seated.values[key] + (key === 'EchoJoinY' ? seated.values.Breath * 6 / 92 : 0)) < .02, 'seated at handoff: ' + key);
+  }
+  assert.ok(!relaxed.driver.preparing && relaxed.values.EchoElbowL < -.74);
+  assert.ok(relaxed.values.EchoReachR < .62 && relaxed.values.EchoReachL < .53);
+  assert.ok(Math.abs(relaxed.values.EchoWristR) < .26 && Math.abs(relaxed.values.EchoWristL) < .26);
+  await gather;
+  for (const reduced of [false,true]) {
+    const pending = relaxed.driver.prepareSwap(false);
+    relaxed.advance(.19);
+    if (reduced) relaxed.set({reducedMotion:true});
+    else relaxed.driver.cancelSwap();
+    relaxed.advance(.95);
+    assert.ok(!relaxed.driver.preparing);
+    hanging(relaxed.values);
+    assert.equal(relaxed.values.EchoContactL + relaxed.values.EchoContactR, 0);
+    await pending;
+  }
+  relaxed.set({reducedMotion:true, emotion:'shy', emotionPinned:true});
+  relaxed.advance(1/fps);
+  const still = {...relaxed.values};
+  assert.ok(still.Cheek > .55 && still.EyeBallX < -.5);
+  relaxed.advance(.5);
+  assert.deepEqual(relaxed.values, still);
+}
+Promise.all([24,30,60,120].map(checkKurisuSwap)).then(() =>
+  console.log('Kurisu expressions, contact poses and interrupted swaps OK'));
+
+const { kurisuReaction } = globalThis.EchoOriginal;
+for (const [user, reply, expected] of [
+  ['助手、手伝って。', '', 'angry'],
+  ['紅莉栖、かわいいね。', '', 'shy'],
+  ['今日は疲れた。', '', 'sad'],
+  ['実験、成功したよ！', '', 'happy'],
+  ['実験が成功しなかった', '', 'focus'],
+  ['うん', '無理しないで。', 'sad'],
+  ['助手，帮个忙？', '先说说看。', 'angry'],
+  ['你好', '别叫我助手。', 'smile'],
+  ['红莉栖，你真可爱。', '', 'shy'],
+  ['今天心情不好', '你已经完成很多了', 'sad'],
+  ['实验还没成功', '加油，恭喜！', 'focus'],
+  ['我没完成', '恭喜', 'focus'],
+  ['帮我分析代码', '', 'focus'],
+  ['实验成功了！', '', 'happy'],
+  ['之前失败了，不过这次成功了！', '', 'happy'],
+  ['以为成功了，但还是报错', '', 'focus'],
+  ['嗯', '没想到……', 'surprised'],
+  ['`成功了`', '', ''],
+  ['嗯', '', '']
+]) assert.equal(kurisuReaction(user, reply).emotion, expected, user);
+
+for (const folded of [true, false]) {
+  const rig = richStage(60, folded, 'kurisu');
+  const turn = { id: 1, user: '今天好累', done: false };
+  rig.set({chatTurn:turn, thinking:true});
+  rig.advance(.35);
+  assert.equal(rig.driver.action, 'think');
+  const chatTurn = {...turn, done:true, reply:'先歇一会儿吧。'};
+  rig.set({chatTurn, speechPending:true});
+  rig.advance(6);
+  assert.equal(rig.driver.action, 'rest');
+  rig.set({chatTurn, speaking:true});
+  rig.advance(6);
+  assert.equal(rig.driver.action, 'speak');
+  rig.set({chatTurn});
+  rig.advance(.6);
+  assert.equal(rig.driver.action, folded ? 'nod' : 'heart');
+  assert.equal(rig.driver.snapshot().expressionKey, 'sad');
+  rig.advance(2.5);
+  rig.set({chatTurn:{...chatTurn}});
+  rig.advance(.3);
+  assert.equal(rig.driver.action, 'rest');
+  const next = richStage(60, !folded, 'kurisu');
+  next.driver.hydrate(rig.driver.snapshot());
+  next.set({chatTurn});
+  next.advance(.3);
+  assert.equal(next.driver.action, 'rest');
+  rig.advance(2);
+  assert.equal(rig.driver.snapshot().expressionKey, '');
+  rig.set({chatTurn:{id:2, user:'你真可爱', done:true}});
+  rig.advance(.65);
+  assert.equal(rig.driver.action, 'shy');
+  assert.ok(rig.values.Cheek > .5);
+  rig.set({chatTurn:{id:3, user:'红莉栖真可爱', done:true}});
+  rig.advance(.35);
+  assert.equal(rig.driver.action, 'rest');
+  assert.equal(rig.driver.snapshot().expressionKey, 'shy');
+  rig.set({chatTurn:null});
+  rig.advance(.25);
+  assert.equal(rig.driver.action, 'rest');
+  for (const guard of [{emotionPinned:true,emotion:'happy'}, {mode:'silent'}, {reducedMotion:true}, {mood:'focus'}]) {
+    rig.set({chatTurn, ...guard});
+    rig.advance(.2);
+    assert.equal(rig.driver.action, guard.mood || 'rest');
+    if (guard.emotionPinned) assert.equal(rig.driver.snapshot().expressionKey, 'happy');
+    rig.set({chatTurn});
+    rig.advance(.1);
+    assert.equal(rig.driver.action, 'rest');
+    rig.set({});
+    rig.advance(.1);
+  }
+}
+console.log('Kurisu chat, speech, manual overrides and stance continuity OK');
+
+for (const folded of [true,false]) {
+  const rig = richStage(60, folded, 'claude');
+  rig.set({emotion:'smile'});
+  rig.advance(.5);
+  assert.ok(rig.values.MouthOpenY < .01 && rig.values.MouthForm > .3);
+  const levels = Array.from({length:40}, (_,i) => i < 10 || i >= 24 ? 0 : 3600);
+  rig.set({speaking:true, emotion:'smile', mouthTrack:{levels}});
+  rig.advance(.21);
+  assert.ok(rig.values.MouthOpenY < .01, 'silent lead');
+  rig.advance(.22);
+  assert.ok(rig.values.MouthOpenY > .5 && rig.values.MouthOpenY < .7, 'voiced');
+  rig.advance(.42);
+  assert.ok(rig.values.MouthOpenY < .01, 'pause within a spoken line');
+  rig.advance(.65);
+  assert.ok(rig.values.MouthOpenY < .01, 'no loop after the last sample');
+}
+
+// Japanese per-phoneme lip-sync: kanji readings, 5 vowels, bilabials, sokuon, WAV island alignment, SAPI cues, and Web Speech anchors.
+{
+  const { japanesePhonemes, buildMouthTimeline } = globalThis.EchoOriginal;
+  const ph = japanesePhonemes('お疲れさま。少し休もうね。');
+  const vs = ph.map(p => p.v);
+  assert.ok(vs.includes('a') && vs.includes('i') && vs.includes('u') && vs.includes('e') && vs.includes('o'), 'all 5 Japanese vowels');
+  assert.ok(vs.filter(v => v === 'mbp').length >= 2, 'bilabial closures in さま and 休もう');
+  assert.ok(vs.includes('p2'), 'sentence pause preserved');
+  const phSokuon = japanesePhonemes('助手じゃないってば！');
+  assert.ok(phSokuon.some(p => p.v === 'q') && phSokuon.some(p => p.v === 'mbp'), 'sokuon and bilabial in 助手じゃないってば');
+
+  for (const persona of ['claude', 'kurisu']) {
+    const rig = richStage(60, false, persona);
+    // Timed phoneme cues (SAPI / explicit viseme timeline) test distinct a/i/u/e/o + crisp mbp closure even under smile.
+    const cues = [
+      { t: 0.00, d: 0.14, v: 'sil' },
+      { t: 0.14, d: 0.24, v: 'a' },
+      { t: 0.38, d: 0.10, v: 'mbp' },
+      { t: 0.48, d: 0.24, v: 'i' },
+      { t: 0.72, d: 0.26, v: 'u' },
+      { t: 0.98, d: 0.24, v: 'e' },
+      { t: 1.22, d: 0.26, v: 'o' },
+      { t: 1.48, d: 0.20, v: 'sil' }
+    ];
+    const samples = {};
+    rig.set({ speaking: true, emotion: 'smile', mouthTrack: { cues } });
+    const sampleAt = (targetT, key) => {
+      rig.advance(targetT);
+      samples[key] = { open: rig.values.MouthOpenY, form: rig.values.MouthForm };
+    };
+    sampleAt(0.10, 'lead');
+    sampleAt(0.18, 'a');
+    sampleAt(0.18, 'mbp');
+    sampleAt(0.16, 'i');
+    sampleAt(0.24, 'u');
+    sampleAt(0.26, 'e');
+    sampleAt(0.24, 'o');
+    sampleAt(0.26, 'end');
+    assert.ok(samples.lead.open < .02, persona + ' silent lead closed');
+    assert.ok(samples.a.open > .55, persona + ' /a/ opens wide: ' + samples.a.open);
+    assert.ok(samples.mbp.open < .06, persona + ' bilabial /mbp/ closes crisply: ' + samples.mbp.open);
+    assert.ok(samples.i.form > .55 && samples.i.open < samples.a.open, persona + ' /i/ spreads wide and compact');
+    assert.ok(samples.u.form < -.45 && samples.u.open < samples.a.open, persona + ' /u/ purses rounded even under smile: ' + samples.u.form);
+    assert.ok(samples.e.form > .3 && samples.e.open > samples.i.open, persona + ' /e/ medium spread');
+    assert.ok(samples.o.form < -.3 && samples.o.open > samples.u.open, persona + ' /o/ tall rounded: ' + samples.o.form);
+    assert.ok(samples.end.open < .02, persona + ' sentence end closes cleanly');
+
+    // Real WAV energy-island alignment: two voiced islands separated by silence map two Japanese clauses cleanly.
+    const levels = Array.from({ length: 80 }, (_, idx) => {
+      if (idx >= 6 && idx < 28) return 5200;
+      if (idx >= 42 && idx < 68) return 5400;
+      return 0;
+    });
+    const alignedTrack = { text: 'お疲れさま。少し休もうね。', levels };
+    const tl = buildMouthTimeline(alignedTrack);
+    assert.equal(tl.mode, 'aligned');
+    assert.ok(tl.segments.every(seg => seg.t1 <= 0.72 || seg.t0 >= 1.04), persona + ' no phoneme scheduled in silence gap');
+    const rig2 = richStage(60, true, persona);
+    rig2.set({ speaking: true, emotion: 'smile', mouthTrack: alignedTrack });
+    rig2.advance(0.10);
+    assert.ok(rig2.values.MouthOpenY < .02, persona + ' aligned lead silence');
+    rig2.advance(0.25);
+    assert.ok(rig2.values.MouthOpenY > .12, persona + ' aligned clause 1 voiced');
+    rig2.advance(0.55); // t = 0.90s, inside silence gap (0.70s..1.05s)
+    assert.ok(rig2.values.MouthOpenY < .02, persona + ' aligned mid-sentence pause closes mouth');
+    rig2.advance(0.40); // t = 1.30s, inside clause 2
+    assert.ok(rig2.values.MouthOpenY > .1, persona + ' aligned clause 2 voiced');
+  }
+
+  // Web Speech boundary anchor locks phoneme timeline without drift.
+  const anchored = richStage(60, false, 'kurisu');
+  anchored.set({ speaking: true, emotion: 'focus', mouthTrack: { text: '助手じゃないってば！', anchor: { charIndex: 6, elapsedMs: 100 } } });
+  anchored.advance(0.12);
+  assert.ok(anchored.values.MouthOpenY < .2, 'anchor jumped cleanly to sokuon/bilabial region');
+
+  // Kurisu secondary arm gestures (cheer, giggle, pray, welcome, peek) stay proportional without elbow pinch or wide T-pose.
+  {
+    const gRig = richStage(60, false, 'kurisu');
+    gRig.driver.play('cheer');
+    gRig.advance(1.0);
+    assert.ok(gRig.values.EchoUpperArmR < .48 && gRig.values.EchoUpperArmL < .48, 'Kurisu cheer stays compact');
+    assert.ok(gRig.values.EchoElbowR > .75 && gRig.values.EchoElbowL > .75, 'Kurisu cheer raises both forearms cleanly');
+    gRig.advance(2.0);
+    gRig.driver.play('giggle');
+    gRig.advance(0.95);
+    assert.ok(gRig.values.EchoChestR > .85 && gRig.values.EchoUpperArmR > .15, 'Kurisu giggle uses calibrated chest sleeve');
+    gRig.advance(2.0);
+    gRig.driver.play('pray');
+    gRig.advance(1.0);
+    assert.ok(gRig.values.EchoChestR > .85 && gRig.values.EchoUpperArmR > .15 && gRig.values.EchoUpperArmL > .1, 'Kurisu pray keeps both elbows open');
+    gRig.advance(2.0);
+    gRig.driver.play('welcome');
+    gRig.advance(0.9);
+    assert.ok(gRig.values.EchoUpperArmR < .32 && gRig.values.EchoElbowR > .5, 'Kurisu welcome bends naturally instead of T-pose');
+    gRig.advance(2.0);
+    gRig.driver.play('peek');
+    gRig.advance(0.95);
+    assert.ok(gRig.values.EchoUpperArmR < .12 && gRig.values.EchoElbowR < .16, 'Kurisu peek keeps right arm poised');
+  }
+  console.log('Japanese per-phoneme lip-sync (Claude & Kurisu, SAPI cues, WAV islands, Web boundary) OK');
+}

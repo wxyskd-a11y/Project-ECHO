@@ -27,7 +27,7 @@
 <script src="https://echo.vendor/pixi-live2d-display-cubism4.min.js"></script>
 <script src="claude-cubism.js"></script>
 <script src="claude-portrait.js"></script>
-<script src="claude-original.js"></script>
+<script src="claude-original.js?v=echo-ja-14"></script>
 </head>
 <body>
 <script>
@@ -66,7 +66,7 @@
 
   function bindController(target, c) {
     if (!c.EchoClaude) return null;
-    if (c.Original) return EchoOriginal.bind(target, c.Motion || {}, () => state, clock);
+    if (c.Original) return EchoOriginal.bind(target, { ...c.Motion, persona: c.Persona }, () => state, clock);
     return driver().bind(target, c.Motion || {}, () => state);
   }
 
@@ -124,8 +124,17 @@
     return config.Portrait ? EchoPortrait : EchoCubism;
   }
 
+  // Reserve space for the fingertip arc on narrow stages. The existing
+  // damped camera handles entry, interruptions and the return to rest.
+  const wideGestures = new Set(['wave','waveBoth','offerL','offerR','welcome','cheer']);
+  function kurisuMedium() {
+    if (!app || !controller || !wideGestures.has(controller.action)) return 1.67;
+    const ratio = app.screen.width / Math.max(1, app.screen.height);
+    return Math.min(1.67, Math.max(.94, 1.51 * ratio));
+  }
+
   function framing() {
-    if (config.Original) return config.Full ? 0.94 : config.Medium ? 1.78 : 2.74;
+    if (config.Original) return config.Full ? 0.94 : config.Medium ? (config.Persona === 'kurisu' ? kurisuMedium() : 1.78) : 2.74;
     if (config.Full) return 1;
     return config.Portrait ? 2.36 : 1.95;
   }
@@ -181,6 +190,7 @@
     if (controller) {
       model.autoUpdate = !manual && !isOriginal(config) && !state.reducedMotion;
       if (state.reducedMotion) {
+        controller?.cancelSwap?.();
         finishFade();
         drawSparkles(0);
         model.update(16);
@@ -249,6 +259,7 @@
       app.stage.addChildAt(model,0);
       fitModel();
 
+      const sampleGesture = EchoOriginal.gestureSampling(app.renderer);
       app.renderer.on('resize', fitModel);
       const flower = new PIXI.Graphics();
       flower.visible = false;
@@ -257,6 +268,7 @@
       app.stage.addChild(glints);
       if (!manual) app.ticker.add(() => {
         advance(app.ticker.deltaMS);
+        sampleGesture(config.Persona, state.reducedMotion ? 'rest' : controller?.action);
         if (config.Original) {
           flower.visible = false;
         } else if (flower.visible || (controller && controller.bloomTime)) {
@@ -371,6 +383,11 @@
     model.filters = null;
     model.filterArea = null;
     fade.filter.destroy();
+    if (fade.outFilter) {
+      fade.outgoing.filters = null;
+      fade.outgoing.filterArea = null;
+      fade.outFilter.destroy();
+    }
     dispose(fade.outgoing);
     fade = null;
   }
@@ -384,7 +401,8 @@
   }
 
   const ARM_DRAWABLE_IDS = new Set([
-    'ArtMeshHandwear', 'ArtMeshHandwearL', 'ArtMeshHandwearR', 'ArtMeshHandwearR2', 'ArtMeshHandwearR3', 'ArtMeshLayerL', 'ArtMeshLayerR'
+    'ArtMeshPalmShade_R', 'ArtMeshChestPleat_R', 'ArtMeshContactUpper_R', 'ArtMeshContactUpper_L', 'ArtMeshContactFore_L', 'ArtMeshContactFore_R',
+    'ArtMeshHandwear', 'ArtMeshHandwearL', 'ArtMeshHandwearL2', 'ArtMeshHandwearR', 'ArtMeshHandwearR2', 'ArtMeshHandwearR3', 'ArtMeshLayerL', 'ArtMeshLayerR'
   ]);
 
   function findArmDrawableIndices(target) {
@@ -414,15 +432,15 @@
       if (u === 1) finishFade();
       else {
         stepRig(fade.outgoing, ms);
-        // Retire uncovered arm/sleeve pixels cleanly across the smootherstep arc.
-        if (isRich()) {
+        fade.filter.alpha = a;
+        if (fade.outFilter) {
+          fade.outFilter.alpha = 1 - a;
+        } else {
+          model.alpha = a;
           const d = fade.outgoing.internalModel.coreModel.getModel().drawables;
           const outAlpha = Math.max(0, 1 - a * 1.15);
-          for (const idx of fade.armIndices) {
-            d.opacities[idx] *= outAlpha;
-          }
+          for (const idx of fade.armIndices) d.opacities[idx] *= outAlpha;
         }
-        model.alpha = fade.filter.alpha = a;
       }
     }
     stepRig(model, ms);
@@ -430,8 +448,9 @@
 
   let loadId = 0;
   let pendingConfig;
-  async function loadModel(modelUrl, nextConfig) {
+  async function loadModel(modelUrl, nextConfig, captureTransition = false) {
     const request = ++loadId;
+    controller?.cancelSwap?.();
     finishFade();
     let incoming;
     try {
@@ -441,32 +460,44 @@
       // Keep the current pose on screen while loading. Only the latest
       // selection can become active, even if two requests finish out of order.
       pendingConfig = Object.assign({}, nextConfig || config);
-      const stanceSwap = !!(model && isOriginal(config) && isOriginal(pendingConfig) &&
+      const samePersona = !config.Persona || !pendingConfig.Persona || config.Persona === pendingConfig.Persona;
+      const stanceSwap = !!(samePersona && model && isOriginal(config) && isOriginal(pendingConfig) &&
         Boolean(config.Motion?.folded) !== Boolean(pendingConfig.Motion?.folded) && !state.reducedMotion);
       const toRelaxed = stanceSwap && !pendingConfig.Motion?.folded;
-      if (stanceSwap && !manual && typeof controller?.beginTransition === 'function') {
+      const single = stanceSwap && config.Persona === 'kurisu';
+      if (stanceSwap && !single && !manual && typeof controller?.beginTransition === 'function') {
         controller.beginTransition(toRelaxed ? 'unfold-out' : 'fold-out', { duration: 0.30 });
       }
       const loadTask = window.PIXI.live2d.Live2DModel.from(modelUrl, {
         autoInteract: false, autoUpdate: false
       });
-      const waitAnticipation = stanceSwap && !manual ? new Promise(r => setTimeout(r, 190)) : Promise.resolve();
+      const waitAnticipation = stanceSwap && !single && !manual ? new Promise(r => setTimeout(r, 190)) : Promise.resolve();
       const [loadedIncoming] = await Promise.all([loadTask, waitAnticipation]);
       incoming = loadedIncoming;
       if (request !== loadId) {
         incoming.destroy();
         return;
       }
+      // Both Kurisu bundles contain a full face and torso. Load offstage,
+      // finish the arm movement, then replace the entire model in one frame.
+      // Legacy manual callers await loadModel before advancing their clock.
+      if (single && (!manual || captureTransition)) {
+        await controller.prepareSwap(toRelaxed);
+        if (request !== loadId) {
+          incoming.destroy();
+          return;
+        }
+      }
       const outgoing = model;
-      const crossfade = outgoing && isOriginal(config) && isOriginal(pendingConfig) && !state.reducedMotion;
-      const snap = controller?.snapshot?.();
+      const crossfade = !single && (stanceSwap || !samePersona) && outgoing && isOriginal(config) && isOriginal(pendingConfig) && !state.reducedMotion;
+      const snap = stanceSwap && controller?.snapshot?.();
       const previous = controller;
       const incomingController = pendingConfig.Original ? bindController(incoming, pendingConfig) : null;
-      if (crossfade) {
+      if (stanceSwap && !state.reducedMotion) {
         incomingController.hydrate?.(snap);
-        if (stanceSwap && typeof incomingController?.beginTransition === 'function') {
+        if (typeof incomingController?.beginTransition === 'function') {
           incomingController.beginTransition(toRelaxed ? 'unfold-in' : 'fold-in', {
-            duration: toRelaxed ? 0.50 : 0.56,
+            duration: single ? (toRelaxed ? .64 : .32) : (toRelaxed ? .50 : .56),
             prepose: true
           });
         }
@@ -484,28 +515,36 @@
             }
           });
         }
-        // Cubism bypasses Pixi worldAlpha. Apply alpha once to the
-        // composited layer, never separately to its overlapping meshes.
-        const filter = new PIXI.filters.AlphaFilter(0);
+      }
+      if (crossfade) {
+        // Cubism renders its own meshes. Fade the composited silhouettes once.
+        const filter = new window.PIXI.filters.AlphaFilter(0);
         filter.resolution = app.renderer.resolution;
         incoming.filters = [filter];
         incoming.filterArea = app.screen;
-        incoming.alpha = 0;
-        outgoing.alpha = 1;
+        incoming.alpha = samePersona ? 0 : 1;
+        let outFilter = null;
+        if (!samePersona) {
+          outFilter = new window.PIXI.filters.AlphaFilter(1);
+          outFilter.resolution = app.renderer.resolution;
+          outgoing.filters = [outFilter];
+          outgoing.filterArea = app.screen;
+        }
         fade = {
           outgoing,
           controller: previous,
           start: frameTime,
-          duration: 280,
+          duration: samePersona ? 280 : 240,
           filter,
-          armIndices: findArmDrawableIndices(outgoing)
+          outFilter,
+          armIndices: samePersona ? findArmDrawableIndices(outgoing) : []
         };
       } else if (outgoing) dispose(outgoing);
       model = incoming;
       config = pendingConfig;
       pendingConfig = null;
       controller = config.Original ? incomingController : bindController(model, config);
-      if (!crossfade) {
+      if (!crossfade && !single) {
         zoom = framing();
         zoomVelocity = 0;
       }
@@ -525,6 +564,7 @@
   window.echoStage = {
     init: init,
     loadModel: loadModel,
+    get preparing() { return !!controller?.preparing; },
     get action() {return controller && controller.action;},
     setWallpaper: url => {
       document.body.style.background = url ? 'center / cover no-repeat url(' + JSON.stringify(url) + ')' : '';
@@ -535,7 +575,8 @@
       if (!manual || !model) throw Error('Stage is not ready for manual capture');
       advance(ms);
       app.render();
-      return { view: app.view, alpha: model.alpha, affection: controller.affection, zoom };
+      return { view: app.view, actionLabel: controller.actionLabel, alpha: model.alpha, fading: !!fade,
+        visibleModels: app.stage.children.filter(c => c.visible && c.internalModel).length, affection: controller.affection, zoom };
     },
     setFraming: (full, medium = false) => {
       if (pendingConfig) {

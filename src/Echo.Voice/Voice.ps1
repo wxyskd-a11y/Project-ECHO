@@ -35,6 +35,7 @@ function New-EchoVoiceConfig {
 function Get-EchoGsvPreset([ValidateSet('hayami_saori')][string]$Name='hayami_saori') {
     $cfg=New-EchoVoiceConfig
     $cfg.Provider='gsv_v2'
+    $cfg.GsvTextLang='ja'
     return $cfg | Select-Object Provider,GsvBaseUrl,GsvPromptLang,GsvTextLang,GsvSpeed,GsvVoice,GsvModel
 }
 
@@ -97,18 +98,21 @@ function New-EchoGsvRequest($Config,[string]$Text,[string]$MemoryApiKey='',[stri
     $req=[pscustomobject]@{ OK=$false; Endpoint=''; Method='POST'; BodyJson=''; MatchedEmotion=''; Headers=@{}; Error=$url.Error }
     if (!$url.OK) { return $req }
     $cfg=Repair-EchoVoiceConfig $Config
+    # Older profiles used Chinese for all replies. Kana identifies Japanese
+    # without changing the reference clip language or Chinese command readback.
+    $textLang=if ($Text -match '[ぁ-ゖァ-ヺ]' -and $cfg.GsvTextLang -in 'zh','all_zh') { 'ja' } else { $cfg.GsvTextLang }
     $ref=Resolve-EchoGsvRef $cfg $Emotion
     $req.MatchedEmotion=$ref.MatchedEmotion
     switch ($cfg.Provider) {
         'gsv_v2' { $body=[ordered]@{
-            text=$Text; text_lang=$cfg.GsvTextLang; ref_audio_path=$ref.RefAudioPath
+            text=$Text; text_lang=$textLang; ref_audio_path=$ref.RefAudioPath
             prompt_text=$ref.PromptText; prompt_lang=$ref.PromptLang; speed_factor=$ref.Speed
             parallel_infer=$cfg.GsvParallelInfer; batch_size=1; fragment_interval=0.25
             top_k=$cfg.GsvTopK; top_p=$cfg.GsvTopP; temperature=$cfg.GsvTemperature
             media_type='wav'; streaming_mode=$false; text_split_method='cut5'
         } }
         'gsv_v1' { $body=[ordered]@{
-            text=$Text; text_language=$cfg.GsvTextLang; refer_wav_path=$ref.RefAudioPath
+            text=$Text; text_language=$textLang; refer_wav_path=$ref.RefAudioPath
             prompt_text=$ref.PromptText; prompt_language=$ref.PromptLang; speed=$ref.Speed
         } }
         'openai_tts' { $body=[ordered]@{
@@ -271,6 +275,20 @@ function Select-EchoPreferredVoice($Voices,[string]$PreferredName='',[string]$Cu
     return $first
 }
 
+function ConvertTo-EchoSapiViseme([int]$VisemeId) {
+    switch ($VisemeId) {
+        0  { return 'sil' }
+        { $_ -in 1,2,11 } { return 'a' }
+        { $_ -in 6,12 }   { return 'i' }
+        { $_ -in 7,13 }   { return 'u' }
+        { $_ -in 4,5 }    { return 'e' }
+        { $_ -in 3,8,9,10 } { return 'o' }
+        21 { return 'mbp' }
+        18 { return 'fv' }
+        default { return 'c' }
+    }
+}
+
 # Speech callbacks run on threads without a PowerShell runspace. Keep them entirely in .NET.
 function Initialize-EchoSpeechEvents {
     if ('EchoSpeechEvents' -as [type]) { return }
@@ -278,21 +296,49 @@ function Initialize-EchoSpeechEvents {
     Add-Type -ReferencedAssemblies ([System.Speech.Synthesis.SpeechSynthesizer].Assembly.Location) -ErrorAction Stop -TypeDefinition @'
 using System;
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Speech.Synthesis;
 using System.Speech.Recognition;
 
 public static class EchoSpeechEvents {
-    public static Prompt Speak(SpeechSynthesizer synth, string text, int id, ConcurrentQueue<int> done) {
+    private static string MapViseme(int id) {
+        if (id == 0) return "sil";
+        if (id == 1 || id == 2 || id == 11) return "a";
+        if (id == 6 || id == 12) return "i";
+        if (id == 7 || id == 13) return "u";
+        if (id == 4 || id == 5) return "e";
+        if (id == 3 || id == 8 || id == 9 || id == 10) return "o";
+        if (id == 21) return "mbp";
+        if (id == 18) return "fv";
+        return "c";
+    }
+
+    public static Prompt Speak(SpeechSynthesizer synth, string text, int id, ConcurrentQueue<int> done, ConcurrentQueue<string> visemes) {
         var prompt = new Prompt(text);
+        EventHandler<VisemeReachedEventArgs> vHandler = null;
+        if (visemes != null) {
+            vHandler = (sender, e) => {
+                if (e.Prompt != prompt) return;
+                string t = e.AudioPosition.TotalSeconds.ToString("0.000", CultureInfo.InvariantCulture);
+                string d = Math.Max(0.03, e.Duration.TotalSeconds).ToString("0.000", CultureInfo.InvariantCulture);
+                visemes.Enqueue(id.ToString(CultureInfo.InvariantCulture) + "|" + t + "|" + d + "|" + MapViseme(e.Viseme));
+            };
+            synth.VisemeReached += vHandler;
+        }
         EventHandler<SpeakCompletedEventArgs> handler = null;
         handler = (sender, e) => {
             if (e.Prompt != prompt) return;
             synth.SpeakCompleted -= handler;
+            if (vHandler != null) synth.VisemeReached -= vHandler;
             done.Enqueue(e.Error == null ? id : -id);
         };
         synth.SpeakCompleted += handler;
         try { synth.SpeakAsync(prompt); }
-        catch { synth.SpeakCompleted -= handler; throw; }
+        catch {
+            synth.SpeakCompleted -= handler;
+            if (vHandler != null) synth.VisemeReached -= vHandler;
+            throw;
+        }
         return prompt;
     }
 
@@ -323,6 +369,42 @@ public static class EchoHttpAudioPlayer {
     public sealed class Handle {
         internal readonly CancellationTokenSource CancelSource = new CancellationTokenSource();
         internal volatile SoundPlayer Player;
+        public int[] Levels;
+        public long StartedMs;
+    }
+
+    // 25 ms RMS windows, before playback gain. Unsupported encodings use
+    // the stage's regular speech animation. No samples cross the WebView.
+    public static int[] LipLevels(byte[] data) {
+        int samples = 0;
+        for (int p = 12; p <= data.Length - 8; ) {
+            string name = Encoding.ASCII.GetString(data,p,4);
+            int size = BitConverter.ToInt32(data,p+4);
+            p += 8;
+            if (size < 0 || size > data.Length-p) break;
+            if (name == "fmt " && size >= 16 && BitConverter.ToUInt16(data,p) == 1 &&
+                BitConverter.ToUInt16(data,p+14) == 16) {
+                int rate = BitConverter.ToInt32(data,p+4), channels = BitConverter.ToUInt16(data,p+2);
+                if (rate < 8000 || rate > 192000 || channels < 1 || channels > 8) return null;
+                samples = (int)Math.Round(rate / 40.0, MidpointRounding.AwayFromZero) * channels;
+            }
+            if (name == "data" && samples > 0 && size >= 2) {
+                int count = size / 2;
+                var levels = new int[(count + samples - 1) / samples];
+                for (int i=0; i<levels.Length; i++) {
+                    int first = i * samples, end = Math.Min(count,first + samples);
+                    double sum = 0;
+                    for (int j=first; j<end; j++) {
+                        double x = BitConverter.ToInt16(data,p+2*j);
+                        sum += x*x;
+                    }
+                    levels[i] = (int)Math.Round(Math.Sqrt(sum / (end-first)));
+                }
+                return levels;
+            }
+            p += size + (size & 1);
+        }
+        return null;
     }
 
     public static void Cancel(Handle h) {
@@ -395,8 +477,10 @@ public static class EchoHttpAudioPlayer {
                 using (var stream = new MemoryStream(ScaleWave(data,volumePercent)))
                 using (var player = new SoundPlayer(stream)) {
                     player.Load();
+                    h.Levels = LipLevels(data);
                     h.Player = player;
                     token.ThrowIfCancellationRequested();
+                    h.StartedMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                     stateQueue.Enqueue("S"+id);
                     player.PlaySync();
                     if (!token.IsCancellationRequested) stateQueue.Enqueue("D"+id);
@@ -488,6 +572,9 @@ function New-EchoVoiceSession {
         Synth=$null
         Recognizer=$null
         Completed=[Collections.Concurrent.ConcurrentQueue[int]]::new()
+        VisemeQueue=[Collections.Concurrent.ConcurrentQueue[string]]::new()
+        SystemVisemes=[Collections.ArrayList]::new()
+        SystemSpeechStartedMs=[long]0
         Events=[Collections.Concurrent.ConcurrentQueue[string]]::new()
         FinalText=''
         Hypothesis=''
@@ -504,11 +591,14 @@ function Start-EchoSystemSpeech($Session,[string]$clean) {
     Initialize-EchoSpeechEvents
     if (!$Session.Synth) { $Session.Synth=[System.Speech.Synthesis.SpeechSynthesizer]::new() }
     $cfg=$Session.Config
-    $name=Select-EchoPreferredVoice @(Get-EchoInstalledVoices) $cfg.VoiceName $cfg.Culture
+    $culture=if ($clean -match '[ぁ-ゖァ-ヺ]') { 'ja-JP' } else { $cfg.Culture }
+    $name=Select-EchoPreferredVoice @(Get-EchoInstalledVoices) $cfg.VoiceName $culture
     if ($name) { $Session.Synth.SelectVoice($name) }
     $Session.Synth.Rate=$cfg.Rate
     $Session.Synth.Volume=$cfg.Volume
-    $Session.Prompt=[EchoSpeechEvents]::Speak($Session.Synth,$clean,$Session.UtteranceId,$Session.Completed)
+    $Session.SystemVisemes.Clear()
+    $Session.SystemSpeechStartedMs=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+    $Session.Prompt=[EchoSpeechEvents]::Speak($Session.Synth,$clean,$Session.UtteranceId,$Session.Completed,$Session.VisemeQueue)
 }
 
 function Start-EchoSpeech($Session,[string]$Text,[switch]$Force,[string]$Emotion='') {
@@ -547,6 +637,8 @@ function Start-EchoSpeech($Session,[string]$Text,[switch]$Force,[string]$Emotion
             }
         }
         $Session.Speaking=$true
+        $Session.SystemVisemes.Clear()
+        $Session.SystemSpeechStartedMs=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
         if ($Session.Backend -eq 'mock') {
             [void]$Session.MockSpokenLog.Add($clean)
             if ($Session.MockSpeakHandler) { $null=& $Session.MockSpeakHandler $clean $Session }
@@ -572,6 +664,8 @@ function Stop-EchoSpeech($Session,[switch]$CountInterrupt) {
     $Session.Synthesizing=$false
     $Session.Speaking=$false
     $Session.CurrentText=$Session.CurrentEmotion=''
+    $Session.SystemVisemes.Clear()
+    $Session.SystemSpeechStartedMs=[long]0
     $Session.InterruptCount++
     if ($Session.Backend -eq 'mock') { $Session.MockCancels++ }
     elseif ($Session.Synth) {
@@ -592,6 +686,8 @@ function Complete-EchoMockSpeech($Session,[int]$UtteranceId=0) {
         $Session.Synthesizing=$false
         $Session.Speaking=$false
         $Session.CurrentText=$Session.CurrentEmotion=''
+        $Session.SystemVisemes.Clear()
+        $Session.SystemSpeechStartedMs=[long]0
     }
 }
 
@@ -713,7 +809,44 @@ function Get-EchoVoiceStatus($Session) {
     }
 }
 
+function Get-EchoMouthTrack($Session) {
+    if (!$Session -or !$Session.Speaking) { return $null }
+    $text=$Session.CurrentText
+    if ($Session.ActiveHttpHandle -and $Session.ActiveHttpHandle.StartedMs -gt 0) {
+        $track=[ordered]@{
+            text=$text
+            startedMs=$Session.ActiveHttpHandle.StartedMs
+            rate=$Session.Config.GsvSpeed
+        }
+        if ($Session.ActiveHttpHandle.Levels) { $track['levels']=$Session.ActiveHttpHandle.Levels }
+        return $track
+    }
+    if (!$text) { return $null }
+    $rate=[math]::Round([math]::Pow(1.08,$Session.Config.Rate),3)
+    $track=[ordered]@{
+        text=$text
+        startedMs=$Session.SystemSpeechStartedMs
+        rate=$rate
+    }
+    $voicedCues=@($Session.SystemVisemes | Where-Object { $_.v -ne 'sil' })
+    if ($voicedCues.Count -ge 2) {
+        $track['cues']=@($Session.SystemVisemes.ToArray())
+    }
+    return $track
+}
+
 function Sync-EchoVoiceState($Session) {
+    $vItem=''
+    while ($Session.VisemeQueue.TryDequeue([ref]$vItem)) {
+        $parts=$vItem.Split('|')
+        if ($parts.Count -eq 4 -and $parts[0] -eq [string]$Session.UtteranceId) {
+            [void]$Session.SystemVisemes.Add([ordered]@{
+                t=[double]::Parse($parts[1],[cultureinfo]::InvariantCulture)
+                d=[double]::Parse($parts[2],[cultureinfo]::InvariantCulture)
+                v=$parts[3]
+            })
+        }
+    }
     $eventText=''
     while ($Session.AudioEvents.TryDequeue([ref]$eventText)) {
         if (!$Session.ActiveHttpHandle -or $eventText -notmatch '(?s)^([SDE])(\d+)(?:\|(.*))?$' -or

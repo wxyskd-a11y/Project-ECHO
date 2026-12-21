@@ -95,7 +95,7 @@ try {
     (Get-DeskPart VoiceGsvRefAudio).Text='sample.wav'
     Press-Chat VoiceGsvPresetHayami
     $uiCfg=$voiceMock.Config
-    Check-VoiceUI ($uiCfg.Provider -eq 'gsv_v2' -and $uiCfg.GsvPromptLang -eq 'ja' -and $uiCfg.GsvTextLang -eq 'zh' -and
+    Check-VoiceUI ($uiCfg.Provider -eq 'gsv_v2' -and $uiCfg.GsvPromptLang -eq 'ja' -and $uiCfg.GsvTextLang -eq 'ja' -and
         $uiCfg.GsvRefAudioPath -eq 'sample.wav' -and (Get-DeskPart VoiceTtsEnabled).IsChecked -and (Get-DeskPart VoiceAutoSpeak).IsChecked -and
         (Get-DeskPart VoiceGsvPanel).IsVisible -and !(Get-DeskPart VoiceSelect).IsVisible) 'Hayami preset'
     (Get-DeskPart VoiceGsvUrl).Text='http://example.org'
@@ -148,7 +148,7 @@ try {
     }
     $uiBody=$uiHandler.Body | ConvertFrom-Json
     Check-VoiceUI ($uiHandler.Last -eq 'POST /tts' -and $uiHandler.Auth -eq 'Bearer ui-test-secret' -and
-        $uiBody.prompt_lang -eq 'ja' -and $uiBody.text_lang -eq 'zh' -and $uiBody.prompt_text -eq 'こんばんは' -and
+        $uiBody.prompt_lang -eq 'ja' -and $uiBody.text_lang -eq 'ja' -and $uiBody.text.Contains('こんにちは') -and $uiBody.prompt_text -eq 'こんばんは' -and
         $uiBody.speed_factor -eq 1.1 -and (Get-DeskPart VoiceStopBar).IsVisible -and (Get-Live2DStatePayload).speaking) 'GSV playback'
     Press-Chat VoiceStopBar
     Check-VoiceUI (!$voiceMock.Speaking -and !(Get-Live2DStatePayload).speaking) 'interrupt WAV'

@@ -1,10 +1,10 @@
-﻿param([switch]$TestUI,[string]$Preview,[switch]$ReducedMotion)
+﻿param([switch]$TestUI,[string]$Preview,[switch]$ReducedMotion,[string]$PreviewPersona,[ValidateSet('folded','relaxed')][string]$PreviewStance='folded')
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName PresentationFramework
 . "$PSScriptRoot\..\Echo.Persona\Persona.ps1"
 . "$PSScriptRoot\..\Echo.Core\Workflow.ps1"
 $preferencePath=Join-Path $env:LOCALAPPDATA 'EchoDesktop\persona.txt'
-$preferred=if ($TestUI) { '' } else { Read-EchoPreference $preferencePath }
+$preferred=if ($TestUI) { '' } elseif ($PreviewPersona) { $PreviewPersona } else { Read-EchoPreference $preferencePath }
 $state=New-Companion -Personas @(Get-EchoPersonas) -PreferredId $preferred
 $window=[Windows.Markup.XamlReader]::Parse((Get-Content "$PSScriptRoot\Window.xaml" -Raw -Encoding UTF8))
 $area=[Windows.SystemParameters]::WorkArea
@@ -72,7 +72,7 @@ function Show-Signal([bool]$Active) {
     $flash.FillBehavior='Stop'
     $edge.BeginAnimation([Windows.UIElement]::OpacityProperty,$flash)
 }
-function Update-CompanionView {
+function Update-CompanionView([string]$ChatInput='') {
     $p=$state.Persona
     $isPortrait=$p.view -eq 'portrait'
     $window.Title="PROJECT ECHO / $($p.name) 信号站"
@@ -80,7 +80,13 @@ function Update-CompanionView {
     $window.FindName('RoleName').Text=$p.name
     $window.FindName('SwitchRole').Visibility=if ($state.Personas.Count -gt 1) {'Visible'} else {'Collapsed'}
     if ($ui.LastRole -ne $p.id) {
+        if ($ui.LastRole) {
+            $memory.ConfirmClear=$false
+            Reset-MemoryForm
+            (Get-DeskPart MemorySearch).Clear()
+        }
         $ui.LastRole=$p.id
+        if (Get-Command Switch-EchoPersonaLive2D -ErrorAction SilentlyContinue) { Switch-EchoPersonaLive2D }
         Update-Backdrop
         if (Get-Command Render-EchoMemoryShelf -ErrorAction SilentlyContinue) { Render-EchoMemoryShelf }
     }
@@ -95,13 +101,16 @@ function Update-CompanionView {
             $bitmap.Freeze()
             $portraits[$p.id]=$bitmap
         }
-        if ((Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) -and $claudeLive.Enabled) {
+        if ($p.id -eq 'claude' -and (Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) -and $claudeLive.Enabled) {
             Sync-ClaudeLiveFrame -Force
         } else {
             $window.FindName('PortraitImage').Source=$portraits[$p.id]
         }
     }
-    Set-EchoLive2DEmotion $state.Text
+    if ($ChatInput -and $p.id -eq 'kurisu') {
+        Set-KurisuChatTurn $ChatInput $state.Text -Done
+        Sync-Live2DState
+    } else { Set-EchoLive2DEmotion $state.Text }
     $window.FindName('Reply').Text=$state.Text
     $window.FindName('PersonaNumber').Text='PERSONA / {0:00}' -f ([array]::IndexOf($state.Personas,$p)+1)
     $window.FindName('Hint').Text="给 $($p.name) 发送消息…"
@@ -153,12 +162,16 @@ function Submit-Message([string]$Text) {
         $planner.Store.ActivePlanId=''
         Render-EchoPlanShelf
     }
-    if (!$TestUI -and $previous -ne $state.Persona.id) {
+    if ($previous -ne $state.Persona.id -and $state.Deadline -and $null -ne $ui.Paused) {
+        $state.Text="我是$($state.Persona.name)，专注计时仍在暂停中。"
+    }
+    if (!$TestUI -and !$PreviewPersona -and $previous -ne $state.Persona.id) {
         if (!(Save-EchoPreference $preferencePath $state.Persona.id)) {
             $state.Text='已切换，本次未能保存角色偏好。'
         }
     }
-    Update-CompanionView
+    if ($previous -eq $state.Persona.id) { Update-CompanionView -ChatInput $Text }
+    else { Update-CompanionView }
     Add-ConversationTurn $Text $true
     Add-ConversationTurn $state.Text $false
     Speak-EchoReply $state.Text

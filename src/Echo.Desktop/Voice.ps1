@@ -213,11 +213,14 @@ function Try-HandleVoiceMessage([string]$Text) {
 
 function Step-EchoVoiceTick {
     $old=$voice.Snapshot
+    $prevVisemes=$voice.Session.SystemVisemes.Count
     $new=Sync-EchoVoiceState $voice.Session
     if ($old.Synthesizing -ne $new.Synthesizing -or $old.Speaking -ne $new.Speaking -or $old.Listening -ne $new.Listening -or
         $old.PartialTranscript -cne $new.PartialTranscript -or $old.LastError -ne $new.LastError) {
         Sync-EchoVoiceActivity
         if ($new.LastError) { Set-EchoVoiceFeedback $new.LastError }
+    } elseif ($new.Speaking -and $voice.Session.SystemVisemes.Count -ne $prevVisemes) {
+        if (Get-Command Sync-Live2DState -ErrorAction SilentlyContinue) { Sync-Live2DState }
     }
 }
 
@@ -229,7 +232,7 @@ function Close-EchoVoiceRuntime { Close-EchoVoiceSession $voice.Session }
 (Get-DeskPart DismissVoice).Add_Click({ Close-EchoVoiceShelf })
 (Get-DeskPart VoiceTestBtn).Add_Click({
     if ($voice.Session.Config.Provider -eq 'system' -or (Read-EchoGsvInputs)) {
-        Speak-EchoReply '你好，这里是暮色电台。' -Manual
+        Speak-EchoReply 'こんにちは。今日も一緒に頑張ろうね。' -Manual
     }
 })
 (Get-DeskPart VoiceStopBtn).Add_Click({ Interrupt-EchoVoice })
@@ -364,7 +367,7 @@ foreach ($id in $voice.Providers.Keys) {
     foreach ($field in 'GsvPromptLang','GsvTextLang','GsvSpeed','GsvVoice') { $cfg.$field=$preset.$field }
     $cfg.TtsEnabled=$cfg.AutoSpeak=$true
     Render-EchoVoiceShelf
-    Set-EchoVoiceFeedback '已启用早见沙织 · 日文参考 → 中文朗读。请确认参考音频与台词。'
+    Set-EchoVoiceFeedback '已启用早见沙织 · 日文参考 → 日语朗读。请确认参考音频与台词。'
     Save-EchoVoiceSettings
 })
 foreach ($id in 'VoiceGsvSpeedLess','VoiceGsvSpeedMore') {

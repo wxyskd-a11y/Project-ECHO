@@ -43,9 +43,9 @@ Confirm-Presence (!$pFocus.DustMoving -and $pFocus.HaloOpacity -eq 0.85) 'focus 
 Confirm-Presence (!$pReduced.DustMoving -and $pReduced.FloatPx -eq 0 -and $pReduced.TiltDeg -eq 0) 'reduced motion zeroes animations'
 
 $persona=(Get-EchoPersonas)[0]
-Confirm-Presence ((Get-EchoTapReply -Mode 'silent' -Persona $persona -Focusing $false).Contains('安静')) 'silent tap reply'
-Confirm-Presence ((Get-EchoTapReply -Mode 'active' -Persona $persona -Focusing $false -Area 'head').Contains('摸头')) 'active head tap reply'
-Confirm-Presence ((Get-EchoTapReply -Mode 'active' -Persona $persona -Focusing $true).Contains('专注')) 'focus tap reply'
+Confirm-Presence ((Get-EchoTapReply -Mode 'silent' -Persona $persona -Focusing $false).Contains('静')) 'silent tap reply'
+Confirm-Presence ((Get-EchoTapReply -Mode 'active' -Persona $persona -Focusing $false -Area 'head').Contains('頭')) 'active head tap reply'
+Confirm-Presence ((Get-EchoTapReply -Mode 'active' -Persona $persona -Focusing $true).Contains('集中')) 'focus tap reply'
 foreach ($mode in 'silent','gentle','active') {
     foreach ($areaName in 'head','body') {
         $recent=@()
@@ -54,6 +54,25 @@ foreach ($mode in 'silent','gentle','active') {
             Confirm-Presence ($line -is [string] -and $line -and $line -notin $recent) 'tap variety'
             $recent=@($line)+@($recent | Select-Object -First 1)
         }
+    }
+}
+
+$kurisu=(Get-EchoPersonas)[1]
+foreach ($mode in 'silent','gentle','active') {
+    foreach ($areaName in 'head','hair','body') {
+        $recent=@()
+        foreach ($i in 1..3) {
+            $line=Get-EchoTapReply -Mode $mode -Area $areaName -Persona $kurisu -Recent $recent
+            Confirm-Presence ($line -and $line -notin $recent) 'Kurisu tap variety'
+            $recent+=$line
+        }
+        $pool=$recent -join ' '
+        if ($areaName -eq 'body') {
+            Confirm-Presence ($pool -match 'ノート|仮説') 'Kurisu body'
+        } else {
+            Confirm-Presence ($pool -match '髪|頭') 'Kurisu hair'
+        }
+        Confirm-Presence ((Get-EchoTapReply -Mode $mode -Area $areaName -Persona $kurisu -Focusing $true).Contains('集中')) 'Kurisu focus'
     }
 }
 

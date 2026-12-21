@@ -199,7 +199,7 @@ try {
     Wait-Answer
     $body=$mock.Body | ConvertFrom-Json
     Check-Model ($body.messages.Count -eq 2 -and $body.model -eq 'provider/demo-model' -and $body.messages[1].content -eq '新的消息') 'no offline transcript'
-    Check-Model ($body.stream -eq $true -and $body.temperature -eq 0.7 -and $body.messages[0].content -eq '你是自定义助手 Claude。') 'custom params sent'
+    Check-Model ($body.stream -eq $true -and $body.temperature -eq 0.7 -and $body.messages[0].content.StartsWith('你是自定义助手 Claude。') -and $body.messages[0].content.Contains('日语')) 'custom params sent'
     Check-Model ($state.Text -eq '你好，测试成功！') 'unicode response'
     Check-Model ((Get-DeskPart ModelLabel).Text.Contains('s')) 'latency label'
     # Copy reply button check (without modifying real Windows clipboard in TestUI).
@@ -318,10 +318,31 @@ try {
     Press-Control Send
     Press-Control StationAbort
     Check-Model (!$book.Items[$book.Index].Pending) 'station cancel'
+    Check-Model (!(Get-Live2DStatePayload).chatTurn) 'no Kurisu cue for Claude'
+    Press-Control SwitchRole
+    Submit-Message '助手，帮个忙？'
+    $cue=(Get-Live2DStatePayload).chatTurn
+    Check-Model ($cue.user -eq '助手，帮个忙？' -and !$cue.done) 'Kurisu prompt'
+    Press-Control StationAbort
+    Check-Model (!(Get-Live2DStatePayload).chatTurn) 'cancel Kurisu cue'
+    $mock.Delay=0
+    $mock.Data='{"choices":[{"message":{"content":"突、突然说什么啊……"}}]}'
+    Submit-Message '红莉栖，你真可爱。'
+    $cue=(Get-Live2DStatePayload).chatTurn
+    Wait-Answer
+    $completed=(Get-Live2DStatePayload).chatTurn
+    Check-Model ($completed.done -and $cue.id -eq $completed.id -and $completed.user -eq '红莉栖，你真可爱。' -and $completed.reply -eq '突、突然说什么啊……') 'Kurisu reply'
+    Press-Control SwitchRole
+    Check-Model (!(Get-Live2DStatePayload).chatTurn) 'persona clears cue'
     Press-Control StationSettings
     (Get-ModelField Offline).IsChecked=$true
     Press-Setting Apply
     Check-Model (!$api.Profile.Enabled -and !$api.Dialog -and !$item.Context.Count) 'disable and reset'
+    Press-Control SwitchRole
+    Submit-Message '今天好累'
+    $cue=(Get-Live2DStatePayload).chatTurn
+    Check-Model ($cue.done -and $cue.user -eq '今天好累' -and $cue.reply -eq $state.Text) 'offline Kurisu reaction'
+    Press-Control SwitchRole
     $timer.Stop()
     'Model workflow OK'
 } finally {

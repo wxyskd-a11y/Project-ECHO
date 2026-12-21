@@ -65,7 +65,7 @@ Confirm-Memory ((Format-EchoMemoryContext -Store $store -PersonaId 'claude') -eq
 $store.InjectToModel=$true
 
 $msgsNoMem=New-EchoMessages $claude '你好' @() '自定义 {persona}'
-Confirm-Memory ($msgsNoMem[0].content -eq '自定义 Claude') 'chat messages unchanged without memory'
+Confirm-Memory ($msgsNoMem[0].content.StartsWith('自定义 Claude') -and $msgsNoMem[0].content.Contains('日语') -and !$msgsNoMem[0].content.Contains('正在练习 C 语言指针与结构体')) 'custom Japanese prompt without memory'
 $msgsWithMem=New-EchoMessages $claude '你好' @() '自定义 {persona}' $ctxClaude
 Confirm-Memory ($msgsWithMem[0].content.StartsWith('自定义 Claude') -and $msgsWithMem[0].content.Contains('正在练习 C 语言指针与结构体')) 'chat messages append memory context'
 

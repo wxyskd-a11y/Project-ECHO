@@ -111,12 +111,34 @@ Press-Chat TimerAction
 Press-Chat TimerAction
 if ($null -eq $ui.Paused) {throw 'Lounge pause'}
 if ($dustState.Moving) {throw 'Dust still moving while focusing'}
-if ((Get-DeskPart Change).Visibility -ne 'Collapsed') {throw 'Unexpected role switch'}
+if ((Get-DeskPart Change).Visibility -ne 'Visible') {throw 'Missing lounge role switch'}
+$pausedSeconds=$ui.Paused
+$pausedDeadline=$state.Deadline
+function Check-PausedPersona($Id,$Name) {
+    if ($state.Persona.id -ne $Id -or (Get-DeskPart Speaker).Text -ne $Name -or $window.FindName('RoleName').Text -ne $Name) {throw "Wrong labels: $Id"}
+    if ($window.FindName('PortraitImage').Source -ne $portraits[$Id] -or $live2d.Enabled -or $claudeLive.Enabled) {throw "Wrong portrait: $Id"}
+    if (!$state.Text.Contains('暂停')) {throw "Paused switch message: $Id"}
+    if ($ui.Paused -ne $pausedSeconds -or $state.Deadline -ne $pausedDeadline -or $state.Mood -ne 'focus') {throw "Timer changed: $Id"}
+    if ($live2d.Bundles.ContainsKey($Id)) {
+        Update-EchoStageMenu
+        if ($live2d.FoldedUrl) {
+            $stanceMenu=$menu.Items | Where-Object Header -eq "$Name · 站姿"
+            $label=if ($Id -eq 'kurisu') {'抱胸'} else {'双手交叠'}
+            if ($stanceMenu.Items[0].Header -ne $label -or $stanceMenu.Items[0].Tag -ne $live2d.FoldedUrl -or $stanceMenu.Items[1].Tag -ne $live2d.OriginalUrl) {throw "Wrong stance menu: $Id"}
+        }
+    }
+}
+Press-Chat Change
+Check-PausedPersona 'kurisu' '牧濑红莉栖'
+if (!(Get-DeskPart Invitation).Text.Contains('课题') -or !$window.FindName('PortraitImage').IsVisible) {throw 'Kurisu lounge fallback'}
 Wait-Ui 120
 $scroll=Get-DeskPart Transcript
 if (!$scroll.ScrollableHeight -or ($scroll.ScrollableHeight-$scroll.VerticalOffset) -gt 1) {throw 'Transcript scroll'}
 Press-Chat StationView
 if ($null -eq $ui.Paused) {throw 'Paused state lost'}
+if ($window.FindName('SwitchRole').Visibility -ne 'Visible') {throw 'Missing station role switch'}
+Press-Control SwitchRole
+Check-PausedPersona 'claude' 'Claude'
 Press-Control 'OpenLounge'
 Press-Chat TimerAction
 if ($null -ne $ui.Paused -or !$state.Deadline) {throw 'Resume in lounge'}
@@ -167,7 +189,13 @@ if ($null -eq $ui.Paused -or $window.FindName('Status').Text -ne $time) {throw '
 $inputBox.Text='你好'
 Press-Control 'Send'
 if (!$state.Text.Contains('Claude') -or $inputBox.Text) {throw 'Send failed'}
-if ($window.FindName('SwitchRole').Visibility -ne 'Collapsed') {throw 'Unexpected role switch'}
+$pausedSeconds=$ui.Paused
+$pausedDeadline=$state.Deadline
+Press-Control SwitchRole
+Check-PausedPersona 'kurisu' '牧濑红莉栖'
+Check-Layout
+Press-Control SwitchRole
+Check-PausedPersona 'claude' 'Claude'
 Press-Control 'PauseBtn'
 Wait-Ui 1150
 if ($null -ne $ui.Paused -or $time -eq $window.FindName('Status').Text -or $ui.Signals -ne 1) {throw 'Resume failed'}

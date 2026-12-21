@@ -15,3 +15,7 @@ __pycache__/
 !site/assets/desktop.png
 !site/live2d/model/Claude/Claude.2048/texture_00.png
 !site/live2d/model/Claude/Folded/Claude.2048/texture_00.png
+!assets/kurisu.png
+!site/assets/kurisu.png
+!site/live2d/model/Kurisu/Kurisu.2048/texture_00.png
+!site/live2d/model/Kurisu/Folded/Kurisu.2048/texture_00.png

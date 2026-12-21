@@ -62,7 +62,8 @@ function Update-ModelReplyChunk($Session,[string]$Text) {
     $pending.Place.Text=$Text
     if ([object]::ReferenceEquals($Session,$book.Items[$book.Index])) {
         $state.Text=$Text
-        Set-EchoLive2DEmotion $Text
+        # Do not reinterpret partial words on every streamed token.
+        if ($state.Persona.id -ne 'kurisu' -or !$pending.User) { Set-EchoLive2DEmotion $Text }
         $window.FindName('Reply').Text=$Text
         if ($pending.Place.BodyView) { $pending.Place.BodyView.Text=$Text }
         (Get-DeskPart Transcript).ScrollToEnd()
@@ -99,7 +100,10 @@ function Complete-ModelReply($Session,[string]$Text,[bool]$Success,[int]$Elapsed
     }
     if ([object]::ReferenceEquals($Session,$book.Items[$book.Index])) {
         $state.Text=$Text
-        Set-EchoLive2DEmotion $Text
+        if ($state.Persona.id -eq 'kurisu' -and !$isProactive) {
+            if ($Success) { Set-KurisuChatTurn $pending.User $Text -Done }
+            else { $live2d.ChatTurn=$null }
+        } else { Set-EchoLive2DEmotion $Text }
         $window.FindName('Reply').Text=$Text
         $window.FindName('Dialogue').ScrollToTop()
         (Get-DeskPart Messages).Children.Clear()
@@ -151,6 +155,7 @@ function Start-ModelReply([string]$Text,[switch]$IsRetry) {
     } else {
         Add-ConversationTurn $Text $true
     }
+    Set-KurisuChatTurn $Text
     $item.LastPrompt=$Text
     $item.LastSucceeded=$false
     Add-ConversationTurn $state.Text $false

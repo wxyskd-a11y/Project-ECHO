@@ -30,9 +30,11 @@ sequenceDiagram
 
 ### Echo Persona
 
-[personas.json](../src/Echo.Persona/personas.json) 的第一项为首次启动角色。每个角色包含稳定的 id、名称、显示方式、欢迎语、问候、休息建议、学习提示、专注和结束文案。专注文案可引用 `{minutes}`。portrait 使用 assets 下的 PNG 文件名。当前仅提供 Claude，只有配置多个角色后才显示切换按钮。
+[personas.json](../src/Echo.Persona/personas.json) 的第一项为首次启动角色。每个角色包含稳定的 id、名称、显示方式、欢迎语、问候、休息建议、学习提示、专注和结束文案。专注文案可引用 `{minutes}`。portrait 使用 assets 下的 PNG 文件名。内置 Claude（`claude`，默认）和牧濑红莉栖（`kurisu`）。桌面和网页均按角色选择本地台词、默认系统提示词和记忆。网页用 `echo_web_persona_v1` 保存选择，向 Workers AI 传递 `persona`。服务端只对 `kurisu` 启用红莉栖提示词，其他值回退到 Claude。
 
 [Persona.ps1](../src/Echo.Persona/Persona.ps1) 校验配置并提供偏好读写。增加立绘角色时复制一条 portrait 记录，修改字段并放入图片。提交前注意检查 .gitignore 的图片白名单。角色轮换按配置顺序执行，无需在界面添加角色名判断。
+
+桌面 `Live2D.ps1` 按 `*.echo.json` 建立角色模型表。4K 桌面模型和 2K 网页模型共用站姿协议，`folded` 表示 Claude 双手交叠或红莉栖抱胸，`relaxed` 表示自然垂手。同角色换姿势时交接手臂动作和物理状态。跨角色时两层模型在 240 毫秒内交叉淡化，不传递物理状态。减少动态效果时直接替换。
 
 ### Echo Memory
 

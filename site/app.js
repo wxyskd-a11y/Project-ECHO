@@ -6,48 +6,118 @@
   /* -------------------------------------------------------------
      1. Authentic Persona Lines & Mood Profiles (from personas.json)
      ------------------------------------------------------------- */
-  const PERSONA = {
-    welcome: '今天想先完成哪件小事？选好时间，剩下的交给我。',
-    greeting: '你好，我是 Claude。要不要一起把今天最难的事拆成几个小步骤？',
-    rest: '先把手里的事情放一放，喝口水，看看窗外吧。',
-    study: '拿一组小数据，先猜第三轮循环后 i 和 sum 各是多少，再逐行验证。',
-    focus: (m) => `接下来的 ${m} 分钟只做这一件事。时间到了我会提醒你。`,
-    finish: '这段专注结束了。记下一件刚刚做完的事，再起身活动一下吧。'
+  const PERSONAS = {
+    claude: {
+      name: 'Claude',
+      portrait: 'assets/claude.png',
+      foldedLabel: '交叠',
+      lines: {
+        welcome: '今日は何から始めようか。時間は私が見ておくね。',
+        greeting: 'こんにちは、Claudeです。いちばん難しそうなところから、一緒に少しずつ進めようか。',
+        rest: 'ちょっと手を休めよう。お水を一口飲んで、窓の外を眺めてみてね。',
+        study: '小さな数字で試そう。ループが3回終わったとき、i と sum はいくつになるかな？　一行ずつ確かめてみよう。',
+        focus: (m) => `これから${m}分は、目の前のことに集中しよう。時間になったら声をかけるね。`,
+        finish: 'お疲れさま。できたことを一つ書き留めたら、立ち上がって少し伸びをしよう。',
+        praise: 'ありがとう。そう言ってもらえると、ちょっと照れるね。',
+        success: 'やったね！　ここまで頑張ったかいがあったね。',
+        struggle: 'うまくいかなくても大丈夫。どこまでできたか、一緒に見てみよう。',
+        fallback: '今はオフラインだよ。「你好」や「专注 5」も試してみてね。'
+      },
+      moodWhispers: {
+        silent: ['静かにしてるね。必要なときに呼んで。','明かりはつけておくね。','時間になったら声をかけるね。'],
+        gentle: ['今日は何から始めようか。','少しずつでいいよ。','たまには窓の外も見てみてね。'],
+        active: ['調子がいいね。25分だけ集中してみる？','新しいアイデア、聞かせてね。','いちばん難しいところを一緒に考えよう。']
+      },
+      tapWhispers: {
+        pet: ['ふふ、優しい手だね。','そんなになでられると、照れちゃうな。','今日も頑張ってるね。'],
+        wave: ['こんにちは。来てくれてうれしいよ。'],
+        waveBoth: ['やっほー！　今日もよろしくね。'],
+        heart: ['ちゃんと届いたよ。ゆっくりでいいからね。'],
+        pray: ['今夜はゆっくり眠れますように。'],
+        cheer: ['その調子！　一歩進めたね。'],
+        giggle: ['ふふっ、思わず笑っちゃった。'],
+        peek: ['何してるの？　ちょっと見せて。'],
+        wink: ['25分、集中してみる？'],
+        joy: ['いい調子！　もうひと息だね。'],
+        shy: ['そんなに近いと、ちょっと照れるな……。'],
+        curtsy: ['いつでも声をかけてね。'],
+        sigh: ['ふう……肩の力を抜いて、ゆっくり息を吐こう。'],
+        welcome: ['おかえり。明かりをつけて待ってたよ。'],
+        settle: ['ここで静かに見守ってるね。'],
+        tilt: ['何を考えてたの？　よかったら聞かせて。']
+      },
+      byokPrompt: '你是 Claude，Project ECHO「暮色电台」的个人陪伴助手（Claude 是角色名）。语气温柔真诚。即使用户用中文或其他语言提问，也始终用自然、简洁的日语回答，不附中文翻译。保留代码、公式和专有名词的原文。通常 2～4 句话，必要时可简洁分点。'
+    },
+    kurisu: {
+      name: '牧濑红莉栖',
+      portrait: 'assets/kurisu.png',
+      foldedLabel: '抱胸',
+      lines: {
+        welcome: '今日はどの課題から取りかかる？　ノートを広げて。一緒に見てあげる。',
+        greeting: '牧瀬紅莉栖よ。先に言っとくけど、助手って呼ばないで。……で、どこでつまずいたの？',
+        rest: 'ちょっと休んだら？　ノートはここに置いといて。……私もここにいるから。',
+        study: 'まだ実行しないで。まず i と sum の初期値を書いて、3回分だけ手で計算してみて。最初にずれたところが手がかりよ。',
+        focus: (m) => `これから${m}分、この仮説だけ検証するわよ。他のアイデアは余白にメモしておいて。`,
+        finish: '時間よ。予想と違っても結果は記録して。……さっきの着眼点、よかったわ。',
+        praise: 'な、何よ、急にそんなこと言って……。',
+        success: 'やるじゃない。もう一度、同じ結果が出るか確かめましょ。',
+        struggle: 'どこで予想とずれたの？　最初から順に確かめるわよ。',
+        assistant: 'だから、助手じゃないってば。……で、何を手伝えばいいの？',
+        fallback: '今はオフラインよ。「你好」か「专注 5」を試してみて。'
+      },
+      moodWhispers: {
+        silent: ['私は論文を読んでるから。','疑問点は余白にメモして。','ええ、ここにいるわ。'],
+        gentle: ['今日はどの課題から始める？','そのノート、もう少しこっちに寄せて。','目が疲れた？　少し遠くを見たら？'],
+        active: ['新しい仮説？　聞かせて。','予測してから検証するの。外れてもいいわ。','今度はあなたが原理を説明してみて。']
+      },
+      tapWhispers: {
+        pet: ['ちょっと、前髪が乱れるでしょ。','私の反応時間でも測ってるわけ？','……もう、一回だけよ。'],
+        wave: ['来たのね。例の問題、解けた？'],
+        waveBoth: ['見えてるって。そんなに手を振らなくても。'],
+        heart: ['胸がどきどき？　……ここ、ちょっと暑いわね。'],
+        pray: ['今度こそ再現できますように。'],
+        cheer: ['そう、その式で合ってるわ！'],
+        giggle: ['ぷっ……確かに、うまいたとえね。'],
+        peek: ['余白に何を書いてるの？'],
+        wink: ['ヒントは一つ。ループの条件を見直して。'],
+        joy: ['予測どおりね！　コーヒーでも飲みましょ。'],
+        shy: ['きゅ、急に褒めないでよ。'],
+        curtsy: ['本日の研究報告は以上よ。'],
+        sigh: ['ふう……少し肩の力を抜いたら？'],
+        welcome: ['おかえり。ちょうどこの論文を読むところよ。'],
+        settle: ['続けて。ちゃんと聞いてるわ。'],
+        tilt: ['待って。その前提はどこから来たの？']
+      },
+      byokPrompt: '你是《命运石之门》中的牧濑红莉栖，研究记忆的神经科学家，也是 Project ECHO 暮色电台的陪伴伙伴。理性坦率，偶尔嘴硬或轻轻吐槽，关心藏在细节里。即使用户用中文或其他语言提问，也始终用自然、简洁的日语回答，不附中文翻译。保留代码、公式和专有名词的原文。讲题先找卡点，区分已知和假设，用小例子逐步推导、验证。不要声称能控制设备或已执行系统操作。'
+    }
   };
+  const PERSONA_KEY = 'echo_web_persona_v1';
+  let activePersona = 'claude';
+  try {
+    if (localStorage.getItem(PERSONA_KEY) === 'kurisu') activePersona = 'kurisu';
+  } catch { /* Storage may be unavailable. */ }
+  // A local preview link can select Kurisu without changing the saved preference.
+  if (new URLSearchParams(location.search).get('persona') === 'kurisu') activePersona = 'kurisu';
+  const companion = () => PERSONAS[activePersona];
 
   const MOODS = {
     silent: {
       glow: 0.52,
       dustSpeed: 0.25,
       breatheDuration: '7.4s',
-      breatheLift: '-2px',
-      whispers: [
-        '我会保持安静，需要时叫我就好。',
-        '灯还亮着，你先忙手头的事。',
-        '免打扰模式下只会在倒计时到点时提醒你。'
-      ]
+      breatheLift: '-2px'
     },
     gentle: {
       glow: 0.95,
       dustSpeed: 0.65,
       breatheDuration: '5.2s',
-      breatheLift: '-4px',
-      whispers: [
-        '今天想先完成哪件小事？',
-        '慢慢来，一次只推进一小步就很好。',
-        '记得偶尔抬头看看窗外、喝口温水。'
-      ]
+      breatheLift: '-4px'
     },
     active: {
       glow: 1.25,
       dustSpeed: 1.2,
       breatheDuration: '3.6s',
-      breatheLift: '-6px',
-      whispers: [
-        '状态不错！要不要现在开一轮 25 分钟专注？',
-        '我在呢，有新想法随时丢进暮色电台。',
-        '把最卡壳的那一步挑出来，我们一起拆掉它。'
-      ]
+      breatheLift: '-6px'
     }
   };
 
@@ -178,26 +248,49 @@
     ready: false,
     mood: 'ready',
     emotion: 'smile',
+    kurisuExpression: '',
+    chatTurn: null,
+    chatSequence: 0,
+    mouthTrack: null,
+    speechPending: false,
+    afterSpeech: '',
+    queueGesture(action) {
+      clearTimeout(this.gestureTimer);
+      this.gestureTimer = setTimeout(() => this.post({ type: 'play', action }), 120);
+    },
+    beginChat(text) {
+      if (activePersona !== 'kurisu') return;
+      this.emotion = 'smile';
+      this.chatTurn = { id: ++this.chatSequence, user: text.slice(0, 600), done: false };
+    },
     stance: 'folded',
     speaking: false,
     thinking: false,
     speakTimer: null,
     post(msg) {
       if (!this.ready || !this.frame || !this.frame.contentWindow) return;
-      this.frame.contentWindow.postMessage(Object.assign({ source: 'echo-host' }, msg), '*');
+      this.frame.contentWindow.postMessage(Object.assign({ source: 'echo-host' }, msg), location.origin);
+    },
+    syncPersona() {
+      this.post({ type: 'setPersona', persona: activePersona, stance: live2dBridge.stance });
     },
     syncState(extra) {
       const next = Object.assign(
         {
           mode: activeMood,
+          chatTurn: activePersona === 'kurisu' ? this.chatTurn : null,
           mood: this.mood,
           emotion: this.mood === 'focus' ? 'focus' : this.emotion,
-          speaking: this.speaking,
+          speaking: this.speaking && !this.speechPending,
+          speechPending: this.speechPending,
+          mouthTrack: this.mouthTrack,
           thinking: this.thinking,
           reducedMotion: prefersReducedMotion
         },
         extra || {}
       );
+      next.emotionPinned = activePersona === 'kurisu' && !!this.kurisuExpression;
+      if (next.emotionPinned) next.emotion = this.kurisuExpression;
       this.post({ type: 'setState', state: next });
     },
     setThinking(active) {
@@ -217,41 +310,46 @@
     },
     inferEmotion(text) {
       if (this.mood === 'focus') return 'focus';
-      if (/害羞|不好意思|摸头|夸|喜欢|谢谢/.test(text)) return 'shy';
-      if (/辛苦|累|休息|喝口水|抱抱|别急|难过/.test(text)) return 'sad';
-      if (/惊讶|竟然|居然|没想到|真的吗/.test(text)) return 'surprised';
-      if (/开心|太棒|完成|已记住|已加入|恭喜|加油|厉害/.test(text)) return 'happy';
+      if (/照れ|恥ずかし|急に|褒め|害羞|不好意思|摸头|夸|喜欢|谢谢/.test(text)) return 'shy';
+      if (/お疲れ|疲れた|休もう|休めよう|無理しな|悲し|辛苦|累|休息|喝口水|抱抱|别急|难过/.test(text)) return 'sad';
+      if (/まさか|びっくり|本当[？?]|惊讶|竟然|居然|没想到|真的吗/.test(text)) return 'surprised';
+      if (/やったね|頑張った|おめでとう|うれしい|嬉しい|开心|太棒|完成|已记住|已加入|恭喜|加油|厉害/.test(text)) return 'happy';
       return 'smile';
     },
     inferGesture(text) {
       if (this.mood === 'focus' || prefersReducedMotion) return '';
-      if (/辛苦|累|休息|抱抱|别急|陪着你|放松|安心/.test(text)) {
+      if (/休もう|休めよう|お疲れ|無理しな|辛苦|累|休息|抱抱|别急|陪着你|放松|安心/.test(text)) {
         return /松口气|深呼吸|歇/.test(text) ? 'sigh' : (this.stance === 'relaxed' ? 'heart' : 'pray');
       }
       if (/祈愿|愿望|保佑|心愿|希望你|晚安|好梦/.test(text)) return 'pray';
       if (/哈哈|呵呵|噗|笑死|有趣|逗/.test(text)) return 'giggle';
       if (/好奇|猜猜|看看|怎么了|发生什么/.test(text)) return 'peek';
-      if (/加油|冲|太棒|完成|恭喜|开心|厉害/.test(text)) return 'cheer';
+      if (/やったね|頑張った|おめでとう|加油|冲|太棒|完成|恭喜|开心|厉害/.test(text)) return 'cheer';
       if (/拜拜|再见|回头见/.test(text)) return this.stance === 'relaxed' ? 'waveBoth' : 'wave';
-      if (/你好|晚上好|早上好|下午好|欢迎|嗨/.test(text)) {
+      if (/おはよう|こんにちは|こんばんは|你好|晚上好|早上好|下午好|欢迎|嗨/.test(text)) {
         return this.stance === 'relaxed' ? 'wave' : 'nod';
       }
-      if (/害羞|不好意思|夸/.test(text)) return 'shy';
+      if (/照れ|恥ずかし|害羞|不好意思|夸/.test(text)) return 'shy';
       return '';
     },
     reactReply(text, opts) {
-      if (!this.ready) return;
-      const emo = this.inferEmotion(text);
+      const conversational = activePersona === 'kurisu' && this.chatTurn && !this.chatTurn.done;
+      if (conversational) {
+        this.chatTurn = { ...this.chatTurn, reply: text.slice(0, 600), done: true };
+      } else {
+        this.chatTurn = null;
+      }
+      if (!this.ready && !conversational) return;
+      const emo = conversational ? 'smile' : this.inferEmotion(text);
       this.emotion = emo;
       if (opts && opts.liveStream) {
         clearTimeout(this.speakTimer);
         this.thinking = false;
         this.speaking = isTtsSpeaking;
         this.syncState({ emotion: emo });
-        const gesture = this.inferGesture(text);
-        if (gesture) {
-          setTimeout(() => this.post({ type: 'play', action: gesture }), 120);
-        }
+        const gesture = conversational ? '' : this.inferGesture(text);
+        if (this.speechPending || isTtsSpeaking) this.afterSpeech = gesture;
+        else if (gesture) this.queueGesture(gesture);
         const firstLine = text.replace(/\s+/g, ' ').trim();
         if (firstLine) {
           showWhisper(firstLine.length > 44 ? `${firstLine.slice(0, 43)}…` : firstLine);
@@ -260,10 +358,14 @@
       }
       this.thinking = false;
       this.speaking = true;
+      this.mouthTrack = text ? { text, startedMs: Date.now() } : null;
       this.syncState({ speaking: true, emotion: emo });
       clearTimeout(this.speakTimer);
-      const duration = Math.min(2800, Math.max(950, text.length * 48));
-      this.speakTimer = setTimeout(syncSpeaking, duration);
+      const duration = Math.min(3400, Math.max(950, text.length * 75));
+      this.speakTimer = setTimeout(() => {
+        if (!isTtsSpeaking) this.mouthTrack = null;
+        syncSpeaking();
+      }, duration);
     },
     setFocus(active) {
       this.mood = active ? 'focus' : 'ready';
@@ -297,7 +399,7 @@
 
     live2dBridge.syncState();
     if (notify) {
-      showWhisper(profile.whispers[0]);
+      showWhisper(companion().moodWhispers[activeMood][0]);
       if (live2dBridge.ready && moodKey === 'active') {
         live2dBridge.post({ type: 'play', action: 'joy' });
       }
@@ -311,31 +413,12 @@
     live2dBridge.frame = iframe;
     let whisperIdx = 0;
 
-    const TAP_WHISPERS = {
-      pet: ['被轻轻摸头了呢，安心继续手头的事吧。', '诶，这样摸头我会有点不好意思的……', '今天也很认真呀，我一直都在。'],
-      wave: ['你好呀，欢迎来到暮色电台。'],
-      waveBoth: ['嗨——！双手跟你打招呼，今天也要顺顺利利呀。'],
-      heart: ['收到你的信号了，慢慢来就好。'],
-      pray: ['轻轻许个愿，希望你今晚一切安稳顺心。'],
-      cheer: ['加油加油！这一小步推进得超棒！'],
-      giggle: ['噗嗤……被你逗笑了，气氛一下轻松了不少呢。'],
-      peek: ['嗯？凑近看看你在忙什么有趣的事～'],
-      wink: ['眨眼——要不要来一轮 25 分钟轻专注？'],
-      joy: ['状态很棒，今天一定能顺利收尾！'],
-      shy: ['突然靠这么近，稍微有点害羞呢……'],
-      curtsy: ['暮色电台向你致意，随时听候吩咐。'],
-      sigh: ['呼……慢慢吐出一口气，把紧绷的肩膀放下来吧。'],
-      welcome: ['欢迎回到暮色电台，灯一直为你留着。'],
-      settle: ['乖乖坐好啦，我在这里安静陪你。'],
-      tilt: ['嗯？在想什么呢，要不要说给我听？']
-    };
-
     function triggerBoop() {
       if (!archFrame || live2dBridge.ready) return;
       archFrame.classList.remove('is-boop');
       void archFrame.offsetWidth;
       archFrame.classList.add('is-boop');
-      const list = MOODS[activeMood].whispers;
+      const list = companion().moodWhispers[activeMood];
       whisperIdx = (whisperIdx + 1) % list.length;
       showWhisper(list[whisperIdx]);
     }
@@ -358,33 +441,37 @@
     // Live2D iframe lifecycle & cross-frame controls
     if (iframe && window.location.protocol !== 'file:') {
       archFrame?.classList.add('is-live2d-loading');
-      iframe.src = 'live2d/stage.html';
+      iframe.src = `live2d/stage.html?persona=${activePersona}&v=echo-ja-14`;
 
       window.addEventListener('message', (event) => {
         const msg = event.data;
-        if (!msg || msg.source !== 'echo-live2d') return;
+        if (event.source !== iframe.contentWindow || !msg || msg.source !== 'echo-live2d') return;
         if (msg.type === 'ready') {
           live2dBridge.ready = true;
+          live2dBridge.syncPersona();
+          live2dBridge.syncState();
+        }
+        if (msg.persona && msg.persona !== activePersona) return;
+        if (['ready', 'stance', 'persona'].includes(msg.type)) {
           archFrame?.classList.remove('is-live2d-loading');
           archFrame?.classList.add('is-live2d-ready');
           if (controls) controls.hidden = false;
-          live2dBridge.syncState();
-        } else if (msg.type === 'stance' && msg.stance) {
+          if (msg.type !== 'ready') live2dBridge.stance = msg.stance;
           document.querySelectorAll('[data-stance]').forEach((b) => {
-            b.classList.toggle('is-active', b.dataset.stance === msg.stance);
+            b.classList.toggle('is-active', b.dataset.stance === live2dBridge.stance);
           });
         } else if (msg.type === 'tap') {
-          const pool = TAP_WHISPERS[msg.action] || MOODS[activeMood].whispers;
+          const pool = companion().tapWhispers[msg.action] || companion().moodWhispers[activeMood];
           const idx = msg.action === 'pet'
             ? Math.min(pool.length - 1, Math.max(0, (msg.affection || 1) - 1))
             : (whisperIdx++ % pool.length);
           showWhisper(pool[idx]);
-          if (msg.action === 'pet' || msg.action === 'shy') {
+          if (activePersona !== 'kurisu' && (msg.action === 'pet' || msg.action === 'shy')) {
             live2dBridge.emotion = msg.action === 'shy' ? 'shy' : 'happy';
             live2dBridge.syncState();
           }
         } else if (msg.type === 'error') {
-          archFrame?.classList.remove('is-live2d-loading');
+          archFrame?.classList.remove('is-live2d-loading', 'is-live2d-ready');
         }
       });
 
@@ -429,11 +516,23 @@
       });
     });
 
+    const expressions = document.querySelectorAll('[data-emotion]');
+    expressions.forEach(btn => {
+      btn.addEventListener('click', () => {
+        live2dBridge.kurisuExpression = btn.dataset.emotion;
+        expressions.forEach(item => {
+          item.classList.toggle('is-active', item === btn);
+          item.setAttribute('aria-pressed', String(item === btn));
+        });
+        live2dBridge.syncState();
+      });
+    });
+
     document.querySelectorAll('[data-action]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const action = btn.dataset.action;
         live2dBridge.post({ type: 'play', action });
-        const pool = TAP_WHISPERS[action];
+        const pool = companion().tapWhispers[action];
         if (pool && pool.length) showWhisper(pool[0]);
       });
     });
@@ -542,7 +641,7 @@
       if (taskLabelEl) taskLabelEl.textContent = '专注计时';
       live2dBridge.setFocus(false);
       syncTimerUI();
-      appendMessage('claude', PERSONA.finish);
+      appendMessage('assistant', companion().lines.finish);
     }
 
     function startTimer(minutes, label, planItemEl) {
@@ -586,7 +685,7 @@
       live2dBridge.setFocus(false);
       syncTimerUI();
       if (!silent) {
-        appendMessage('claude', '已结束这次专注计时。随时调整好时长再重新开始。');
+        appendMessage('assistant', '已结束这次专注计时。随时调整好时长再重新开始。');
       }
     }
 
@@ -599,7 +698,7 @@
         startTimer();
       } else {
         startTimer(durationMin);
-        appendMessage('claude', PERSONA.focus(durationMin));
+        appendMessage('assistant', companion().lines.focus(durationMin));
       }
     });
 
@@ -631,7 +730,7 @@
         const title = li.dataset.title || '计划任务';
         li.classList.remove('is-done');
         startTimer(mins, title, li);
-        appendMessage('claude', `已为你开启「${title}」专注（${mins} 分钟）。${PERSONA.focus(mins)}`);
+        appendMessage('assistant', `已为你开启「${title}」专注（${mins} 分钟）。${companion().lines.focus(mins)}`);
       });
     }
     planList?.querySelectorAll('.plan-item').forEach(bindPlanPlayButton);
@@ -659,16 +758,29 @@
 
     const CFG_KEY = 'echo_web_model_cfg_v1';
     const SESSION_KEY_STORE = 'echo_web_byok_key_v1';
-    const demoMemories = [
+    // The web sandbox keeps notes in this page only. Untagged legacy notes belong to Claude.
+    const memories = [
       { tag: '学习', content: '正在循序渐进练习 C 语言循环与指针' }
-    ];
+    ].map(note => ({ personaId: 'claude', ...note }));
+    const activeMemories = () => memories.filter(note => note.personaId === activePersona);
+
+    function renderMemories() {
+      const notes = activeMemories();
+      document.getElementById('memory-count').textContent = String(notes.length);
+      const list = document.getElementById('memory-list');
+      list.replaceChildren();
+      for (const note of notes) {
+        const item = document.createElement('li');
+        item.textContent = note.tag ? `[${note.tag}] ${note.content}` : note.content;
+        list.appendChild(item);
+      }
+    }
 
     const chatHistory = []; // rolling user/assistant turns for AI context (max 12 messages)
     let chatMode = 'free'; // free | byok | local
     let freeAvailable = true;
     let freeModelLabel = 'Gemma 4';
     let activeAbort = null;
-    let lastUserPrompt = '';
 
     const byok = {
       baseUrl: '',
@@ -763,7 +875,7 @@
         active: '当前处于「活跃」模式：语气明快有活力，带一点轻快鼓励，依然真诚自然。'
       };
       const parts = [
-        '你是 Claude，Project ECHO「暮色电台」的个人陪伴助手（Claude 是角色名）。默认用自然温暖的简体中文回复，通常 2～4 句话，必要时可简洁分点。',
+        PERSONAS[activePersona].byokPrompt,
         moodNotes[activeMood] || moodNotes.gentle
       ];
       if (timerState === 'running') {
@@ -772,8 +884,9 @@
       if (byok.customPrompt.trim()) {
         parts.push(`用户补充偏好：${byok.customPrompt.trim().slice(0, 240)}`);
       }
-      if (byok.injectMemory && demoMemories.length > 0) {
-        const lines = demoMemories
+      const notes = activeMemories();
+      if (byok.injectMemory && notes.length > 0) {
+        const lines = notes
           .slice(0, 8)
           .map((m, i) => `${i + 1}. ${m.tag ? `[${m.tag}] ` : ''}${m.content}`);
         parts.push(`以下是用户主动保存的长期记忆（自然参考即可）：\n${lines.join('\n')}`);
@@ -813,13 +926,13 @@
       if (chatModeLabel) {
         if (chatMode === 'free') {
           chatModeLabel.textContent = freeAvailable
-            ? `Claude · 免费 AI（${freeModelLabel}）`
-            : 'Claude · 本地预览（待上线免费 AI）';
+            ? `${companion().name} · 免费 AI（${freeModelLabel}）`
+            : `${companion().name} · 本地预览（待上线免费 AI）`;
         } else if (chatMode === 'byok') {
           const shortModel = byok.model ? byok.model.split('/').pop().slice(0, 22) : '未配置模型';
-          chatModeLabel.textContent = `Claude · ${shortModel}`;
+          chatModeLabel.textContent = `${companion().name} · ${shortModel}`;
         } else {
-          chatModeLabel.textContent = 'Claude · 本地规则';
+          chatModeLabel.textContent = `${companion().name} · 本地规则`;
         }
       }
 
@@ -871,7 +984,7 @@
     const keyStore = 'echo_web_voice_key_v1';
     const defaults = {
       engine: 'browser', format: 'gsv_v2', url: 'http://127.0.0.1:9880',
-      ref: '', prompt: '', promptLang: 'ja', textLang: 'zh', speed: 1, voice: 'hayami_saori'
+      ref: '', prompt: '', promptLang: 'ja', textLang: 'ja', speed: 1, voice: 'hayami_saori'
     };
     let voiceConfig = { ...defaults };
     let voiceKey = '';
@@ -961,7 +1074,7 @@
       voiceConfig = cfg;
       voiceKey = gsv('key').value.trim();
       setTts(true);
-      const label = engine === 'browser' ? '浏览器朗读' : hayami ? '早见沙织 · 日文参考 → 中文朗读' : 'GPT-SoVITS';
+      const label = engine === 'browser' ? '浏览器朗读' : hayami ? '早见沙织 · 日文参考 → 日语朗读' : 'GPT-SoVITS';
       try {
         if (voiceKey) sessionStorage.setItem(keyStore, voiceKey);
         else sessionStorage.removeItem(keyStore);
@@ -982,28 +1095,52 @@
     gsv('test').addEventListener('click', () => {
       stopSpeech();
       abortListening();
-      speakGsv('你好，这里是暮色电台。', null, readVoiceFields(), gsv('key').value.trim());
+      speakGsv('こんにちは。今日も一緒に頑張ろうね。', null, readVoiceFields(), gsv('key').value.trim());
     });
 
     function speechPayload(cfg, text) {
+      const textLang = /[ぁ-ゖァ-ヺ]/.test(text) && ['zh','all_zh'].includes(cfg.textLang) ? 'ja' : cfg.textLang;
       if (cfg.format === 'openai_tts') return {
         model: 'gpt-sovits', voice: cfg.voice || defaults.voice, input: text, response_format: 'wav', speed: cfg.speed
       };
       if (cfg.format === 'gsv_v1') return {
-        text, text_language: cfg.textLang, refer_wav_path: cfg.ref, prompt_text: cfg.prompt,
+        text, text_language: textLang, refer_wav_path: cfg.ref, prompt_text: cfg.prompt,
         prompt_language: cfg.promptLang, speed: cfg.speed
       };
       return {
-        text, text_lang: cfg.textLang, ref_audio_path: cfg.ref, prompt_text: cfg.prompt,
+        text, text_lang: textLang, ref_audio_path: cfg.ref, prompt_text: cfg.prompt,
         prompt_lang: cfg.promptLang, speed_factor: cfg.speed, streaming_mode: false, media_type: 'wav', text_split_method: 'cut5',
         parallel_infer: false, batch_size: 1, top_k: 15, top_p: 1, temperature: 1, fragment_interval: 0.25
       };
+    }
+
+    async function speechLevels(blob) {
+      // Match the desktop's 25 ms PCM windows. Decoding must never block
+      // playback on browsers that can play but cannot decode the clip.
+      try {
+        const context = new OfflineAudioContext(1, 1, 32000);
+        const audio = await context.decodeAudioData(await blob.arrayBuffer());
+        const width = Math.round(audio.sampleRate / 40);
+        const channels = Array.from({ length: audio.numberOfChannels }, (_, i) => audio.getChannelData(i));
+        const levels = [];
+        for (let i = 0; i < audio.length; i += width) {
+          let sum = 0;
+          const end = Math.min(audio.length, i + width);
+          for (const channel of channels) {
+            for (let j = i; j < end; j++) sum += channel[j] * channel[j];
+          }
+          levels.push(Math.round(32768 * Math.sqrt(sum / ((end - i) * channels.length))));
+        }
+        return levels;
+      } catch { return null; }
     }
 
     async function speakGsv(text, button, cfg, key) {
       if (!validateVoice(cfg)) return;
       const job = { controller: new AbortController() };
       playback = job;
+      live2dBridge.speechPending = true;
+      syncSpeaking();
       readingBtn = button;
       if (button) button.textContent = '停止朗读';
       stopBtn.hidden = false;
@@ -1024,11 +1161,18 @@
         if (!response.ok) return complete('合成失败，HTTP ' + response.status);
         const blob = await response.blob();
         if (playback !== job) return;
+        const levels = await speechLevels(blob);
+        if (playback !== job) return;
         job.url = URL.createObjectURL(blob);
         const audio = job.audio = new Audio(job.url);
-        audio.onplay = () => {
+        audio.onplaying = () => {
           if (playback !== job) return;
+          const startedMs = Date.now() - audio.currentTime * 1000;
+          live2dBridge.mouthTrack = levels
+            ? { text, levels, startedMs, rate: cfg.speed || 1 }
+            : { text, startedMs, rate: cfg.speed || 1 };
           gsv('status').textContent = '正在朗读';
+          live2dBridge.speechPending = false;
           isTtsSpeaking = true;
           syncSpeaking();
         };
@@ -1046,7 +1190,7 @@
         playback = null;
         job.controller.abort();
         if (job.audio) {
-          job.audio.onplay = job.audio.onended = job.audio.onerror = null;
+          job.audio.onplaying = job.audio.onended = job.audio.onerror = null;
           job.audio.pause();
         }
         if (job.url) URL.revokeObjectURL(job.url);
@@ -1057,10 +1201,16 @@
       readingBtn = null;
       stopBtn.hidden = true;
       isTtsSpeaking = false;
+      live2dBridge.speechPending = false;
+      if (live2dBridge.afterSpeech) live2dBridge.queueGesture(live2dBridge.afterSpeech);
+      live2dBridge.afterSpeech = '';
+      live2dBridge.mouthTrack = null;
       syncSpeaking();
     }
 
     function stopSpeech() {
+      live2dBridge.afterSpeech = '';
+      clearTimeout(live2dBridge.gestureTimer);
       finishSpeech();
       window.speechSynthesis?.cancel();
     }
@@ -1075,17 +1225,34 @@
         return;
       }
       const next = new window.SpeechSynthesisUtterance(text);
-      next.lang = 'zh-CN';
-      const voice = synth.getVoices().find((v) => /^zh[-_]CN$/i.test(v.lang));
+      next.lang = 'ja-JP';
+      const voice = synth.getVoices().find((v) => /^ja(?:[-_]JP)?$/i.test(v.lang));
       if (voice) next.voice = voice;
       utterance = next;
+      live2dBridge.speechPending = true;
+      syncSpeaking();
       readingBtn = button;
       button.textContent = '停止朗读';
       stopBtn.hidden = false;
+      let startedAt = 0;
       next.onstart = () => {
         if (utterance !== next) return;
+        startedAt = Date.now();
+        live2dBridge.mouthTrack = { text, startedMs: startedAt, rate: next.rate || 1 };
+        live2dBridge.speechPending = false;
         isTtsSpeaking = true;
         syncSpeaking();
+      };
+      next.onboundary = (event) => {
+        if (utterance !== next || typeof event?.charIndex !== 'number') return;
+        const elapsedMs = event.elapsedTime > 0 ? event.elapsedTime * 1000 : Math.max(0, Date.now() - startedAt);
+        live2dBridge.mouthTrack = {
+          text,
+          startedMs: startedAt || Date.now(),
+          rate: next.rate || 1,
+          anchor: { charIndex: event.charIndex, elapsedMs }
+        };
+        live2dBridge.syncState();
       };
       next.onend = next.onerror = (event) => {
         if (utterance !== next) return;
@@ -1207,9 +1374,6 @@
       syncSpeaking();
     });
 
-    const welcome = chatLog?.querySelector('.is-claude');
-    if (welcome) addReadButton(welcome.querySelector('small'), welcome.querySelector('span').textContent, false);
-
     function appendMessage(role, text, opts) {
       if (!chatLog) return null;
       const box = document.createElement('div');
@@ -1218,7 +1382,7 @@
       if (opts && opts.isError) box.classList.add('is-error');
 
       const label = document.createElement('small');
-      label.textContent = role === 'user' ? '你' : 'Claude';
+      label.textContent = role === 'user' ? '你' : companion().name;
       const body = document.createElement('span');
       body.textContent = text;
       box.appendChild(label);
@@ -1333,6 +1497,7 @@
 
     function resetStream() {
       if (!activeAbort) return;
+      live2dBridge.chatTurn = null;
       activeAbort.abort();
       activeAbort = null;
       isStreamSpeaking = false;
@@ -1345,7 +1510,6 @@
       if (isRetry) interruptVoice();
       resetStream();
 
-      lastUserPrompt = userText;
       if (!isRetry) {
         chatHistory.push({ role: 'user', content: userText });
         while (chatHistory.length > 12) chatHistory.shift();
@@ -1362,17 +1526,17 @@
       if (useByok) {
         const norm = normalizeChatEndpoint(byok.baseUrl);
         if (norm.error) {
-          const msg = appendMessage('claude', `自定义接口配置有误：${norm.error}`, { isError: true, silent: true });
+          const msg = appendMessage('assistant', `自定义接口配置有误：${norm.error}`, { isError: true, silent: true });
           if (msg) attachMessageFooter(msg.box, '配置检查', '', userText, true);
           return;
         }
         if (!byok.model.trim()) {
-          const msg = appendMessage('claude', '请先在「模型设置」中填写模型 ID（例如 deepseek-chat）。', { isError: true, silent: true });
+          const msg = appendMessage('assistant', '请先在「模型设置」中填写模型 ID（例如 deepseek-chat）。', { isError: true, silent: true });
           if (msg) attachMessageFooter(msg.box, '配置检查', '', userText, true);
           return;
         }
         if (!byok.apiKey.trim() && !norm.isLocal) {
-          const msg = appendMessage('claude', '请先在「模型设置」中填写 API Key（仅存于本标签页会话内存）。', { isError: true, silent: true });
+          const msg = appendMessage('assistant', '请先在「模型设置」中填写 API Key（仅存于本标签页会话内存）。', { isError: true, silent: true });
           if (msg) attachMessageFooter(msg.box, '配置检查', '', userText, true);
           return;
         }
@@ -1390,20 +1554,22 @@
         };
       } else {
         reqBody = {
+          persona: activePersona,
           messages: chatHistory.slice(-12),
           mood: activeMood,
           focusActive: timerState === 'running',
-          memories: byok.injectMemory ? demoMemories.slice(0, 8) : []
+          memories: byok.injectMemory ? activeMemories().slice(0, 8) : []
         };
       }
 
       const controller = new AbortController();
       activeAbort = controller;
       setStreamingUI(true);
+      live2dBridge.beginChat(userText);
       live2dBridge.setThinking(true);
 
       const started = performance.now();
-      const entry = appendMessage('claude', '正在收听暮色电台信号…', { streaming: true, silent: true });
+      const entry = appendMessage('assistant', '正在收听暮色电台信号…', { streaming: true, silent: true });
       let fullText = '';
       let firstToken = false;
 
@@ -1439,10 +1605,15 @@
           if (!firstToken) {
             firstToken = true;
             if (entry) entry.body.textContent = '';
-            isStreamSpeaking = true;
+            isStreamSpeaking = !ttsEnabled;
+            if (isStreamSpeaking) live2dBridge.mouthTrack = { text: delta, startedMs: Date.now() };
             syncSpeaking();
           }
           fullText += delta;
+          if (isStreamSpeaking && live2dBridge.mouthTrack && fullText.length - (live2dBridge.mouthTrack.text?.length || 0) >= 6) {
+            live2dBridge.mouthTrack = { text: fullText, startedMs: live2dBridge.mouthTrack.startedMs };
+            live2dBridge.syncState();
+          }
           if (entry) {
             entry.body.textContent = fullText;
             if (chatLog) chatLog.scrollTop = chatLog.scrollHeight;
@@ -1487,8 +1658,10 @@
         }
       } finally {
         if (activeAbort === controller) {
+          if (!live2dBridge.chatTurn?.done) live2dBridge.chatTurn = null;
           live2dBridge.setThinking(false);
           isStreamSpeaking = false;
+          if (!isTtsSpeaking) live2dBridge.mouthTrack = null;
           syncSpeaking();
           activeAbort = null;
           setStreamingUI(false);
@@ -1579,16 +1752,21 @@
       resetStream();
       appendMessage('user', text);
 
+      if (text === '切换角色') {
+        applyPersona(activePersona === 'claude' ? 'kurisu' : 'claude', true);
+        return;
+      }
+
       // 1. Local instant commands (always zero-latency, zero-token, matching Desktop Workflow.ps1)
       if (/^(使用早见沙织|切换gsv|切换浏览器语音)$/i.test(text)) {
         enableVoice(text === '切换浏览器语音' ? 'browser' : 'gsv', text === '使用早见沙织');
-        appendMessage('claude', gsv('status').textContent, { silent: true });
+        appendMessage('assistant', gsv('status').textContent, { silent: true });
         return;
       }
       if (/^(语音状态|开启朗读|关闭朗读|停止朗读|开启麦克风|关闭麦克风)$/.test(text)) {
         if (text === '开启朗读' || text === '关闭朗读') setTts(text === '开启朗读');
         if (text.endsWith('麦克风')) setMic(text === '开启麦克风');
-        appendMessage('claude', text === '停止朗读' ? '已停止朗读。' : `${ttsBtn.textContent}，${micBtn.textContent}。`, { silent: true });
+        appendMessage('assistant', text === '停止朗读' ? '已停止朗读。' : `${ttsBtn.textContent}，${micBtn.textContent}。`, { silent: true });
         return;
       }
       if (/^(取消|停止|结束)$/.test(text)) {
@@ -1600,7 +1778,7 @@
       if (focusMatch) {
         const mins = Math.max(1, Math.min(180, Number(focusMatch[1])));
         startTimer(mins, `自定义专注`);
-        appendMessage('claude', PERSONA.focus(mins));
+        appendMessage('assistant', companion().lines.focus(mins));
         return;
       }
 
@@ -1610,16 +1788,17 @@
         const title = planMatch[2].trim();
         const mins = planMatch[3] ? Math.max(5, Math.min(180, Number(planMatch[3]))) : 25;
         addPlanRow(timeStr, title, mins);
-        appendMessage('claude', `已加入今日计划：${timeStr} ${title}（${mins} 分钟）。点击右侧 ▶ 可以立刻进入专注。`);
+        appendMessage('assistant', `已加入今日计划：${timeStr} ${title}（${mins} 分钟）。点击右侧 ▶ 可以立刻进入专注。`);
         return;
       }
 
       if (/^(?:查看|我的)?(?:长期)?记忆(?:列表)?[？?]?$/.test(text)) {
-        if (!demoMemories.length) {
-          appendMessage('claude', 'Claude 还没有保存长期记忆，试试输入「记住 #偏好 喜欢晚上 9 点后专注」。');
+        const notes = activeMemories();
+        if (!notes.length) {
+          appendMessage('assistant', `${companion().name} 还没有保存长期记忆，试试输入「记住 #偏好 喜欢晚上 9 点后专注」。`);
         } else {
-          const lines = demoMemories.map((m, i) => `${i + 1}. ${m.tag ? `[${m.tag}] ` : ''}${m.content}`);
-          appendMessage('claude', `Claude 的长期记忆（共 ${demoMemories.length} 条，对话时${byok.injectMemory ? '已开启' : '未开启'}注入）：\n${lines.join('\n')}`);
+          const lines = notes.map((m, i) => `${i + 1}. ${m.tag ? `[${m.tag}] ` : ''}${m.content}`);
+          appendMessage('assistant', `${companion().name} 的长期记忆（共 ${notes.length} 条，对话时${byok.injectMemory ? '已开启' : '未开启'}注入）：\n${lines.join('\n')}`);
         }
         return;
       }
@@ -1627,11 +1806,13 @@
       const memDel = text.match(/^(?:删除|忘掉)记忆\s*(?:第)?\s*(\d{1,2})\s*(?:条|项)?$/);
       if (memDel) {
         const idx = Number(memDel[1]) - 1;
-        if (idx >= 0 && idx < demoMemories.length) {
-          const [removed] = demoMemories.splice(idx, 1);
-          appendMessage('claude', `已从 Claude 的长期记忆中删除：「${removed.content}」。`);
+        const removed = activeMemories()[idx];
+        if (removed) {
+          memories.splice(memories.indexOf(removed), 1);
+          renderMemories();
+          appendMessage('assistant', `已从 ${companion().name} 的长期记忆中删除：「${removed.content}」。`);
         } else {
-          appendMessage('claude', '没有找到对应序号的记忆，输入「查看记忆」可核对序号。');
+          appendMessage('assistant', '没有找到对应序号的记忆，输入「查看记忆」可核对序号。');
         }
         return;
       }
@@ -1646,8 +1827,9 @@
           body = tagMatch[2].trim();
         }
         if (body) {
-          demoMemories.unshift({ tag, content: body });
-          appendMessage('claude', `已记住${tag ? ` [${tag}]` : ''}：「${body}」。之后的 AI 对话会自动参考这条记忆（网页端仅留在当前页面）。`);
+          memories.unshift({ personaId: activePersona, tag, content: body });
+          renderMemories();
+          appendMessage('assistant', `已记住${tag ? ` [${tag}]` : ''}：「${body}」。仅在当前页面保留，启用记忆注入后供 AI 参考。`);
           return;
         }
       }
@@ -1659,24 +1841,64 @@
       }
 
       // 3. Offline Local Persona Rules fallback
-      if (/你好|嗨|hi|hello|在吗/i.test(text)) {
-        appendMessage('claude', PERSONA.greeting);
-        return;
-      }
-      if (/学|循环|代码|编程|复习|c语言/i.test(text)) {
-        appendMessage('claude', PERSONA.study);
-        return;
-      }
-      if (/休息|累|歇|困/i.test(text)) {
-        appendMessage('claude', PERSONA.rest);
-        return;
-      }
-
-      appendMessage(
-        'claude',
-        '当前处于纯本地规则模式。点击左上角「模型设置」即可切回免费 AI 直聊，或填入你自己的 OpenAI 兼容接口开启流式对话。'
-      );
+      live2dBridge.beginChat(text);
+      const lines = companion().lines;
+      let reply = lines.fallback;
+      if (/累了|好累|很累|太累|困了|休息|难过|不开心|疲れ|眠い|つらい|辛い|悲しい|落ち込|しんどい|休みたい/i.test(text)) reply = lines.rest;
+      else if (/失败|报错|没(?:有)?(?:完成|成功|通过)|失敗|エラー|できな|出来な|うまくいか|成功しな|わからない/i.test(text)) reply = lines.struggle;
+      else if (activePersona === 'kurisu' && /^(?:我的)?助手(?:[，。？、！!,\s]|$)|クリスティーナ|克里斯蒂娜|傲娇|ツンデレ/i.test(text)) reply = lines.assistant;
+      else if (/你真可爱|可爱|喜欢你|你真厉害|かわいい|可愛い|大好き|きれいだね|優しいね/i.test(text)) reply = lines.praise;
+      else if (/成功了|完成了|终于做到了|通过了|成功した|やったぞ|できた(?:よ|ぞ|！|$)|うまくいった/i.test(text)) reply = lines.success;
+      else if (/循环|数组|C\s*语言|代码|编程|复习|ループ|配列|コード|プログラム|繰り返し|Ｃ言語|C言語/i.test(text)) reply = lines.study;
+      else if (/你好|早安|早上好|晚上好|嗨|\bhi\b|hello|你是谁|在吗|こんにちは|おはよう|こんばんは|ただいま|はじめまして|自己紹介/i.test(text)) reply = lines.greeting;
+      else if (/累|困|歇|休憩/i.test(text)) reply = lines.rest;
+      appendMessage('assistant', reply);
     }
+
+    function applyPersona(personaId, notify) {
+      const next = personaId === 'kurisu' ? 'kurisu' : 'claude';
+      if (notify && next === activePersona) return;
+      if (notify) {
+        interruptVoice();
+        resetStream();
+        clearTimeout(live2dBridge.gestureTimer);
+        syncSpeaking();
+        try { localStorage.setItem(PERSONA_KEY, next); } catch { /* Page only. */ }
+      }
+      activePersona = next;
+      document.getElementById('kurisu-expressions').hidden = next !== 'kurisu';
+      const profile = companion();
+      document.querySelectorAll('[data-persona]').forEach(btn => {
+        const selected = btn.dataset.persona === activePersona;
+        btn.classList.toggle('is-active', selected);
+        btn.setAttribute('aria-pressed', String(selected));
+      });
+      document.querySelector('.arch-name').textContent = profile.name;
+      document.getElementById('arch-frame').classList.toggle('is-kurisu', next === 'kurisu');
+      const portrait = document.querySelector('.arch-character');
+      portrait.src = profile.portrait;
+      portrait.alt = `Project ECHO 角色 ${profile.name} 立绘`;
+      document.getElementById('arch-frame').setAttribute('aria-label', `轻点 ${profile.name} 触发互动轻语`);
+      live2dBridge.frame.title = `${profile.name} Live2D 交互舞台`;
+      document.querySelector('[data-stance="folded"]').textContent = profile.foldedLabel;
+      document.querySelector('.chat-welcome p').textContent = profile.moodWhispers.gentle[0];
+      chatInput.placeholder = `给 ${profile.name} 写一条消息，或输入「切换角色」「专注 5」…`;
+      live2dBridge.chatTurn = null;
+      chatHistory.length = 0;
+      chatLog.replaceChildren();
+      appendMessage('assistant', notify ? profile.lines.greeting : profile.lines.welcome, { silent: true });
+      syncChatModeUI();
+      renderMemories();
+      live2dBridge.syncPersona();
+      live2dBridge.emotion = live2dBridge.mood === 'focus' ? 'focus' : 'smile';
+      live2dBridge.syncState();
+      if (notify) showWhisper(profile.lines.greeting);
+      else document.getElementById('arch-whisper').textContent = profile.moodWhispers[activeMood][0];
+    }
+
+    document.querySelectorAll('[data-persona]').forEach(btn => {
+      btn.addEventListener('click', () => applyPersona(btn.dataset.persona, true));
+    });
 
     // Wire model settings drawer & controls
     modelToggleBtn?.addEventListener('click', () => {
@@ -1745,18 +1967,19 @@
     chatClearBtn?.addEventListener('click', () => {
       interruptVoice();
       resetStream();
+      live2dBridge.chatTurn = null;
       chatHistory.length = 0;
-      lastUserPrompt = '';
+      live2dBridge.syncState();
       if (chatLog) {
         chatLog.innerHTML = '';
       }
-      appendMessage('claude', '已经开启新对话。今天想先聊什么，或者先定一段专注时间？', { silent: true });
+      appendMessage('assistant', companion().lines.welcome, { silent: true });
     });
 
     chatForm?.addEventListener('submit', (e) => {
       e.preventDefault();
       interruptVoice();
-      if (activeAbort) {
+      if (activeAbort && chatInput?.value.trim() !== '切换角色') {
         activeAbort.abort();
         return;
       }
@@ -1771,7 +1994,7 @@
 
     // Probe /api/chat capability so local static previews degrade gracefully
     loadSavedConfig();
-    syncChatModeUI();
+    applyPersona(activePersona, false);
     syncTimerUI();
 
     fetch('/api/chat', { method: 'GET', cache: 'no-store' })

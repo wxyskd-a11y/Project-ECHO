@@ -2,7 +2,7 @@
 
 [中文](README.md) · **English** · [Live Web & Live2D Demo](https://project-echo-254.pages.dev) · [Architecture](docs/architecture.md) · [Spec](docs/spec.md) · [CI Checks](https://github.com/wxyskd-a11y/Project-ECHO/actions)
 
-Project ECHO is an open-source, offline-first personal desktop companion and focus assistant built for Windows, paired with a zero-install web stage. It runs completely offline by default with a focus timer, daily planner, explicit local long-term memory, offline speech synthesis, and optional bring-your-own-model chat. *"Claude"* is the default persona name—the underlying chat engine is model-agnostic and fully controlled by the user.
+Project ECHO is an open-source, offline-first personal desktop companion and focus assistant built for Windows, paired with a zero-install web stage. It runs completely offline by default with a focus timer, daily planner, explicit local long-term memory, offline speech synthesis, and optional bring-your-own-model chat. Built-in personas include **Claude** (default) and **Makise Kurisu**, with persona switching preserving running or paused focus timers—the underlying chat engine is model-agnostic and fully controlled by the user.
 
 <img src="docs/desktop.png" width="684" alt="Project ECHO desktop client">
 
@@ -11,7 +11,7 @@ Project ECHO is an open-source, offline-first personal desktop companion and foc
 - **Zero-dependency Windows runtime**: Runs natively on Windows PowerShell 5.1 and WPF—download and double-click [start.cmd](start.cmd) with no third-party installers.
 - **Offline & privacy by default**: Works out of the box without network access. API keys stay in process memory only (never persisted to disk or the repo), chat history stays in memory and clears on exit, and microphones, auto-TTS, cloud APIs, and bridges are all disabled by default.
 - **Dual desktop views**: Switch seamlessly between **Twilight Lounge** (full chat, drawers, focus timer, character stage) and **Signal Station** (compact always-on-top widget) while sharing the same live timer and stage state.
-- **Live Web & Live2D preview**: Try the browser edition at [https://project-echo-254.pages.dev](https://project-echo-254.pages.dev) (deployed via Cloudflare Pages from `site/`), featuring shared Live2D Cubism 4/5 motion controllers, mouse gaze tracking, pose transitions, and optional Workers AI or custom API chat.
+- **Live Web & Live2D preview**: Try the browser edition at [https://project-echo-254.pages.dev](https://project-echo-254.pages.dev) (deployed via Cloudflare Pages from `site/`), featuring dual-persona Live2D Cubism 4/5 models (**Claude** and **Makise Kurisu**) with shared motion controllers, mouse gaze tracking, dual-stance pose transitions, Japanese per-phoneme lip-sync, and optional Workers AI or custom API chat.
 
 ## Architecture
 
@@ -65,10 +65,10 @@ Desktop preferences, daily plans, explicit long-term memory, and non-secret voic
 ### Interruptible Voice & GPT-SoVITS (M4)
 - Offline Windows `System.Speech` synthesis and push-to-talk dictation (microphone off by default).
 - Supports local **GPT-SoVITS** (`api_v2`, `api_v1`, or OpenAI TTS-compatible endpoints) on both desktop and web, including emotion-matched reference audio (`GsvEmotionRefs`), CPU inference tuning, and a loopback-only CORS launcher ([Start-EchoGsv.ps1](scripts/Start-EchoGsv.ps1) + [gsv_cors_wrapper.py](scripts/gsv_cors_wrapper.py)).
-- Real-time Live2D lip-sync with instant interruption via Stop, `Esc`, push-to-talk, or sending a new message.
+- Real-time Japanese per-phoneme Live2D lip-sync (aligned to SAPI visemes, WAV voice envelopes, or Web Speech boundaries) with instant interruption via Stop, `Esc`, push-to-talk, or sending a new message.
 
-### Live2D Cubism 4/5 & Procedural WebGL Stage
-- Shared motion controller logic between desktop ([src/Echo.Desktop/live2d](src/Echo.Desktop/live2d)) and web ([site/live2d](site/live2d)) supporting gaze tracking, camera framing (close-up / medium / full), three-stage pose transitions (`folded ↔ relaxed`), procedural arm/hand motions, and automatic static fallback when `prefers-reduced-motion` is enabled.
+### Dual-Persona Live2D Cubism 4/5 & Procedural WebGL Stage
+- Shared motion controller logic between desktop ([src/Echo.Desktop/live2d](src/Echo.Desktop/live2d)) and web ([site/live2d](site/live2d)) supporting both **Claude** (`folded ↔ relaxed`) and **Makise Kurisu** (`folded` crossed-arms `↔ relaxed` hands-down, 4K desktop & 2K web bundles), gaze tracking, camera framing (close-up / medium / full), 16 expressive arm/hand gestures, smooth cross-persona fade transitions, and automatic static fallback when `prefers-reduced-motion` is enabled.
 
 ### Optional AstrBot / QQ Loopback Bridge
 - Connects an existing local AstrBot + NapCat instance via [astrbot_plugin_echo_bridge](integrations/astrbot_plugin_echo_bridge) on `127.0.0.1:6189` using a local random token—syncing long-term memories bidirectionally and streaming QQ mentions into ECHO, or running headless via [Start-EchoQQBridge.ps1](scripts/Start-EchoQQBridge.ps1).

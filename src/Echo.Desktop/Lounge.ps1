@@ -51,7 +51,7 @@ function Sync-Lounge {
     (Get-DeskPart TimerAction).Content=if(!$state.Deadline){'开始专注'}elseif($null -ne $ui.Paused){'恢复'}else{'暂停'}
     (Get-DeskPart Stop).Visibility=$window.FindName('ActiveActions').Visibility
     (Get-DeskPart Time).Text=$window.FindName('Status').Text
-    (Get-DeskPart Invitation).Text=if ($p.id -eq 'claude') {'今天，想从哪里聊起？'} else {'准备好一起学点什么了吗？'}
+    (Get-DeskPart Invitation).Text=if ($p.id -eq 'kurisu') {'今天想先攻克哪个课题？'} else {'今天，想从哪里聊起？'}
     $hr=(Get-Date).Hour
     (Get-DeskPart Salute).Text=if($hr -lt 5){'夜深了。'}elseif($hr -lt 12){'早上好。'}elseif($hr -lt 18){'下午好。'}else{'晚上好。'}
     (Get-DeskPart Date).Text=(Get-Date).ToString('MM 月 dd 日  dddd',[Globalization.CultureInfo]::GetCultureInfo('zh-CN'))
@@ -207,6 +207,7 @@ function Add-ConversationTurn([string]$Text,[bool]$Mine,[string]$Meta='') {
 }
 function Select-Conversation([int]$Index) {
     if ($book.Index -ge 0) { $book.Items[$book.Index].Draft=$draft.Text }
+    if ($book.ContainsKey('Ready')) { $live2d.ChatTurn=$null }
     $book.Index=$Index
     $item=$book.Items[$Index]
     (Get-DeskPart Messages).Children.Clear()

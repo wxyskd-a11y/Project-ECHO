@@ -82,7 +82,7 @@ function Apply-PortraitDifferential($Profile) {
 }
 
 function Apply-StageVariantMedia($Profile) {
-    if ((Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) -and $claudeLive.Enabled) {
+    if ($state.Persona.id -eq 'claude' -and (Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) -and $claudeLive.Enabled) {
         Sync-ClaudeLiveFrame -Force
         return
     }
@@ -122,7 +122,7 @@ function Sync-CompanionPresence {
     $prof=Get-EchoPresenceProfile -Mode $mode -Mood $state.Mood -Speaking $speaking -ReducedMotion $reduced
     $presence.Profile=$prof
 
-    $key="$($prof.Mode)|$($prof.Mood)|$($prof.Speaking)|$($prof.ReducedMotion)|$($window.WindowState)|$($live2d.Enabled -and $live2d.Ready)"
+    $key="$($state.Persona.id)|$($prof.Mode)|$($prof.Mood)|$($prof.Speaking)|$($prof.ReducedMotion)|$($window.WindowState)|$($live2d.Enabled -and $live2d.Ready)"
     if ($key -ne $presence.LastKey) {
         $presence.LastKey=$key
         Apply-PortraitDifferential $prof
@@ -177,80 +177,84 @@ $portraitPanel.Add_MouseLeftButtonUp({
     Invoke-CompanionStageTap 'body'
 })
 
-if ((Get-Variable -Name live2d -ErrorAction SilentlyContinue) -and ($live2d.RigReady -or $live2d.CubismClaude)) {
-    if ($live2d.CubismClaude -and $live2d.FoldedUrl) {
-        $stances=[Windows.Controls.MenuItem]::new()
-        $stances.Header='Claude · 站姿'
-        foreach ($url in $live2d.FoldedUrl,$live2d.OriginalUrl) {
-            $choice=[Windows.Controls.MenuItem]::new()
-            $choice.Header=if ($url -eq $live2d.FoldedUrl) {'双手交叠'} else {'自然垂手'}
-            $choice.Tag=$url
-            $choice.Add_Click({
-                param($sender,$eventArgs)
-                if ((Test-ClaudeCubism) -and $live2d.Enabled -and $sender.Tag -eq $live2d.ClaudeUrl) { return }
-                [void](Select-EchoLive2DModel $sender.Tag -Transient)
-                Sync-CompanionPresence
-            })
-            [void]$stances.Items.Add($choice)
-        }
-        $menu.Add_Opened({
+# Rebuild the model section on opening, including when only one rig is installed.
+$stageMenuStart=$menu.Items.Count
+function Update-EchoStageMenu {
+    while ($menu.Items.Count -gt $stageMenuStart) { $menu.Items.RemoveAt($stageMenuStart) }
+    $name=$state.Persona.name
+    if ($live2d.CubismClaude -or ($state.Persona.id -eq 'claude' -and $live2d.RigReady)) {
+        if ($live2d.CubismClaude -and $live2d.FoldedUrl) {
+            $stances=[Windows.Controls.MenuItem]::new()
+            $stances.Header="$name · 站姿"
+            foreach ($url in $live2d.FoldedUrl,$live2d.OriginalUrl) {
+                $choice=[Windows.Controls.MenuItem]::new()
+                $choice.Header=if ($url -eq $live2d.FoldedUrl) {
+                    if ($state.Persona.id -eq 'kurisu') {'抱胸'} else {'双手交叠'}
+                } else {'自然垂手'}
+                $choice.Tag=$url
+                $choice.Add_Click({
+                    param($sender,$eventArgs)
+                    if ((Test-ClaudeCubism) -and $live2d.Enabled -and $sender.Tag -eq $live2d.ClaudeUrl) { return }
+                    [void](Select-EchoLive2DModel $sender.Tag -Transient)
+                    Sync-CompanionPresence
+                })
+                [void]$stances.Items.Add($choice)
+            }
             foreach ($item in $stances.Items) {
                 $item.IsChecked=(Test-ClaudeCubism) -and $live2d.Enabled -and $item.Tag -eq $live2d.ClaudeUrl
             }
-        })
-        [void]$menu.Items.Add($stances)
-    }
-    if ($live2d.FullAvailable -or $live2d.CubismClaude) {
-        Add-BackgroundOption 'Claude · 全身' { Set-ClaudeFraming $true }
-    }
-    if ($live2d.CubismClaude -and $live2d.ArmRig) {
-        Add-BackgroundOption 'Claude · 中景' { Set-ClaudeFraming $false -Medium }
-    }
-    Add-BackgroundOption 'Claude · 近景' { Set-ClaudeFraming $false }
-    if ($live2d.Layered -or $live2d.CubismClaude) {
-        $gestures=[Windows.Controls.MenuItem]::new()
-        $gestures.Header='Claude · 动作'
-        if ($live2d.CubismClaude -and $live2d.OriginalRig) {
-            $gestureNames=[ordered]@{nod='轻轻点头';tilt='歪头';wink='眨单眼';shake='摇头';listen='侧耳倾听';stretch='闭眼深呼吸'}
-            if ($live2d.RichRig) {
-                $gestureNames['pet']='摸头回应'
-                $gestureNames['joy']='开心轻晃'
-                $gestureNames['cheer']='元气欢呼'
-                $gestureNames['pray']='双手捧心'
-                $gestureNames['giggle']='掩口轻笑'
-                $gestureNames['peek']='好奇探头'
-                $gestureNames['shy']='害羞微缩'
-                $gestureNames['sigh']='轻叹放松'
-            }
-            if ($live2d.ArmRig) {
-                $gestureNames['welcome']='展臂欢迎'
+            [void]$menu.Items.Add($stances)
+        }
+        if ($live2d.FullAvailable -or $live2d.CubismClaude) {
+            Add-BackgroundOption "$name · 全身" { Set-ClaudeFraming $true }
+        }
+        if ($live2d.CubismClaude -and $live2d.ArmRig) {
+            Add-BackgroundOption "$name · 中景" { Set-ClaudeFraming $false -Medium }
+        }
+        Add-BackgroundOption "$name · 近景" { Set-ClaudeFraming $false }
+        if ($live2d.Layered -or $live2d.CubismClaude) {
+            $gestures=[Windows.Controls.MenuItem]::new()
+            $gestures.Header="$name · 动作"
+            if ($live2d.CubismClaude -and $live2d.OriginalRig) {
+                $gestureNames=[ordered]@{nod='轻轻点头';tilt='歪头';wink='眨单眼';shake='摇头';listen='侧耳倾听';stretch='闭眼深呼吸'}
                 if ($live2d.RichRig) {
-                    $gestureNames['wave']='招手打招呼'
-                    $gestureNames['waveBoth']='双手挥挥'
-                    $gestureNames['heart']='轻按心口'
+                    $gestureNames['pet']='摸头回应'
+                    $gestureNames['joy']='开心轻晃'
+                    $gestureNames['cheer']='元气欢呼'
+                    $gestureNames['pray']='双手捧心'
+                    $gestureNames['giggle']='掩口轻笑'
+                    $gestureNames['peek']='好奇探头'
+                    $gestureNames['shy']='害羞微缩'
+                    $gestureNames['sigh']='轻叹放松'
                 }
-                $gestureNames['offerR']='右手示意'
-                $gestureNames['offerL']='左手示意'
-                if ($live2d.FoldedUrl) { $gestureNames['settle']='轻拢双手' }
-                $gestureNames['curtsy']='欠身致意'
+                if ($live2d.ArmRig) {
+                    $gestureNames['welcome']='展臂欢迎'
+                    if ($live2d.RichRig) {
+                        $gestureNames['wave']='招手打招呼'
+                        $gestureNames['waveBoth']='双手挥挥'
+                        $gestureNames['heart']='轻按心口'
+                    }
+                    $gestureNames['offerR']='右手示意'
+                    $gestureNames['offerL']='左手示意'
+                    if ($live2d.FoldedUrl) { $gestureNames['settle']=if ($state.Persona.id -eq 'kurisu') {'抱胸'} else {'轻拢双手'} }
+                    $gestureNames['curtsy']='欠身致意'
+                }
+            } else {
+                $gestureNames=[ordered]@{wave='挥手';tuck='整理头发';heart='扶胸';think='托腮';fold='双手交叠';stretch='舒展双臂'}
+                if ($live2d.CubismClaude -and $live2d.Palm) { $gestureNames['bloom']='掌心花火' }
             }
-        } else {
-            $gestureNames=[ordered]@{wave='挥手';tuck='整理头发';heart='扶胸';think='托腮';fold='双手交叠';stretch='舒展双臂'}
-            if ($live2d.CubismClaude -and $live2d.Palm) { $gestureNames['bloom']='掌心花火' }
-        }
-        foreach ($key in $gestureNames.Keys) {
-            $entry=[Windows.Controls.MenuItem]::new()
-            $entry.Header=$gestureNames[$key]
-            $entry.Tag=$key
-            $entry.Add_Click({
-                param($sender,$eventArgs)
-                if (($live2d.Kind -eq 'claude-rig' -or (Test-ClaudeCubism)) -and $live2d.Enabled -and $live2d.Ready) {
-                    [void]$live2d.Control.CoreWebView2.ExecuteScriptAsync("(window.echoRig || window.echoStage).play('$($sender.Tag)')")
-                }
-            })
-            [void]$gestures.Items.Add($entry)
-        }
-        $menu.Add_Opened({
+            foreach ($key in $gestureNames.Keys) {
+                $entry=[Windows.Controls.MenuItem]::new()
+                $entry.Header=$gestureNames[$key]
+                $entry.Tag=$key
+                $entry.Add_Click({
+                    param($sender,$eventArgs)
+                    if (($live2d.Kind -eq 'claude-rig' -or (Test-ClaudeCubism)) -and $live2d.Enabled -and $live2d.Ready) {
+                        [void]$live2d.Control.CoreWebView2.ExecuteScriptAsync("(window.echoRig || window.echoStage).play('$($sender.Tag)')")
+                    }
+                })
+                [void]$gestures.Items.Add($entry)
+            }
             if ($live2d.FoldedUrl) {
                 $folded=$live2d.ClaudeUrl -eq $live2d.FoldedUrl
                 foreach ($item in $gestures.Items) {
@@ -262,54 +266,55 @@ if ((Get-Variable -Name live2d -ErrorAction SilentlyContinue) -and ($live2d.RigR
                 $gestures.Items[$gestures.Items.Count-1].Visibility=if (Test-ClaudeCubism) {'Visible'} else {'Collapsed'}
             }
             $gestures.IsEnabled=($live2d.Kind -eq 'claude-rig' -or (Test-ClaudeCubism)) -and $live2d.Enabled -and $live2d.Ready -and (Test-MotionAllowed) -and !$state.Deadline -and !($book.Index -ge 0 -and $book.Items[$book.Index].Pending)
-        })
-        [void]$menu.Items.Add($gestures)
-        if ($live2d.CubismClaude -and $live2d.RichRig) {
-            $expressionsMenu=[Windows.Controls.MenuItem]::new()
-            $expressionsMenu.Header='Claude · 表情'
-            $expressionNames=[ordered]@{
-                ''='自动（随对话联动）'; smile='温柔微笑'; happy='开心弯眼'; shy='害羞脸红'
-                surprised='轻微惊讶'; sad='温柔安慰'; angry='小小鼓嘴'; focus='沉静专注'
-            }
-            foreach ($key in $expressionNames.Keys) {
-                $choice=[Windows.Controls.MenuItem]::new()
-                $choice.Header=$expressionNames[$key]
-                $choice.Tag=$key
-                $choice.IsCheckable=$true
-                $choice.Add_Click({ param($sender,$eventArgs) Set-EchoLive2DExpressionPin $sender.Tag })
-                [void]$expressionsMenu.Items.Add($choice)
-            }
-            $menu.Add_Opened({
+            [void]$menu.Items.Add($gestures)
+            if ($live2d.CubismClaude -and $live2d.RichRig) {
+                $expressionsMenu=[Windows.Controls.MenuItem]::new()
+                $expressionsMenu.Header="$name · 表情"
+                $expressionNames=[ordered]@{
+                    ''='自动（随对话联动）'; smile='温柔微笑'; happy='开心弯眼'; shy='害羞脸红'
+                    surprised='轻微惊讶'; sad='温柔安慰'; angry='小小鼓嘴'; focus='沉静专注'
+                }
+                foreach ($key in $expressionNames.Keys) {
+                    $choice=[Windows.Controls.MenuItem]::new()
+                    $choice.Header=$expressionNames[$key]
+                    $choice.Tag=$key
+                    $choice.IsCheckable=$true
+                    $choice.Add_Click({ param($sender,$eventArgs) Set-EchoLive2DExpressionPin $sender.Tag })
+                    [void]$expressionsMenu.Items.Add($choice)
+                }
                 $expressionsMenu.IsEnabled=(Test-ClaudeCubism) -and $live2d.Enabled -and $live2d.Ready
                 foreach ($item in $expressionsMenu.Items) {
                     $item.IsChecked=$item.Tag -eq $live2d.EmotionPin
                 }
+                [void]$menu.Items.Add($expressionsMenu)
+            }
+        }
+    } elseif ($state.Persona.id -eq 'claude' -and (Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) -and $claudeLive.Assets.Ready) {
+        Add-BackgroundOption 'Claude 2.5D 动态立绘' { [void](Enable-ClaudeLiveStage $true); Sync-CompanionPresence }
+    }
+    if ($live2d.Assets.Ready) {
+        foreach ($m in $live2d.Assets.Models) {
+            if ($m.RelativeUrl -in $live2d.BuiltInUrls) { continue }
+            $custom=[Windows.Controls.MenuItem]::new()
+            $custom.Header="Live2D · $($m.Name)"
+            $custom.Tag=$m.RelativeUrl
+            $custom.Add_Click({
+                param($sender,$eventArgs)
+                [void](Select-EchoLive2DModel $sender.Tag)
+                Sync-CompanionPresence
             })
-            [void]$menu.Items.Add($expressionsMenu)
+            [void]$menu.Items.Add($custom)
+        }
+    } else {
+        Add-BackgroundOption 'Live2D 角色（待配置模型）' {
+            $hint="Live2D 舞台已内置。运行 scripts\Setup-Live2D.ps1 准备运行库，并将 *.model3.json 模型放入 runtime\live2d\model\ 即可自动启用。"
+            $state.Text=$hint
+            $window.FindName('Reply').Text=$hint
+            Add-ConversationTurn $hint $false 'Live2D'
         }
     }
-} elseif ((Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) -and $claudeLive.Assets.Ready) {
-    Add-BackgroundOption 'Claude 2.5D 动态立绘' { [void](Enable-ClaudeLiveStage $true); Sync-CompanionPresence }
 }
-if ($live2d.Assets.Ready) {
-    foreach ($m in $live2d.Assets.Models) {
-        if ($live2d.CubismClaude -and $m.RelativeUrl -in @($live2d.OriginalUrl,$live2d.FoldedUrl)) { continue }
-        $modelId=$m.Name
-        Add-BackgroundOption "Live2D · $modelId" ({
-            param($s,$e)
-            if (Get-Command Enable-ClaudeLiveStage -ErrorAction SilentlyContinue) { [void](Enable-ClaudeLiveStage $false) }
-            [void](Select-EchoLive2DModel $modelId)
-            Sync-CompanionPresence
-        }.GetNewClosure())
-    }
-} else {
-    Add-BackgroundOption 'Live2D 角色（待配置模型）' {
-        $hint="Live2D 舞台已内置。运行 scripts\Setup-Live2D.ps1 准备运行库，并将 *.model3.json 模型放入 runtime\live2d\model\ 即可自动启用。"
-        $state.Text=$hint
-        $window.FindName('Reply').Text=$hint
-        Add-ConversationTurn $hint $false 'Live2D'
-    }
-}
-
+$menu.Add_Opened({ Update-EchoStageMenu })
+Update-EchoStageMenu
 $window.Add_StateChanged({Sync-CompanionPresence})
 Sync-CompanionPresence

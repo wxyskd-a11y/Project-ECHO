@@ -11,7 +11,7 @@
   <meta property="og:image" content="assets/desktop.png">
   <meta name="theme-color" content="#131210">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=kurisu-4">
 </head>
 <body>
   <canvas id="dust-canvas" aria-hidden="true"></canvas>
@@ -88,7 +88,7 @@
 
           <div class="hero-stage">
             <div class="whisper-slot">
-              <div class="arch-whisper is-visible" id="arch-whisper" aria-live="polite">今天想先完成哪件小事？</div>
+              <div class="arch-whisper is-visible" id="arch-whisper" aria-live="polite">今日は何から始めようか。</div>
             </div>
 
             <div class="arch-wrapper">
@@ -101,6 +101,11 @@
                 <span class="arch-loading" id="arch-loading" aria-hidden="true">Live2D 载入中…</span>
                 <span class="arch-name">Claude</span>
               </div>
+            </div>
+
+            <div class="persona-switch" role="group" aria-label="切换陪伴角色">
+              <button type="button" data-persona="claude" class="is-active" aria-pressed="true">Claude</button>
+              <button type="button" data-persona="kurisu" aria-pressed="false">牧濑红莉栖</button>
             </div>
 
             <div class="mood-bar" role="group" aria-label="切换三档陪伴氛围">
@@ -121,14 +126,27 @@
                   <button type="button" class="stage-pill" data-framing="full">全身</button>
                 </div>
                 <span class="stage-sep" aria-hidden="true"></span>
-                <div class="stage-pills" role="group" aria-label="切换 Claude 站姿">
+                <div class="stage-pills" role="group" aria-label="切换角色站姿">
                   <button type="button" class="stage-pill is-active" data-stance="folded">交叠</button>
                   <button type="button" class="stage-pill" data-stance="relaxed">垂手</button>
                 </div>
               </div>
+              <div class="stage-row" id="kurisu-expressions" hidden>
+                <span class="stage-tag">表情</span>
+                <div class="stage-pills stage-actions" role="group" aria-label="选择红莉栖的表情">
+                  <button type="button" class="stage-pill is-active" data-emotion="" aria-pressed="true">自动</button>
+                  <button type="button" class="stage-pill" data-emotion="smile">浅笑</button>
+                  <button type="button" class="stage-pill" data-emotion="happy">开心</button>
+                  <button type="button" class="stage-pill" data-emotion="shy">害羞</button>
+                  <button type="button" class="stage-pill" data-emotion="angry">不悦</button>
+                  <button type="button" class="stage-pill" data-emotion="surprised">惊讶</button>
+                  <button type="button" class="stage-pill" data-emotion="sad">失落</button>
+                  <button type="button" class="stage-pill" data-emotion="focus">专注</button>
+                </div>
+              </div>
               <div class="stage-row">
                 <span class="stage-tag">互动</span>
-                <div class="stage-pills stage-actions" role="group" aria-label="触发 Claude 常用互动动作">
+                <div class="stage-pills stage-actions" role="group" aria-label="触发角色常用互动动作">
                   <button type="button" class="stage-pill" data-action="pet">摸头</button>
                   <button type="button" class="stage-pill" data-action="wave">招手</button>
                   <button type="button" class="stage-pill" data-action="waveBoth">双手挥挥</button>
@@ -139,7 +157,7 @@
               </div>
               <div class="stage-row">
                 <span class="stage-tag">更多</span>
-                <div class="stage-pills stage-actions" role="group" aria-label="触发 Claude 更多表情与姿态">
+                <div class="stage-pills stage-actions" role="group" aria-label="触发角色更多表情与姿态">
                   <button type="button" class="stage-pill" data-action="giggle">掩口轻笑</button>
                   <button type="button" class="stage-pill" data-action="peek">好奇探头</button>
                   <button type="button" class="stage-pill" data-action="shy">害羞</button>
@@ -161,7 +179,7 @@
               <p class="section-kicker">Interactive Preview</p>
               <h2 class="section-title">先听一段「暮色电台」</h2>
               <p class="section-desc">
-                下方已接入真 AI 流式对话（默认免密钥体验 Cloudflare Workers AI，也可随时切换你自己的 OpenAI 兼容接口）并保留本地计划、记忆与专注指令，实时联动上方 Claude Live2D 口型与表情。
+                下方已接入真 AI 流式对话（默认免密钥体验 Cloudflare Workers AI，也可随时切换你自己的 OpenAI 兼容接口）并保留本地计划、记忆与专注指令，实时联动上方角色的 Live2D 口型与表情。
               </p>
             </div>
           </div>
@@ -190,6 +208,10 @@
                         <span id="chat-mode-label">Claude · 免费 AI 直聊</span>
                         <span class="signal-caret" aria-hidden="true">模型设置 ▾</span>
                       </button>
+                      <div class="persona-switch" role="group" aria-label="切换陪伴角色">
+                        <button type="button" data-persona="claude" class="is-active" aria-pressed="true">Claude</button>
+                        <button type="button" data-persona="kurisu" aria-pressed="false">牧濑红莉栖</button>
+                      </div>
                       <button type="button" class="meta-action-btn" id="chat-clear-btn" title="清空当前网页会话">新对话</button>
                       <button type="button" class="meta-action-btn" id="voice-tts-btn" aria-pressed="false">朗读：关</button>
                       <button type="button" class="meta-action-btn" id="voice-stop-btn" hidden>停止朗读</button>
@@ -290,6 +312,12 @@
                     </div>
                   </div>
 
+                  <details class="web-memories">
+                    <summary>本页记忆 <span id="memory-count">0</span></summary>
+                    <ol id="memory-list"></ol>
+                    <p>仅在本页保留。输入「记住 …」添加，输入「删除记忆 1」删除第一条。</p>
+                  </details>
+
                   <div class="chat-welcome">
                     <h3 id="time-greeting">晚上好。</h3>
                     <p>今天，想从哪里聊起？</p>
@@ -298,7 +326,7 @@
                   <div class="chat-log" id="chat-log" aria-live="polite">
                     <div class="chat-msg is-claude">
                       <small>Claude</small>
-                      <span>今天想先完成哪件小事？可以直接找我聊天，或者输入「专注 5」「记住 …」试试看。</span>
+                      <span>今日は何から始めようか。時間は私が見ておくね。</span>
                     </div>
                   </div>
 
@@ -327,7 +355,7 @@
                   </form>
                   <div class="composer-hint">
                     <span id="composer-mode-hint">Enter 发送 · 免费 AI 实时流式对话（上方 Live2D 同步口型）</span>
-                    <span>快捷指令：专注 N / 安排 … / 记住 … / 查看记忆 / 取消</span>
+                    <span>快捷指令：切换角色 / 专注 N / 安排 … / 记住 … / 取消</span>
                   </div>
                 </div>
 
@@ -440,7 +468,7 @@
             <article class="feature-card">
               <div class="feature-index">05 · ECHO MOTION</div>
               <h3>Live2D 舞台与 M4 语音互动</h3>
-              <p>支持 WebView2 + PixiJS 表情差分、双骨骼手臂 IK 与 Cubism 4/5 绑定。对话与轻点可联动 7 种表情和多组姿态，朗读时口型同步。可随时打断朗读，开启麦克风后按键说话。</p>
+              <p>Claude 与牧濑红莉栖均有两种站姿，桌面使用 4K 贴图，网页使用 2K 贴图。对话与轻点可联动 7 种表情和多组姿态，朗读时口型同步。可随时打断朗读，开启麦克风后按键说话。</p>
             </article>
 
             <article class="feature-card">
@@ -485,7 +513,7 @@
                 <strong>Echo Persona</strong>
                 <span class="module-tag">已接通</span>
               </div>
-              <p>角色配置清单、立绘完整性校验与本地角色偏好读写，支持热扩展更多陪伴角色。</p>
+              <p>内置 Claude 与牧濑红莉栖。切换时同步立绘、对白和记忆，保留专注计时与站姿偏好。</p>
             </div>
             <div class="module-box">
               <div class="module-top">
@@ -524,7 +552,7 @@
             <div class="roadmap-step is-done">
               <div class="roadmap-phase">STAGE 01 – 02 · 已落地</div>
               <h4>核心三模块、模型流式与 Echo Motion</h4>
-              <p>断网可运行、双视图同步计时、OpenAI SSE 流式输出、今日计划表、主动陪伴与 Cubism 舞台。</p>
+              <p>断网可运行、双视图同步计时、OpenAI SSE 流式输出、今日计划表、主动陪伴与双角色 Cubism 舞台。</p>
             </div>
             <div class="roadmap-step is-done">
               <div class="roadmap-phase">STAGE 03 · 已落地</div>
@@ -534,7 +562,7 @@
             <div class="roadmap-step is-done">
               <div class="roadmap-phase">STAGE 04 · 已落地</div>
               <h4>Echo Voice</h4>
-              <p>桌面与网页均可单条朗读、自动朗读或按键说话。朗读时 Claude 的口型同步动作，随时可以打断。</p>
+              <p>桌面与网页均可单条朗读、自动朗读或按键说话。朗读时当前角色的口型同步动作，随时可以打断。</p>
             </div>
             <div class="roadmap-step">
               <div class="roadmap-phase">STAGE 05 – 06 · 持续演进</div>
@@ -626,6 +654,6 @@ powershell -NoProfile -STA -ExecutionPolicy Bypass -File tests\Run.ps1</code></p
     </footer>
   </div>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=echo-ja-14"></script>
 </body>
 </html>

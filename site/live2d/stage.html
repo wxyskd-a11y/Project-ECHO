@@ -26,23 +26,25 @@
 <script src="vendor/live2dcubismcore.min.js"></script>
 <script src="vendor/pixi.min.js"></script>
 <script src="vendor/pixi-live2d-display-cubism4.min.js"></script>
-<script src="claude-original.js"></script>
+<script src="claude-original.js?v=echo-ja-14"></script>
 </head>
 <body>
 <script>
 (function () {
   'use strict';
 
-  const STANCES = {
-    folded: {
-      url: 'model/Claude/Folded/ClaudeFolded.model3.json',
-      motion: { arms: false, folded: true, rich: true }
+  const MODELS = {
+    claude: {
+      folded: 'model/Claude/Folded/ClaudeFolded.model3.json',
+      relaxed: 'model/Claude/Claude.model3.json'
     },
-    relaxed: {
-      url: 'model/Claude/Claude.model3.json',
-      motion: { arms: true, folded: false, rich: true }
+    kurisu: {
+      folded: 'model/Kurisu/Folded/KurisuFolded.model3.json',
+      relaxed: 'model/Kurisu/Kurisu.model3.json'
     }
   };
+  const motionFor = (stance, persona) => ({ persona, arms: stance === 'relaxed', folded: stance === 'folded', rich: true });
+  let requestedPersona = new URLSearchParams(location.search).get('persona') === 'kurisu' ? 'kurisu' : 'claude';
 
   function postParent(payload) {
     try {
@@ -66,7 +68,8 @@
     Original: true,
     Full: false,
     Medium: true,
-    Motion: Object.assign({}, STANCES.folded.motion)
+    Persona: requestedPersona,
+    Motion: motionFor('folded', requestedPersona)
   };
 
   let currentStance = 'folded';
@@ -81,8 +84,19 @@
   const particles = [];
   const clock = () => frameTime;
 
+  // Reserve space for the fingertip arc on narrow stages. The existing
+  // damped camera handles entry, interruptions and the return to rest.
+  const wideGestures = new Set(['wave','waveBoth','offerL','offerR','welcome','cheer']);
+  function kurisuMedium() {
+    if (!app || !controller || !wideGestures.has(controller.action)) return 1.67;
+    const ratio = app.screen.width / Math.max(1, app.screen.height);
+    return Math.min(1.67, Math.max(.94, 1.51 * ratio));
+  }
+
   function framing() {
-    return config.Full ? 0.94 : config.Medium ? 1.78 : 2.74;
+    if (config.Full) return .94;
+    if (!config.Medium) return 2.74;
+    return config.Persona === 'kurisu' ? kurisuMedium() : 1.78;
   }
 
   function spawnSparkles(name, head) {
@@ -199,18 +213,30 @@
     model.filters = null;
     model.filterArea = null;
     fade.filter.destroy();
+    if (fade.outFilter) {
+      fade.outgoing.filters = null;
+      fade.outgoing.filterArea = null;
+      fade.outFilter.destroy();
+    }
     dispose(fade.outgoing);
     fade = null;
   }
 
+  let lastAction, sampleGesture;
   function stepRig(target, ms) {
     target.update(ms);
     target.internalModel.update(target.deltaTime, target.elapsedTime);
     target.deltaTime = 0;
+    if (target === model && controller && controller.action !== lastAction) {
+      lastAction = controller.action;
+      sampleGesture(config.Persona, lastAction);
+      postParent({ type: 'action', action: lastAction, label: controller.actionLabel, stance: currentStance });
+    }
   }
 
   const ARM_DRAWABLE_IDS = new Set([
-    'ArtMeshHandwear', 'ArtMeshHandwearL', 'ArtMeshHandwearR', 'ArtMeshHandwearR2', 'ArtMeshHandwearR3', 'ArtMeshLayerL', 'ArtMeshLayerR'
+    'ArtMeshPalmShade_R', 'ArtMeshChestPleat_R', 'ArtMeshContactUpper_R', 'ArtMeshContactUpper_L', 'ArtMeshContactFore_L', 'ArtMeshContactFore_R',
+    'ArtMeshHandwear', 'ArtMeshHandwearL', 'ArtMeshHandwearL2', 'ArtMeshHandwearR', 'ArtMeshHandwearR2', 'ArtMeshHandwearR3', 'ArtMeshLayerL', 'ArtMeshLayerR'
   ]);
 
   function findArmDrawableIndices(target) {
@@ -240,12 +266,15 @@
         finishFade();
       } else {
         stepRig(fade.outgoing, ms);
-        const d = fade.outgoing.internalModel.coreModel.getModel().drawables;
-        const outAlpha = Math.max(0, 1 - a * 1.15);
-        for (const idx of fade.armIndices) {
-          d.opacities[idx] *= outAlpha;
+        fade.filter.alpha = a;
+        if (fade.outFilter) {
+          fade.outFilter.alpha = 1 - a;
+        } else {
+          model.alpha = a;
+          const d = fade.outgoing.internalModel.coreModel.getModel().drawables;
+          const outAlpha = Math.max(0, 1 - a * 1.15);
+          for (const idx of fade.armIndices) d.opacities[idx] *= outAlpha;
         }
-        model.alpha = fade.filter.alpha = a;
       }
     }
     stepRig(model, ms);
@@ -256,6 +285,7 @@
     state = Object.assign({}, state, next || {});
     if (!model) return;
     if (state.reducedMotion) {
+      controller?.cancelSwap?.();
       finishFade();
       drawSparkles(0);
       stepRig(model, 16);
@@ -271,62 +301,73 @@
   let playAfterTimer = 0;
   const waitMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-  function preloadStance(stanceKey) {
-    const base = stanceKey === 'relaxed' ? 'model/Claude/' : 'model/Claude/Folded/';
-    const files = stanceKey === 'relaxed'
-      ? ['Claude.model3.json', 'Claude.moc3', 'Claude.2048/texture_00.png', 'Claude.physics3.json', 'Claude.cdi3.json']
-      : ['ClaudeFolded.model3.json', 'Claude.moc3', 'Claude.2048/texture_00.png', 'Claude.physics3.json', 'Claude.cdi3.json'];
-    for (const f of files) {
-      try { fetch(base + f, { priority: 'low' }).catch(() => {}); } catch (_) {}
+  function preloadStance(stance) {
+    const url = MODELS[config.Persona][stance];
+    const base = url.slice(0, url.lastIndexOf('/') + 1);
+    const name = config.Persona === 'kurisu' ? 'Kurisu' : 'Claude';
+    for (const file of [url, ...['.moc3', '.2048/texture_00.png', '.physics3.json', '.cdi3.json'].map(ext => base + name + ext)]) {
+      fetch(file, { priority: 'low' }).catch(() => {});
     }
   }
 
-  async function switchStance(stanceKey, playAfter) {
-    const spec = STANCES[stanceKey];
-    if (!spec || !app) return;
+  async function switchStance(stanceKey, playAfter, persona = requestedPersona) {
+    if (!app || !['claude', 'kurisu'].includes(persona) || !['folded', 'relaxed'].includes(stanceKey)) return;
+    requestedPersona = persona;
+    const request = ++loadId;
+    controller?.cancelSwap?.();
     clearTimeout(playAfterTimer);
-    if (stanceKey === currentStance && model && !fade) {
+    const samePersona = config.Persona === persona;
+    if (samePersona && stanceKey === currentStance && model) {
       if (playAfter) play(playAfter, true);
+      postParent({ type: 'stance', persona, stance: currentStance, label: controller.actionLabel });
       return;
     }
-    const request = ++loadId;
     finishFade();
     const toRelaxed = stanceKey === 'relaxed';
-    const animateBridge = !!(model && !state.reducedMotion);
+    const stanceSwap = samePersona && model && !state.reducedMotion;
 
-    // Stage 1: Immediate physical anticipation (unclasping downward / gathering inward)
-    if (animateBridge && controller && typeof controller.beginTransition === 'function') {
+    const single = stanceSwap && persona === 'kurisu';
+    if (stanceSwap && !single && controller && typeof controller.beginTransition === 'function') {
       controller.beginTransition(toRelaxed ? 'unfold-out' : 'fold-out', { duration: 0.30 });
     }
 
     let incoming = null;
     try {
-      const loadTask = window.PIXI.live2d.Live2DModel.from(spec.url, {
+      const loadTask = window.PIXI.live2d.Live2DModel.from(MODELS[persona][stanceKey], {
         autoInteract: false,
         autoUpdate: false
       });
       const [loaded] = await Promise.all([
         loadTask,
-        animateBridge ? waitMs(190) : Promise.resolve()
+        stanceSwap && !single ? waitMs(190) : Promise.resolve()
       ]);
       incoming = loaded;
       if (request !== loadId) {
         incoming.destroy();
         return;
       }
-      const nextMotion = Object.assign({}, spec.motion);
+      const nextMotion = motionFor(stanceKey, persona);
+      // Both Kurisu bundles contain a full face and torso. Load offstage,
+      // finish the arm movement, then replace the entire model in one frame.
+      if (single) {
+        await controller.prepareSwap(toRelaxed);
+        if (request !== loadId) {
+          incoming.destroy();
+          return;
+        }
+      }
       const outgoing = model;
       const previous = controller;
-      const snap = previous && previous.snapshot ? previous.snapshot() : null;
+      const snap = stanceSwap && previous && previous.snapshot ? previous.snapshot() : null;
       const incomingController = window.EchoOriginal.bind(incoming, nextMotion, () => state, clock);
-      const crossfade = !!(outgoing && !state.reducedMotion);
+      const crossfade = !single && !!(outgoing && !state.reducedMotion);
 
-      // Stage 2: Pre-pose incoming arms at mid-arc hand-off point, transfer physics, smootherstep fade
-      if (crossfade) {
+      // Match the pose and carry the hair physics across the cut.
+      if (stanceSwap && !state.reducedMotion) {
         if (incomingController.hydrate && snap) incomingController.hydrate(snap);
         if (typeof incomingController.beginTransition === 'function') {
           incomingController.beginTransition(toRelaxed ? 'unfold-in' : 'fold-in', {
-            duration: toRelaxed ? 0.50 : 0.56,
+            duration: single ? (toRelaxed ? .64 : .32) : (toRelaxed ? .50 : .56),
             prepose: true
           });
         }
@@ -342,46 +383,59 @@
             }
           });
         }
+      }
+      if (crossfade) {
+        // Cubism renders its own meshes. Fade the composited silhouettes once.
         const filter = new window.PIXI.filters.AlphaFilter(0);
         filter.resolution = app.renderer.resolution;
         incoming.filters = [filter];
         incoming.filterArea = app.screen;
-        incoming.alpha = 0;
-        outgoing.alpha = 1;
+        incoming.alpha = samePersona ? 0 : 1;
+        let outFilter = null;
+        if (!samePersona) {
+          outFilter = new window.PIXI.filters.AlphaFilter(1);
+          outFilter.resolution = app.renderer.resolution;
+          outgoing.filters = [outFilter];
+          outgoing.filterArea = app.screen;
+        }
         fade = {
           outgoing,
           controller: previous,
           start: frameTime,
-          duration: 280,
+          duration: samePersona ? 280 : 240,
           filter,
-          armIndices: findArmDrawableIndices(outgoing)
+          outFilter,
+          armIndices: samePersona ? findArmDrawableIndices(outgoing) : []
         };
-        spawnSparkles('transition', false);
+        if (stanceSwap) spawnSparkles('transition', false);
       } else if (outgoing) {
         dispose(outgoing);
       }
 
       currentStance = stanceKey;
+      config.Persona = persona;
       config.Motion = nextMotion;
       model = incoming;
       controller = incomingController;
+      lastAction = undefined;
       app.stage.addChildAt(model, crossfade ? 1 : 0);
       fitModel();
       applyState(state);
 
       // Stage 3: If an arm gesture triggered the switch, blend it right out of the unfold arc
       if (playAfter) {
-        if (crossfade) {
+        if (crossfade || single) {
           playAfterTimer = setTimeout(() => {
             if (request === loadId) play(playAfter, true);
-          }, 150);
+          }, single ? 430 : 150);
         } else {
           play(playAfter, true);
         }
       }
-      postParent({ type: 'stance', stance: currentStance });
+      postParent({ type: samePersona ? 'stance' : 'persona', persona, stance: currentStance });
     } catch (err) {
       if (incoming && incoming !== model) dispose(incoming);
+      if (request !== loadId) return;
       postParent({ type: 'error', message: err && err.message ? err.message : String(err) });
     }
   }
@@ -406,9 +460,10 @@
         autoDensity: true,
         resolution: Math.min(window.devicePixelRatio || 1, 2)
       });
+      sampleGesture = window.EchoOriginal.gestureSampling(app.renderer);
       document.body.appendChild(app.view);
 
-      model = await window.PIXI.live2d.Live2DModel.from(STANCES.folded.url, {
+      model = await window.PIXI.live2d.Live2DModel.from(MODELS[config.Persona].folded, {
         autoInteract: false,
         autoUpdate: false
       });
@@ -452,12 +507,12 @@
           action = gestures[bodyTapIdx++ % gestures.length];
         }
         play(action, true);
-        postParent({ type: 'tap', area: head ? 'head' : 'body', action, affection: controller.affection || 0 });
+        postParent({ type: 'tap', persona: config.Persona, area: head ? 'head' : 'body', action, affection: controller.affection || 0 });
       });
 
       window.addEventListener('message', (event) => {
         const msg = event.data;
-        if (!msg || msg.source !== 'echo-host') return;
+        if (event.source !== window.parent || !msg || msg.source !== 'echo-host') return;
         if (msg.type === 'setState') {
           applyState(msg.state);
         } else if (msg.type === 'setPointer') {
@@ -470,13 +525,15 @@
             zoomVelocity = 0;
             fitModel();
           }
+        } else if (msg.type === 'setPersona') {
+          switchStance(msg.stance || currentStance, null, msg.persona);
         } else if (msg.type === 'setStance') {
           switchStance(msg.stance, msg.playAfter);
         } else if (msg.type === 'play') {
           const armOnly = ['wave', 'waveBoth', 'heart', 'welcome', 'offerR', 'offerL'].includes(msg.action);
-          if (armOnly && currentStance !== 'relaxed') {
+          if (armOnly && (currentStance !== 'relaxed' || requestedPersona !== config.Persona)) {
             switchStance('relaxed', msg.action);
-          } else if (msg.action === 'settle' && currentStance !== 'folded') {
+          } else if (msg.action === 'settle' && (currentStance !== 'folded' || requestedPersona !== config.Persona)) {
             switchStance('folded', 'settle');
           } else {
             play(msg.action, true);
@@ -484,7 +541,7 @@
         }
       });
 
-      postParent({ type: 'ready', stance: currentStance });
+      postParent({ type: 'ready', persona: config.Persona, stance: currentStance });
       // Quietly warm browser cache for the alternate stance so switching is instant
       setTimeout(() => preloadStance('relaxed'), 1500);
     } catch (err) {

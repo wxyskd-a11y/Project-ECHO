@@ -134,11 +134,45 @@ const { pathToFileURL } = require('node:url');
     assert.equal(capturedOpts.chat_template_kwargs?.enable_thinking, false);
     assert.equal(capturedOpts.messages.length, 2); // spoofed system stripped, server system prepended
     assert.equal(capturedOpts.messages[0].role, 'system');
+    assert.match(capturedOpts.messages[0].content, /^你是 Claude/);
     assert.ok(capturedOpts.messages[0].content.includes('活跃'));
     assert.ok(capturedOpts.messages[0].content.includes('晚上九点后专注'));
     assert.ok(capturedOpts.messages[0].content.includes('专注倒计时'));
     const body = await res.text();
     assert.ok(body.includes('晚上好') && body.includes('呀！'));
+  }
+
+  // Persona selection is allowlisted. The selected companion owns the memory prompt too.
+  for (const persona of ['kurisu', 'unknown']) {
+    let prompt;
+    const request = new Request('https://project-echo-254.pages.dev/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '198.51.100.12' },
+      body: JSON.stringify({
+        persona, mood: 'silent', focusActive: true,
+        memories: [{ content: '研究记忆' }],
+        messages: [{ role: 'user', content: '你好' }]
+      })
+    });
+    const env = { AI: {
+      async run(model, opts) {
+        prompt = opts.messages[0].content;
+        return makeStream(['data: [DONE]\n\n']);
+      }
+    } };
+    const response = await mod.onRequestPost({ request, env, waitUntil() {} });
+    assert.equal(response.status, 200);
+    assert.match(prompt, /静默/);
+    assert.match(prompt, /专注倒计时/);
+    assert.match(prompt, /研究记忆/);
+    assert.match(prompt, /日语回答/);
+    if (persona === 'kurisu') {
+      assert.match(prompt, /牧濑红莉栖.*神经科学/);
+      assert.doesNotMatch(prompt, /Claude/);
+    } else {
+      assert.match(prompt, /^你是 Claude/);
+      assert.doesNotMatch(prompt, /牧濑红莉栖|unknown/);
+    }
   }
 
   // 6) Automatic fallback when primary model fails

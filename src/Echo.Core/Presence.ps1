@@ -5,11 +5,11 @@ function Get-EchoTextEmotion([string]$Text='', [string]$Mood='ready') {
     if ($Mood -eq 'focus') { return 'focus' }
     if ($Mood -eq 'happy') { return 'happy' }
     if ([string]::IsNullOrWhiteSpace($Text)) { return '' }
-    if ($Text -match '居然|竟然|真的吗|不会吧|天哪|没想到|诶|咦|哇|？！|！？|\b(wow|whoa)\b|\breally\?') { return 'surprised' }
-    if ($Text -match '害羞|不好意思|脸红|摸头|发带|夸我|谢谢你|多谢|喜欢你|乖|红了脸|\b(blush|shy|thank you)\b') { return 'shy' }
-    if ($Text -match '哼|气鼓鼓|不准|讨厌|生气|别熬夜|快去睡|不行哦|\b(hmph|angry)\b') { return 'angry' }
-    if ($Text -match '辛苦|难过|抱歉|对不起|抱抱|委屈|累了|失落|叹气|别太勉强|难受|歇一会儿|\b(sorry|tired|sad)\b') { return 'sad' }
-    if ($Text -match '开心|太棒|太好了|恭喜|加油|哈哈|嘿嘿|嘻嘻|太厉害|完成|真棒|耶|庆祝|\b(happy|awesome|great|yay)\b') { return 'happy' }
+    if ($Text -match 'びっくり|まさか|本当[？?]|居然|竟然|真的吗|不会吧|天哪|没想到|诶|咦|哇|？！|！？|\b(wow|whoa)\b|\breally\?') { return 'surprised' }
+    if ($Text -match '照れ|急に|恥ずかし|褒め|害羞|不好意思|脸红|摸头|发带|夸我|谢谢你|多谢|喜欢你|乖|红了脸|\b(blush|shy|thank you)\b') { return 'shy' }
+    if ($Text -match '助手じゃない|ってば|やめてよ|哼|气鼓鼓|不准|讨厌|生气|别熬夜|快去睡|不行哦|\b(hmph|angry)\b') { return 'angry' }
+    if ($Text -match 'お疲れ|休んだら|休めよう|休もう|悲しい|無理しな|辛苦|难过|抱歉|对不起|抱抱|委屈|累了|失落|叹气|别太勉强|难受|歇一会儿|\b(sorry|tired|sad)\b') { return 'sad' }
+    if ($Text -match 'やったね|頑張った|やるじゃない|おめでとう|うれしい|嬉しい|开心|太棒|太好了|恭喜|加油|哈哈|嘿嘿|嘻嘻|太厉害|完成|真棒|耶|庆祝|\b(happy|awesome|great|yay)\b') { return 'happy' }
     # Greetings and all remaining conversational text share the gentle smile.
     return 'smile'
 }
@@ -91,20 +91,35 @@ function Get-EchoTapReply {
         [string]$Area='',
         [string[]]$Recent=@()
     )
-    $name=if ($Persona -and $Persona.PSObject.Properties['name']) { $Persona.name } else { 'Claude' }
-    $lines=if ($Focusing) {
-        '还在专注呢，我帮你看着时间。','专注时间里，先做完手上这一小步吧。','收到，等专注结束再慢慢聊。'
+    $lines=if ($Persona -and $Persona.PSObject.Properties['id'] -and $Persona.id -eq 'kurisu') {
+        if ($Focusing) {
+            'まだ集中する時間よ。ここまで計算してしまいましょ。','集中してる間は、疑問点を余白に書いといて。','集中が切れるでしょ。話は後で聞くから。'
+        } elseif ($Area -match 'head|hair') {
+            switch ($Mode) {
+                'silent' { 'ん……髪、乱さないでね。','髪に何かついてる？','そっとして。今考えてるの。' }
+                'active' { 'ちょっと、頭をなでても実験は進まないわよ！','また？　対照実験はどうするつもり？','髪に触れたら記憶が読めるとでも？' }
+                default  { '髪に何か……？　ただなでたかっただけ？','せっかく前髪を整えたのに。','もう、手をどけてよ。……怒ってないから。' }
+            }
+        } else {
+            switch ($Mode) {
+                'silent' { 'ノートを読んでるところよ。','続けて。静かに待ってるから。','結論を急ぐことはないわ。' }
+                'active' { '新しい仮説？　聞かせて。','結論は後よ。まずデータを見せて。','紅莉栖でいいの。助手って呼ばないで！' }
+                default  { '詰まった？　ノートをこっちに寄せて。','聞いてるわよ。どこが引っかかるの？','コーヒー、冷めちゃった。……少し休まない？' }
+            }
+        }
+    } elseif ($Focusing) {
+        '集中していてね。時間は私が見ておくよ。','今は集中する時間だね。あと少しだけ進めよう。','うん、集中が終わったらゆっくり話そう。'
     } elseif ($Area -match 'head|hair') {
         switch ($Mode) {
-            'silent' { '嗯，我在呢。','轻轻的，刚刚好。','陪你安静一会儿。' }
-            'active' { '摸头收到！花也跟着晃了一下。','嘿，又来摸头啦？','摸头充电成功！换我给你加油。' }
-            default  { '轻轻拍一下，我就知道是你了。','拍得好轻，差点以为是风。','再拍一下，发带就要松啦。' }
+            'silent' { 'うん、ここにいるよ。','そのくらいがちょうどいいな。','静かにそばにいるね。' }
+            'active' { '頭をなでてくれたの？　お花も揺れたよ。','ふふっ、また頭をなでてくれたんだね。','頭をなでてもらって元気が出たよ。次は私の番！' }
+            default  { 'ふふ、優しい手だね。','そっと触れたから、風かと思ったよ。','もう一回なでたら、リボンがほどけちゃうよ。' }
         }
     } else {
         switch ($Mode) {
-            'silent' { '我在一旁安静守着。','好，陪你安静坐一会儿。','这会儿很安静，慢慢来。' }
-            'active' { "$name 在呢！想一起做点什么？",'要不要挑个小目标？我来计时。','来啦！今天有什么新鲜事？' }
-            default  { '我在。今天想从哪里继续？','嗯，我听着呢。','想说说刚才在忙什么吗？','歇一会儿也好，我陪你。' }
+            'silent' { '静かに見守ってるね。','静かにここに座っていよう。','静かな時間だね。焦らなくていいよ。' }
+            'active' { '一緒に何かしようか？','小さな目標を一つ決めたら、私が時間を計るね。','今日はどんなことがあった？' }
+            default  { '今日はどこから続けようか。','うん、聞いてるよ。','さっきは何をしてたの？','一緒に少し休もうか。' }
         }
     }
     $choices=@($lines | Where-Object {$_ -notin $Recent})

@@ -46,6 +46,18 @@ for (const fps of [20, 60, 120]) {
   for (let i = 0; i < fps; ++i) tick({reducedMotion:true});
   assert.equal(JSON.stringify(m.arms), frozen);
 }
+// A short target must still leave room for the inside of the elbow.
+for (const [upper, lower, minAngle] of [[238, 205, 60], [182, 215, 68]]) {
+  const m = new Motion({heart: {upper, lower, x: 10, y: 25, minAngle}});
+  m.play('heart');
+  for (let i = 0; i < 120; i++) {
+    m.update(1/60, {}, 0);
+    const arm = m.arms[1];
+    assert.ok(arm.a < 0 && arm.a > -Math.PI / 2 && arm.b > arm.a);
+    assert.ok(180 - (arm.b - arm.a) * 180 / Math.PI >= minAngle - .01);
+  }
+  assert.ok(Math.abs(m.arms[1].upper - upper) < .01 && Math.abs(m.arms[1].lower - lower) < .01);
+}
 console.log('Echo Motion OK');
 
 require('../src/Echo.Desktop/live2d/claude-cubism.js');

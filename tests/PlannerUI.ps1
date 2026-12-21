@@ -47,7 +47,7 @@ Press-Chat ProGentle
 Check-PlannerUI ($planner.Proactive.Mode -eq 'gentle' -and $presence.Profile.Mode -eq 'gentle') 'proactive gentle differential'
 $tapsBefore=$presence.TapCount
 Invoke-CompanionStageTap 'head'
-Check-PlannerUI ($presence.TapCount -eq ($tapsBefore + 1) -and $state.Text.Contains('拍')) 'stage tap interaction'
+Check-PlannerUI ($presence.TapCount -eq ($tapsBefore + 1) -and $state.Text -match '優しい手|触れた|なでたら') 'stage tap interaction'
 $turnsBefore=$book.Items[$book.Index].Turns.Count
 Press-Chat ProPing
 Check-PlannerUI ($book.Items[$book.Index].Turns.Count -eq ($turnsBefore + 1) -and $state.Text.Contains('睡前阅读')) 'proactive ping mentions pending plan'

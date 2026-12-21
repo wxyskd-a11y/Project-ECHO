@@ -14,6 +14,16 @@ Press-Chat MemorySave
 Check-MemoryUI ((Get-EchoMemories $memory.Store $state.Persona.id).Count -eq 1 -and (Get-DeskPart MemoryToggleText).Text -eq '记忆 · 1') 'ui add memory'
 Check-MemoryUI ((Get-DeskPart MemoryItems).Children.Count -eq 1) 'memory card rendered'
 
+Press-Chat Change
+Check-MemoryUI ((Get-EchoDefaultSystemPrompt $state.Persona).Contains('牧濑红莉栖')) 'Kurisu default prompt'
+Check-MemoryUI ($state.Persona.id -eq 'kurisu' -and (Get-DeskPart MemoryItems).Children.Count -eq 0 -and (Get-DeskPart MemoryEmpty).IsVisible -and (Get-DeskPart MemoryToggleText).Text -eq '记忆') 'Kurisu shelf starts empty'
+(Get-DeskPart MemoryContent).Text='周五讨论海马体实验'
+Press-Chat MemorySave
+Check-MemoryUI ((Get-DeskPart MemoryItems).Children.Count -eq 1 -and (Get-DeskPart MemoryItems).Children[0].Child.Children[1].Children[0].Text -eq '周五讨论海马体实验') 'only Kurisu card visible'
+Press-Chat Change
+Check-MemoryUI ($state.Persona.id -eq 'claude' -and (Get-DeskPart MemoryItems).Children.Count -eq 1 -and (Get-DeskPart MemoryItems).Children[0].Child.Children[1].Children[0].Text -eq '我正在复习数据结构与算法') 'only Claude card restored'
+Check-MemoryUI ((Get-EchoMemories $memory.Store 'kurisu')[0].Content -eq '周五讨论海马体实验' -and !(Get-ActiveMemoryContext).Contains('海马体')) 'Kurisu memory retained and excluded from Claude context'
+
 # Seed an isolated memory for another persona and verify it never leaks into Claude's UI or context
 [void](Add-EchoMemoryItem $memory.Store (New-EchoMemoryItem -PersonaId 'other-role' -Content '其他角色的私密记忆' -Tag '隐私'))
 Render-EchoMemoryShelf
