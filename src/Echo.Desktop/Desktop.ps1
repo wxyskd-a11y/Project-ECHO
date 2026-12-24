@@ -139,9 +139,19 @@ function Update-CompanionView([string]$ChatInput='') {
         [System.Media.SystemSounds]::Asterisk.Play()
     }
 }
+. "$PSScriptRoot\Radio.ps1"
+$echoRadio=@{Current=$null}
+$window.Add_PreviewKeyDown({
+    param($sender,$evt)
+    if ($evt.Key -eq 'F8' -and !$evt.IsRepeat) {
+        $evt.Handled=$true
+        Switch-EchoRadio
+    }
+})
 function Submit-Message([string]$Text) {
     $api.Blocked=$false
     if (!$Text.Trim()) {return}
+    if ($Text.Trim() -eq '随身电台') { Switch-EchoRadio; return }
     Touch-EchoUserActivity $planner.Proactive
     if (Try-HandleVoiceMessage $Text) { return }
     Interrupt-EchoVoice
@@ -229,6 +239,9 @@ $timer.Add_Tick({
             Update-CompanionView
         }
     }
+    if ($echoRadio.Current) {
+        Step-EchoRadio -Sample:($ui.EmotionTick -eq 0)
+    }
     Step-EchoProactiveTick
     if (Get-Command Step-EchoBridgeTick -ErrorAction SilentlyContinue) { Step-EchoBridgeTick }
     if (Get-Command Step-ClaudeLiveAnimation -ErrorAction SilentlyContinue) { Step-ClaudeLiveAnimation }
@@ -239,4 +252,7 @@ if ($TestUI) {
     return
 }
 $timer.Start()
-try { [void]$window.ShowDialog() } finally { $timer.Stop() }
+try { [void]$window.ShowDialog() } finally {
+    $timer.Stop()
+    if ($echoRadio.Current) { $echoRadio.Current.Panel.Close() }
+}
