@@ -59,3 +59,45 @@ foreach ($person in $profiles) {
 . "$PSScriptRoot\BridgeCore.ps1"
 . "$PSScriptRoot\VoiceCore.ps1"
 & "$PSScriptRoot\..\src\Echo.Desktop\Desktop.ps1" -TestUI
+
+# Radio tests run with a fake foreground reader, including actual WPF controls.
+& {
+    . "$PSScriptRoot\..\src\Echo.Desktop\Radio.ps1"
+    $state=@{Deadline=$null}
+    $ui=@{Paused=$null}
+    $echoRadio=@{Current=$null}
+    $fake=@{App='steam';Reads=0}
+    function Get-EchoFrontApp { $fake.Reads++; return $fake.App }
+    Switch-EchoRadio
+    try {
+        $r=$echoRadio.Current
+        Step-EchoRadio -Sample
+        Confirm-Result (!$r.Watch.IsChecked -and !$fake.Reads) 'radio starts off'
+        $r.Watch.IsChecked=$true
+        Step-EchoRadio -Sample
+        Confirm-Result (!$fake.Reads) 'idle does not sample'
+        $state.Deadline=(Get-Date).AddMinutes(5)
+        Step-EchoRadio -Sample
+        $fake.App='steamwebhelper'
+        Step-EchoRadio -Sample
+        Confirm-Result ($r.Line.Text -notmatch 'Steam') 'ignore brief switch'
+        Step-EchoRadio -Sample
+        Confirm-Result ($r.Line.Text -match 'Steam') 'sustained steam'
+        $fake.App='devenv'
+        Step-EchoRadio -Sample
+        Confirm-Result ($r.Count -eq 0 -and $r.Line.Text -match '清晰') 'back to work'
+        $fake.App='YuanShen'
+        1..3 | ForEach-Object { Step-EchoRadio -Sample }
+        Confirm-Result ($r.Line.Text -match '原神') 'game detected'
+        $ui.Paused=30
+        Step-EchoRadio -Sample
+        Confirm-Result ($fake.Reads -eq 7 -and $r.Count -eq 0) 'pause resets'
+        $ui.Paused=$null
+        $r.DemoUntil=(Get-Date).AddSeconds(4)
+        Step-EchoRadio -Sample
+        Confirm-Result ($fake.Reads -eq 7 -and $r.Line.Text -match '试播') 'demo skips sampling'
+    } finally { Switch-EchoRadio }
+    Step-EchoRadio -Sample
+    Confirm-Result (!$echoRadio.Current -and $fake.Reads -eq 7) 'close stops sampling'
+    'Echo Radio OK'
+}
