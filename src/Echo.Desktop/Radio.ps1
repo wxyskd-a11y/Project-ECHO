@@ -65,13 +65,13 @@ function New-EchoRadio {
     return $r
 }
 
-function Place-EchoRadio($r,[bool]$Home) {
+function Place-EchoRadio($r,[bool]$ResetPosition) {
     $a=[Windows.SystemParameters]::WorkArea
     $right=$a.Right-$r.Panel.Width-8
     $bottom=$a.Bottom-$r.Panel.Height-8
-    if ($Home -or $r.Panel.Left -ge $right-22) { $r.Panel.Left=$right }
+    if ($ResetPosition -or $r.Panel.Left -ge $right-22) { $r.Panel.Left=$right }
     elseif ($r.Panel.Left -lt $a.Left+22) { $r.Panel.Left=$a.Left+8 }
-    if ($Home -or $r.Panel.Top -ge $bottom-22) { $r.Panel.Top=$bottom }
+    if ($ResetPosition -or $r.Panel.Top -ge $bottom-22) { $r.Panel.Top=$bottom }
     elseif ($r.Panel.Top -lt $a.Top+22) { $r.Panel.Top=$a.Top+8 }
 }
 
