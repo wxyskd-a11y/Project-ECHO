@@ -118,6 +118,7 @@
    <TextBlock Style="{StaticResource Mono}" Name="Clock" VerticalAlignment="Center" Margin="0,0,10,0"/>
    <Button Name="StationSettings" Style="{StaticResource Tool}" ToolTip="模型设置"><Path Style="{StaticResource LineIcon}" Data="M0 4H4 M9 4H17 M0 12H10 M15 12H17 M4 2H9V6H4Z M10 10H15V14H10Z"/></Button>
    <Button Name="OpenLounge" Style="{StaticResource Tool}" ToolTip="暮色电台"><Path Style="{StaticResource LineIcon}" Data="M0 0H16V12H8L3 16V12H0Z M4 4H12 M4 8H9"/></Button>
+   <Button Name="StationPetBtn" Style="{StaticResource Tool}" ToolTip="桌宠模式（人物浮在桌面上）"><Path Style="{StaticResource LineIcon}" Data="M8 1 A3 3 0 1 1 8 7 A3 3 0 1 1 8 1 M2 14 C2 10 14 10 14 14"/></Button>
    <Button Name="Wallpaper" Style="{StaticResource Tool}" ToolTip="选择背景"><Path Style="{StaticResource LineIcon}" Data="M0 0H16V13H0Z M1 11L6 6L10 10L13 7L16 10 M11 3H13V5H11Z"/></Button>
    <Button Name="Motion" Style="{StaticResource Tool}" ToolTip="暂停背景" Visibility="Collapsed"><Path Name="MovieIcon" Fill="{StaticResource Cream}" Data="M0 0H4V13H0ZM8 0H12V13H8Z"/></Button>
    <Button Name="Compact" Style="{StaticResource Tool}" ToolTip="放大窗口"><Path Style="{StaticResource LineIcon}" Data="M0 6V0H6M8 14H14V8M0 0L5 5M14 14L9 9"/></Button>

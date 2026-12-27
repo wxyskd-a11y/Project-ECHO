@@ -232,6 +232,10 @@ function Invoke-ProactiveCheckIn($Trigger) {
         $window.FindName('Reply').Text=$state.Text
         $window.FindName('Dialogue').ScrollToTop()
         Add-ConversationTurn $state.Text $false $tag
+        if (Get-Command Sync-EchoPetView -ErrorAction SilentlyContinue) { Sync-EchoPetView $state.Text }
+        if ((Get-Variable -Name pet -ErrorAction SilentlyContinue) -and $pet.Active -and (Get-Command Speak-EchoReply -ErrorAction SilentlyContinue)) {
+            Speak-EchoReply $state.Text
+        }
     }
     if ($Trigger.Kind -eq 'plan_due') {
         Save-EchoPlanner

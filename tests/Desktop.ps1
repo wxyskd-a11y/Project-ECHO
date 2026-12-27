@@ -229,6 +229,7 @@ Wait-Ui 100
 . "$PSScriptRoot\MemoryUI.ps1"
 . "$PSScriptRoot\BridgeUI.ps1"
 . "$PSScriptRoot\VoiceUI.ps1"
+. "$PSScriptRoot\DesktopPetUI.ps1"
 Press-Control 'CloseApp'
 if ($window.IsVisible) {throw 'Close failed'}
 'UI OK'

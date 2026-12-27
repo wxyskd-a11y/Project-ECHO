@@ -86,6 +86,7 @@ function Sync-EchoVoiceUi {
         $voice.Hold=$null
         $ptt.ReleaseMouseCapture()
     }
+    if (Get-Command Sync-EchoPetBubble -ErrorAction SilentlyContinue) { Sync-EchoPetBubble }
 }
 
 function Sync-EchoVoiceActivity {

@@ -1,4 +1,4 @@
-﻿param([switch]$TestUI,[string]$Preview,[switch]$ReducedMotion,[string]$PreviewPersona,[ValidateSet('folded','relaxed')][string]$PreviewStance='folded')
+﻿param([switch]$TestUI,[string]$Preview,[switch]$ReducedMotion,[string]$PreviewPersona,[ValidateSet('folded','relaxed')][string]$PreviewStance='folded',[Alias('Pet')][switch]$PetMode)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName PresentationFramework
 . "$PSScriptRoot\..\Echo.Persona\Persona.ps1"
@@ -20,6 +20,7 @@ function Test-MotionAllowed {return !$ReducedMotion -and [Windows.SystemParamete
 . "$PSScriptRoot\..\Echo.Core\Planner.ps1"
 . "$PSScriptRoot\..\Echo.Core\Proactive.ps1"
 . "$PSScriptRoot\..\Echo.Core\Presence.ps1"
+. "$PSScriptRoot\..\Echo.Core\DesktopPet.ps1"
 . "$PSScriptRoot\..\Echo.Memory\Memory.ps1"
 . "$PSScriptRoot\..\Echo.Bridge\AstrBotBridge.ps1"
 . "$PSScriptRoot\..\Echo.Voice\Voice.ps1"
@@ -31,8 +32,12 @@ function Test-MotionAllowed {return !$ReducedMotion -and [Windows.SystemParamete
 . "$PSScriptRoot\ClaudeStage.ps1"
 . "$PSScriptRoot\Live2D.ps1"
 . "$PSScriptRoot\Voice.ps1"
-$window.Add_Closed({ Close-EchoVoiceRuntime })
+$window.Add_Closed({
+    if (Get-Command Close-EchoPetRuntime -ErrorAction SilentlyContinue) { Close-EchoPetRuntime }
+    Close-EchoVoiceRuntime
+})
 . "$PSScriptRoot\Presence.ps1"
+. "$PSScriptRoot\DesktopPet.ps1"
 
 function Update-Clock {
     $window.FindName('Clock').Text=(Get-Date).ToString('HH:mm')
@@ -46,6 +51,7 @@ function Update-Clock {
         $window.FindName('Progress').Width=0
     }
     (Get-DeskPart Time).Text=$window.FindName('Status').Text
+    if (Get-Command Sync-EchoPetBubble -ErrorAction SilentlyContinue) { Sync-EchoPetBubble }
 }
 
 function Set-DisplaySize([bool]$Large) {
@@ -110,7 +116,7 @@ function Update-CompanionView([string]$ChatInput='') {
             $window.FindName('PortraitImage').Source=$portraits[$p.id]
         }
     }
-    if ($ChatInput -and $p.id -eq 'kurisu') {
+    if ($ChatInput -and $p.id -in 'claude','kurisu') {
         Set-KurisuChatTurn $ChatInput $state.Text -Done
         Sync-Live2DState
     } else { Set-EchoLive2DEmotion $state.Text }
@@ -136,6 +142,7 @@ function Update-CompanionView([string]$ChatInput='') {
     Sync-Lounge
     Sync-ModelStatus
     if (Get-Command Sync-CompanionPresence -ErrorAction SilentlyContinue) { Sync-CompanionPresence }
+    if (Get-Command Sync-EchoPetView -ErrorAction SilentlyContinue) { Sync-EchoPetView $state.Text }
     if ($state.Notify) {Add-ConversationTurn $state.Text $false}
     if ($state.Notify -and !$TestUI) {
         $window.WindowState='Normal'
@@ -146,6 +153,14 @@ function Submit-Message([string]$Text) {
     $api.Blocked=$false
     if (!$Text.Trim()) {return}
     Touch-EchoUserActivity $planner.Proactive
+    if ($Text.Trim() -match '^(?:桌宠|桌宠模式|上桌面|桌面模式)$' -and (Get-Command Set-EchoPetMode -ErrorAction SilentlyContinue)) {
+        Set-EchoPetMode $true
+        return
+    }
+    if ($Text.Trim() -match '^(?:返回电台|回到电台|退出桌宠)$' -and (Get-Command Set-EchoPetMode -ErrorAction SilentlyContinue)) {
+        Set-EchoPetMode $false
+        return
+    }
     if (Try-HandleVoiceMessage $Text) { return }
     Interrupt-EchoVoice
     if (Try-HandlePlanMessage $Text) { return }
@@ -242,5 +257,16 @@ if ($TestUI) {
     . "$PSScriptRoot\..\..\tests\Desktop.ps1"
     return
 }
+$appFrame=[Windows.Threading.DispatcherFrame]::new()
+$window.Add_Closed({ $appFrame.Continue=$false })
 $timer.Start()
-try { [void]$window.ShowDialog() } finally { $timer.Stop() }
+if ($PetMode) {
+    # Defer entering Pet Mode until PushFrame installs WPF's STA DispatcherSynchronizationContext
+    # so async CoreWebView2CompositionController continuations stay on the UI thread.
+    [void][Windows.Threading.Dispatcher]::CurrentDispatcher.BeginInvoke(
+        [Windows.Threading.DispatcherPriority]::Loaded,
+        [action]{ Set-EchoPetMode $true })
+} else {
+    $window.Show()
+}
+try { [void][Windows.Threading.Dispatcher]::PushFrame($appFrame) } finally { $timer.Stop() }

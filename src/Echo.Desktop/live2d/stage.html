@@ -27,11 +27,71 @@
 <script src="https://echo.vendor/pixi-live2d-display-cubism4.min.js"></script>
 <script src="claude-cubism.js"></script>
 <script src="claude-portrait.js"></script>
-<script src="claude-original.js?v=echo-ja-14"></script>
+<script src="claude-original.js?v=echo-ja-16"></script>
 </head>
 <body>
 <script>
 (function () {
+  const isPet = new URLSearchParams(location.search).get('pet') === '1';
+  if (isPet) {
+    document.documentElement.style.background = 'transparent';
+    document.body.style.background = 'transparent';
+  }
+  const MASK_W = 48, MASK_H = 64;
+  let maskCanvas = null, maskCtx = null, maskBytes = null, maskDilated = null;
+  let lastMaskAt = -1000, lastMaskSig = 0, maskDirty = true;
+
+  function emitAlphaMask(force = false) {
+    if (!isPet || !app || !app.view || !model) return;
+    const now = performance.now();
+    if (!force && !maskDirty && (now - lastMaskAt) < 320) return;
+    lastMaskAt = now;
+    maskDirty = false;
+    try {
+      if (!maskCanvas) {
+        maskCanvas = document.createElement('canvas');
+        maskCanvas.width = MASK_W;
+        maskCanvas.height = MASK_H;
+        maskCtx = maskCanvas.getContext('2d', { willReadFrequently: true });
+        maskBytes = new Uint8Array(MASK_W * MASK_H);
+        maskDilated = new Uint8Array(MASK_W * MASK_H);
+      }
+      maskCtx.clearRect(0, 0, MASK_W, MASK_H);
+      maskCtx.drawImage(app.view, 0, 0, MASK_W, MASK_H);
+      const rgba = maskCtx.getImageData(0, 0, MASK_W, MASK_H).data;
+      let nonZero = 0;
+      for (let i = 0; i < maskBytes.length; ++i) {
+        const a = rgba[i * 4 + 3];
+        maskBytes[i] = a;
+        if (a >= 20) ++nonZero;
+      }
+      if (!nonZero) return;
+      let sig = nonZero;
+      for (let y = 0; y < MASK_H; ++y) {
+        const y0 = y > 0 ? y - 1 : 0, y1 = y < MASK_H - 1 ? y + 1 : MASK_H - 1;
+        for (let x = 0; x < MASK_W; ++x) {
+          const x0 = x > 0 ? x - 1 : 0, x1 = x < MASK_W - 1 ? x + 1 : MASK_W - 1;
+          let m = 0;
+          for (let yy = y0; yy <= y1; ++yy) {
+            const row = yy * MASK_W;
+            for (let xx = x0; xx <= x1; ++xx) {
+              const v = maskBytes[row + xx];
+              if (v > m) m = v;
+            }
+          }
+          const idx = y * MASK_W + x;
+          maskDilated[idx] = m;
+          sig = ((sig * 31) ^ m) >>> 0;
+        }
+      }
+      if (!force && sig === lastMaskSig) return;
+      lastMaskSig = sig;
+      let bin = '';
+      for (let i = 0; i < maskDilated.length; ++i) bin += String.fromCharCode(maskDilated[i]);
+      postHost({ type: 'alphaMask', w: MASK_W, h: MASK_H, data: btoa(bin) });
+    } catch (_) {}
+  }
+
   function postHost(payload) {
     try {
       if (window.chrome && window.chrome.webview) {
@@ -248,7 +308,10 @@
         resolution: manual ? 1 : Math.min(window.devicePixelRatio || 1, 2)
       });
       document.body.appendChild(app.view);
-      if (options.wallpaperUrl) window.echoStage.setWallpaper(options.wallpaperUrl);
+      if (isPet) {
+        app.renderer.on('postrender', function () { emitAlphaMask(false); });
+      }
+      if (!isPet && options.wallpaperUrl) window.echoStage.setWallpaper(options.wallpaperUrl);
 
       model = await window.PIXI.live2d.Live2DModel.from(modelUrl, {
         autoInteract: false, autoUpdate: !manual && !isOriginal(config)
@@ -361,6 +424,7 @@
       if (options && options.initialState) {
         applyState(options.initialState);
       }
+      maskDirty = true;
       postHost({ type: 'ready' });
     } catch (err) {
       postHost({ type: 'error', message: err && err.message ? err.message : String(err) });
@@ -552,6 +616,7 @@
       app.stage.addChildAt(model, crossfade ? 1 : 0);
       fitModel();
       applyState(state);
+      maskDirty = true;
       postHost({ type: 'ready' });
     } catch (err) {
       if (incoming && incoming !== model) dispose(incoming);
@@ -567,8 +632,10 @@
     get preparing() { return !!controller?.preparing; },
     get action() {return controller && controller.action;},
     setWallpaper: url => {
+      if (isPet) return;
       document.body.style.background = url ? 'center / cover no-repeat url(' + JSON.stringify(url) + ')' : '';
     },
+    requestAlphaMask: () => { maskDirty = true; emitAlphaMask(true); },
     setPointer,
     // Fixed-step studio capture uses the same stage and controller as live playback.
     renderFrame(ms) {

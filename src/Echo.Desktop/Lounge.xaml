@@ -65,6 +65,7 @@
   <Button Name="History" Padding="8,6" ToolTip="本次打开的对话"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M1 6 A7 7 0 1 1 2 12 M1 1V6H6 M8 4V9L11 11"/><TextBlock Margin="8,0,0,0" Text="会话"/></StackPanel></Button>
   <Button Name="New" Padding="8,6" ToolTip="新建对话"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M0 7H14 M7 0V14"/><TextBlock Margin="8,0,0,0" Text="新对话"/></StackPanel></Button>
   <Border Width="1" Height="16" Background="#634833" Margin="11,0"/>
+  <Button Name="PetModeBtn" Padding="8,6" ToolTip="切换为透明桌宠模式（人物直接浮在桌面上）"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M8 1 A3 3 0 1 1 8 7 A3 3 0 1 1 8 1 M3 14 C3 10.5 13 10.5 13 14"/><TextBlock Margin="7,0,0,0" Text="桌宠"/></StackPanel></Button>
   <Button Name="StationView" Padding="8,6" ToolTip="切回信号站"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M0 0H17V13H0Z M10 0V13 M12 4H15 M12 7H15"/><TextBlock Margin="8,0,0,0" Text="信号站"/></StackPanel></Button>
   <Button Name="Zoom" Style="{StaticResource Tool}" ToolTip="放大或还原"><Path Style="{StaticResource Icon}" Data="M0 5V0H5 M9 0H14V5 M14 9V14H9 M5 14H0V9"/></Button>
   <Button Name="Min" Style="{StaticResource Tool}" ToolTip="最小化"><Path Style="{StaticResource Icon}" Data="M0 0H14"/></Button>

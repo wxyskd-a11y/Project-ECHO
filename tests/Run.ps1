@@ -55,6 +55,7 @@ foreach ($person in $profiles) {
 'Workflow OK'
 . "$PSScriptRoot\PlannerCore.ps1"
 . "$PSScriptRoot\PresenceCore.ps1"
+. "$PSScriptRoot\DesktopPetCore.ps1"
 . "$PSScriptRoot\MemoryCore.ps1"
 . "$PSScriptRoot\BridgeCore.ps1"
 . "$PSScriptRoot\VoiceCore.ps1"

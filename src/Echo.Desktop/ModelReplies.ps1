@@ -63,7 +63,7 @@ function Update-ModelReplyChunk($Session,[string]$Text) {
     if ([object]::ReferenceEquals($Session,$book.Items[$book.Index])) {
         $state.Text=$Text
         # Do not reinterpret partial words on every streamed token.
-        if ($state.Persona.id -ne 'kurisu' -or !$pending.User) { Set-EchoLive2DEmotion $Text }
+        if ($state.Persona.id -notin 'claude','kurisu' -or !$pending.User) { Set-EchoLive2DEmotion $Text }
         $window.FindName('Reply').Text=$Text
         if ($pending.Place.BodyView) { $pending.Place.BodyView.Text=$Text }
         (Get-DeskPart Transcript).ScrollToEnd()
@@ -100,7 +100,7 @@ function Complete-ModelReply($Session,[string]$Text,[bool]$Success,[int]$Elapsed
     }
     if ([object]::ReferenceEquals($Session,$book.Items[$book.Index])) {
         $state.Text=$Text
-        if ($state.Persona.id -eq 'kurisu' -and !$isProactive) {
+        if ($state.Persona.id -in 'claude','kurisu' -and !$isProactive) {
             if ($Success) { Set-KurisuChatTurn $pending.User $Text -Done }
             else { $live2d.ChatTurn=$null }
         } else { Set-EchoLive2DEmotion $Text }
@@ -114,6 +114,7 @@ function Complete-ModelReply($Session,[string]$Text,[bool]$Success,[int]$Elapsed
         if ($Success -and $pendingPersona -eq $state.Persona.id -and (Get-Command Speak-EchoReply -ErrorAction SilentlyContinue)) {
             Speak-EchoReply $Text -PersonaId $pendingPersona
         }
+        if (Get-Command Sync-EchoPetView -ErrorAction SilentlyContinue) { Sync-EchoPetView $Text }
         if (Get-Command Sync-CompanionPresence -ErrorAction SilentlyContinue) { Sync-CompanionPresence }
     }
 }

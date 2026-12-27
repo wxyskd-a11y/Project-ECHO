@@ -135,7 +135,7 @@ function Set-ClaudeFraming([bool]$Full,[switch]$Medium) {
 
 function Get-Live2DStageUrl {
     if ($live2d.Kind -eq 'claude-rig') { return 'https://echo.stage/claude_rig.html' }
-    return 'https://echo.stage/stage.html?v=echo-ja-14'
+    return 'https://echo.stage/stage.html?v=echo-ja-16'
 }
 
 function Request-StageRegion {
@@ -311,7 +311,7 @@ function Get-EchoActiveEmotion {
 
 # The two stages share the classifier. Pass only the active turn, never the history.
 function Set-KurisuChatTurn([string]$UserText, [string]$Reply='', [switch]$Done) {
-    if ($state.Persona.id -ne 'kurisu') { return }
+    if ($state.Persona.id -notin 'claude','kurisu') { return }
     if (!$Done -or !$live2d.ChatTurn -or $live2d.ChatTurn.done) { $live2d.ChatSequence++ }
     $live2d.Emotion=''
     $live2d.ChatTurn=@{
@@ -362,7 +362,7 @@ function Get-Live2DStatePayload {
         mood=$prof.Mood
         emotion=(Get-EchoActiveEmotion)
         emotionPinned=[bool]$live2d.EmotionPin
-        chatTurn=if ($state.Persona.id -eq 'kurisu') { $live2d.ChatTurn } else { $null }
+        chatTurn=if ($state.Persona.id -in 'claude','kurisu') { $live2d.ChatTurn } else { $null }
         speechPending=[bool]($autoVoice -and $voice.Session.Synthesizing)
         mouthTrack=$mouthTrack
         speaking=$prof.Speaking
@@ -375,8 +375,10 @@ function Get-Live2DStatePayload {
 }
 
 function Sync-Live2DState([switch]$Force) {
+    if (Get-Command Sync-EchoPetLive2DState -ErrorAction SilentlyContinue) { Sync-EchoPetLive2DState -Force:$Force }
     if (!$live2d.Control) { return }
-    $visible=$live2d.Enabled -and $live2d.Ready -and !$live2d.Failed -and ($window.WindowState -ne 'Minimized')
+    $petHidden=(Get-Variable -Name pet -ErrorAction SilentlyContinue) -and $pet.Active
+    $visible=$live2d.Enabled -and $live2d.Ready -and !$live2d.Failed -and ($window.WindowState -ne 'Minimized') -and !$petHidden
     $live2d.Control.Visibility=if ($visible) {'Visible'} else {'Collapsed'}
     if (!$visible -or !$live2d.Control.CoreWebView2) { return }
     $json=(Get-Live2DStatePayload) | ConvertTo-Json -Depth 5 -Compress
@@ -519,6 +521,7 @@ $window.Add_MouseMove({
 
 function Switch-EchoPersonaLive2D {
     if ($live2d.ActivePersona -eq $state.Persona.id) { return }
+    $live2d.ChatTurn=$null
     $startup=!$live2d.ActivePersona
     $custom=$live2d.Enabled -and $live2d.Kind -eq 'cubism' -and $live2d.Assets.ModelRelativeUrl -notin $live2d.BuiltInUrls
     Sync-ActiveLive2DBundle

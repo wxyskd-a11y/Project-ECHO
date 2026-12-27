@@ -82,10 +82,31 @@ foreach ($d in $downloads) {
     }
 }
 
+# 4. Copy bundled site Live2D Cubism core & persona models into gitignored runtime\live2d if available.
+$siteL2d=Join-Path $root 'site\live2d'
+$siteCubism=Join-Path $siteL2d 'vendor\live2dcubismcore.min.js'
+$dstCubism=Join-Path $vendorDir 'live2dcubismcore.min.js'
+if (!(Test-Path -LiteralPath $dstCubism) -and (Test-Path -LiteralPath $siteCubism)) {
+    Copy-Item -LiteralPath $siteCubism -Destination $dstCubism -Force
+    Write-Host "[OK] 已复用内置 Cubism Core：$dstCubism"
+}
+foreach ($personaDir in 'Claude','Kurisu') {
+    $srcModel=Join-Path $siteL2d "model\$personaDir"
+    $dstModel=Join-Path $modelDir $personaDir
+    if (!(Test-Path -LiteralPath $dstModel) -and (Test-Path -LiteralPath $srcModel)) {
+        Copy-Item -LiteralPath $srcModel -Destination $dstModel -Recurse -Force
+        Write-Host "[OK] 已复用内置角色模型：$dstModel"
+    }
+}
+
 Write-Host ''
-Write-Host '================ 下一步（只需两步） ================'
-Write-Host "1. 从 Live2D 官方 Cubism SDK for Web 获取 live2dcubismcore.min.js，放入："
-Write-Host "   $vendorDir\live2dcubismcore.min.js"
-Write-Host "2. 将你的 Live2D 模型目录（含 *.model3.json 与贴图）放入："
-Write-Host "   $modelDir\"
-Write-Host '完成后重启 Project ECHO 即可自动启用 Live2D 舞台（支持静默/柔和/活跃动作与表情差分、视线跟随、点击互动与流式口型）。'
+if ((Test-Path -LiteralPath $dstCubism) -and (Get-ChildItem -LiteralPath $modelDir -Recurse -Filter '*.model3.json' -ErrorAction SilentlyContinue | Select-Object -First 1)) {
+    Write-Host '[完成] Live2D 舞台与透明桌宠组件已全部就绪！重启 Project ECHO 即可使用。'
+} else {
+    Write-Host '================ 下一步（只需两步） ================'
+    Write-Host "1. 从 Live2D 官方 Cubism SDK for Web 获取 live2dcubismcore.min.js，放入："
+    Write-Host "   $vendorDir\live2dcubismcore.min.js"
+    Write-Host "2. 将你的 Live2D 模型目录（含 *.model3.json 与贴图）放入："
+    Write-Host "   $modelDir\"
+    Write-Host '完成后重启 Project ECHO 即可自动启用 Live2D 舞台与透明桌宠模式。'
+}
