@@ -166,6 +166,7 @@ const { pathToFileURL } = require('node:url');
     assert.match(prompt, /专注倒计时/);
     assert.match(prompt, /研究记忆/);
     assert.match(prompt, /日语回答/);
+    assert.match(prompt, /\[ZH\]/);
     if (persona === 'kurisu') {
       assert.match(prompt, /牧濑红莉栖.*神经科学/);
       assert.doesNotMatch(prompt, /Claude/);
@@ -230,6 +231,39 @@ const { pathToFileURL } = require('node:url');
     assert.ok(Number(overRes.headers.get('Retry-After')) >= 1);
     const errJson = await overRes.json();
     assert.equal(errJson.code, 'RATE_LIMITED');
+  }
+
+  // 8) Web app.js bilingual Japanese -> Chinese subtitle coverage & parser
+  {
+    const appSrc = fs.readFileSync(path.resolve(__dirname, '../site/app.js'), 'utf8');
+    const m1 = appSrc.match(/const PERSONAS = (\{[\s\S]*?\n  \});/);
+    const m2 = appSrc.match(/const SUBTITLE_MAP = (\{[\s\S]*?\n  \});/);
+    const m3 = appSrc.match(/(function resolveSubtitle[\s\S]*?\n  \})/);
+    const m4 = appSrc.match(/(function speechMainText[\s\S]*?\n  \})/);
+    assert.ok(m1 && m2 && m3 && m4, 'web bilingual helpers present');
+    const { PERSONAS, resolveSubtitle, speechMainText } = new Function(
+      `${m1[0]}\n${m2[0]}\n${m3[0]}\n${m4[0]}\nreturn { PERSONAS, resolveSubtitle, speechMainText };`
+    )();
+    for (const [id, p] of Object.entries(PERSONAS)) {
+      for (const [k, v] of Object.entries(p.lines)) {
+        const s = typeof v === 'function' ? v(25) : v;
+        assert.ok(resolveSubtitle(s).zh.length > 2, `missing zh for ${id}.lines.${k}`);
+      }
+      for (const [k, arr] of Object.entries(p.moodWhispers)) {
+        for (const s of arr) assert.ok(resolveSubtitle(s).zh.length > 2, `missing zh for ${id}.mood.${k}`);
+      }
+      for (const [k, arr] of Object.entries(p.tapWhispers)) {
+        for (const s of arr) assert.ok(resolveSubtitle(s).zh.length > 2, `missing zh for ${id}.tap.${k}`);
+      }
+    }
+    const bi = resolveSubtitle('おはよう。\n[ZH] 早安。');
+    assert.equal(bi.main, 'おはよう。');
+    assert.equal(bi.zh, '早安。');
+    assert.equal(speechMainText('おはよう。\n[ZH] 早安。'), 'おはよう。');
+    const part = resolveSubtitle('おはよう。\n[Z');
+    assert.equal(part.main, 'おはよう。');
+    assert.equal(part.zh, '');
+    assert.equal(resolveSubtitle('已结束这次专注计时。').zh, '');
   }
 
   console.log('Echo Web Chat Function & Rate Limit OK');

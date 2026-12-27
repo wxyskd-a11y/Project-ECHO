@@ -11,7 +11,7 @@
   <meta property="og:image" content="assets/desktop.png">
   <meta name="theme-color" content="#131210">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <link rel="stylesheet" href="styles.css?v=kurisu-4">
+  <link rel="stylesheet" href="styles.css?v=echo-ja-16">
 </head>
 <body>
   <canvas id="dust-canvas" aria-hidden="true"></canvas>
@@ -88,7 +88,10 @@
 
           <div class="hero-stage">
             <div class="whisper-slot">
-              <div class="arch-whisper is-visible" id="arch-whisper" aria-live="polite">今日は何から始めようか。</div>
+              <div class="arch-whisper is-visible" id="arch-whisper" aria-live="polite">
+                <span class="arch-whisper-ja">今日は何から始めようか。</span>
+                <span class="arch-whisper-zh">今天先从哪里开始呢？</span>
+              </div>
             </div>
 
             <div class="arch-wrapper">
@@ -320,13 +323,15 @@
 
                   <div class="chat-welcome">
                     <h3 id="time-greeting">晚上好。</h3>
-                    <p>今天，想从哪里聊起？</p>
+                    <p>今日は何から始めようか。</p>
+                    <div class="chat-welcome-zh" id="welcome-zh">今天先从哪里开始呢？</div>
                   </div>
 
                   <div class="chat-log" id="chat-log" aria-live="polite">
                     <div class="chat-msg is-claude">
                       <small>Claude</small>
                       <span>今日は何から始めようか。時間は私が見ておくね。</span>
+                      <div class="chat-msg-zh">今天先从哪里开始呢？时间由我来帮你看着吧。</div>
                     </div>
                   </div>
 
@@ -654,6 +659,6 @@ powershell -NoProfile -STA -ExecutionPolicy Bypass -File tests\Run.ps1</code></p
     </footer>
   </div>
 
-  <script src="app.js?v=echo-ja-14"></script>
+  <script src="app.js?v=echo-ja-16"></script>
 </body>
 </html>

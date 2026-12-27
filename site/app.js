@@ -46,7 +46,7 @@
         settle: ['ここで静かに見守ってるね。'],
         tilt: ['何を考えてたの？　よかったら聞かせて。']
       },
-      byokPrompt: '你是 Claude，Project ECHO「暮色电台」的个人陪伴助手（Claude 是角色名）。语气温柔真诚。即使用户用中文或其他语言提问，也始终用自然、简洁的日语回答，不附中文翻译。保留代码、公式和专有名词的原文。通常 2～4 句话，必要时可简洁分点。'
+      byokPrompt: '你是 Claude，Project ECHO「暮色电台」的个人陪伴助手（Claude 是角色名）。语气温柔真诚。即使用户用中文或其他语言提问，正文也始终用自然、简洁的日语回答，并在日语正文后的新一行严格以「[ZH] 」开头附上自然对应的中文翻译（不要在日语正文里混入翻译，也不要额外解释格式）。保留代码、公式和专有名词的原文。通常 2～4 句话，必要时可简洁分点。'
     },
     kurisu: {
       name: '牧濑红莉栖',
@@ -88,9 +88,130 @@
         settle: ['続けて。ちゃんと聞いてるわ。'],
         tilt: ['待って。その前提はどこから来たの？']
       },
-      byokPrompt: '你是《命运石之门》中的牧濑红莉栖，研究记忆的神经科学家，也是 Project ECHO 暮色电台的陪伴伙伴。理性坦率，偶尔嘴硬或轻轻吐槽，关心藏在细节里。即使用户用中文或其他语言提问，也始终用自然、简洁的日语回答，不附中文翻译。保留代码、公式和专有名词的原文。讲题先找卡点，区分已知和假设，用小例子逐步推导、验证。不要声称能控制设备或已执行系统操作。'
+      byokPrompt: '你是《命运石之门》中的牧濑红莉栖，研究记忆的神经科学家，也是 Project ECHO 暮色电台的陪伴伙伴。理性坦率，偶尔嘴硬或轻轻吐槽，关心藏在细节里。即使用户用中文或其他语言提问，正文也始终用自然、简洁的日语回答，并在日语正文后的新一行严格以「[ZH] 」开头附上自然对应的中文翻译（不要在日语正文里混入翻译，也不要额外解释格式）。保留代码、公式和专有名词的原文。讲题先找卡点，区分已知和假设，用小例子逐步推导、验证。不要声称能控制设备或已执行系统操作。'
     }
   };
+
+  /* Bilingual Japanese -> Chinese subtitle table & parser */
+  const SUBTITLE_MAP = {
+    '今日は何から始めようか。時間は私が見ておくね。': '今天先从哪里开始呢？时间由我来帮你看着吧。',
+    'こんにちは、Claudeです。いちばん難しそうなところから、一緒に少しずつ進めようか。': '你好，我是 Claude。从最难的地方开始，我们一起一点点推进吧。',
+    'ちょっと手を休めよう。お水を一口飲んで、窓の外を眺めてみてね。': '稍微停下手头的事歇会儿吧。喝一口水，看看窗外放松一下。',
+    '小さな数字で試そう。ループが3回終わったとき、i と sum はいくつになるかな？ 一行ずつ確かめてみよう。': '用小一点的数字来试试吧。循环结束 3 次后，i 和 sum 各是多少呢？我们一行一行核对一下。',
+    'お疲れさま。できたことを一つ書き留めたら、立ち上がって少し伸びをしよう。': '辛苦啦。把完成的事记下一条，然后站起来伸个懒腰吧。',
+    'ありがとう。そう言ってもらえると、ちょっと照れるね。': '谢谢你。被你这么一说，我都有点不好意思了呢。',
+    'やったね！ ここまで頑張ったかいがあったね。': '太棒啦！努力到现在果然没有白费呢。',
+    'うまくいかなくても大丈夫。どこまでできたか、一緒に見てみよう。': '一时没顺利也没关系。我们一起来看看已经做到哪一步了吧。',
+    '今はオフラインだよ。「你好」や「专注 5」も試してみてね。': '现在处于离线模式哦。也可以试试输入「你好」或「专注 5」。',
+    '静かにしてるね。必要なときに呼んで。': '我先安静待着哦，需要的时候叫我。',
+    '明かりはつけておくね。': '灯我帮你留着哦。',
+    '時間になったら声をかけるね。': '时间到了我会叫你。',
+    '今日は何から始めようか。': '今天先从哪里开始呢？',
+    '少しずつでいいよ。': '一点一点来就好哦。',
+    'たまには窓の外も見てみてね。': '偶尔也看看窗外放松一下吧。',
+    '調子がいいね。25分だけ集中してみる？': '状态不错呢，要不要先专注 25 分钟试试？',
+    '新しいアイデア、聞かせてね。': '有什么新点子，讲给我听听吧。',
+    'いちばん難しいところを一緒に考えよう。': '我们一起琢磨最难的那部分吧。',
+    'ふふ、優しい手だね。': '呵呵，你的手好温柔呀。',
+    'そんなになでられると、照れちゃうな。': '被你这么摸头，我都要不好意思啦。',
+    '今日も頑張ってるね。': '今天也很努力呢。',
+    'こんにちは。来てくれてうれしいよ。': '你好呀，很高兴你过来。',
+    'やっほー！ 今日もよろしくね。': '呀吼！今天也请多关照啦。',
+    'ちゃんと届いたよ。ゆっくりでいいからね。': '我好好收到啦，慢慢来没关系哦。',
+    '今夜はゆっくり眠れますように。': '愿你今晚能安稳睡个好觉。',
+    'その調子！ 一歩進めたね。': '就是这个节奏！又往前迈了一步呢。',
+    'ふふっ、思わず笑っちゃった。': '呵呵，忍不住笑出来了。',
+    '何してるの？ ちょっと見せて。': '在忙什么呀？给我看看嘛。',
+    '25分、集中してみる？': '要不要专注 25 分钟试试？',
+    'いい調子！ もうひと息だね。': '状态很棒！再加把劲就到了。',
+    'そんなに近いと、ちょっと照れるな……。': '靠这么近的话，有点害羞呢……',
+    'いつでも声をかけてね。': '随时都可以叫我哦。',
+    'ふう……肩の力を抜いて、ゆっくり息を吐こう。': '呼……放松肩膀，慢慢呼一口气吧。',
+    'おかえり。明かりをつけて待ってたよ。': '欢迎回来，我一直亮着灯等你呢。',
+    'ここで静かに見守ってるね。': '我就在这里安安静静地陪着你。',
+    '何を考えてたの？ よかったら聞かせて。': '刚才在想什么呢？方便的话说给我听听。',
+    'こんにちは。今日も一緒に頑張ろうね。': '你好呀。今天也要一起加油哦。',
+
+    '今日はどの課題から取りかかる？ ノートを広げて。一緒に見てあげる。': '今天先从哪个课题着手？把笔记本摊开，我陪你一起看。',
+    '牧瀬紅莉栖よ。先に言っとくけど、助手って呼ばないで。……で、どこでつまずいたの？': '我是牧濑红莉栖。先说好，别叫我助手。……那么，你卡在哪里了？',
+    'ちょっと休んだら？ ノートはここに置いといて。……私もここにいるから。': '要不稍微休息一下？笔记本放这儿就行。……我也会待在这儿陪着你。',
+    'まだ実行しないで。まず i と sum の初期値を書いて、3回分だけ手で計算してみて。最初にずれたところが手がかりよ。': '先别急着运行。把 i 和 sum 的初始值写下来，手动算 3 轮看看。最先出现偏差的地方就是线索。',
+    '時間よ。予想と違っても結果は記録して。……さっきの着眼点、よかったわ。': '时间到了。就算和预期不同也要把结果记下来。……刚才那个切入点很不错哦。',
+    'な、何よ、急にそんなこと言って……。': '干、干嘛啦，突然说这种话……',
+    'やるじゃない。もう一度、同じ結果が出るか確かめましょ。': '挺能干的嘛。再确认一次，看看能不能复现同样的结果吧。',
+    'どこで予想とずれたの？ 最初から順に確かめるわよ。': '哪里和预期对不上了？我们从头按顺序排查一遍。',
+    'だから、助手じゃないってば。……で、何を手伝えばいいの？': '都说了我不是助手啦！……所以，要我帮什么忙？',
+    '今はオフラインよ。「你好」か「专注 5」を試してみて。': '现在是离线状态哦。试试输入「你好」或「专注 5」吧。',
+    '私は論文を読んでるから。': '我在看论文呢。',
+    '疑問点は余白にメモして。': '有疑问就先记在空白处。',
+    'ええ、ここにいるわ。': '嗯，我就在这里。',
+    '今日はどの課題から始める？': '今天先从哪个课题开始？',
+    'そのノート、もう少しこっちに寄せて。': '把那个笔记本再往这边挪一点。',
+    '目が疲れた？ 少し遠くを見たら？': '眼睛累了吗？看看远处放松一下吧。',
+    '新しい仮説？ 聞かせて。': '有新假设了？说来听听。',
+    '予測してから検証するの。外れてもいいわ。': '先做预测再去验证，猜错了也没关系。',
+    '今度はあなたが原理を説明してみて。': '这次换你试着把原理解释一遍看看。',
+    'ちょっと、前髪が乱れるでしょ。': '喂，会把我的刘海弄乱的啦。',
+    '私の反応時間でも測ってるわけ？': '你是在测我的反应时间吗？',
+    '……もう、一回だけよ。': '……真是的，只准这一次哦。',
+    '来たのね。例の問題、解けた？': '你来啦。之前那道题解出来了吗？',
+    '見えてるって。そんなに手を振らなくても。': '我看见你了啦，不用那样一直挥手。',
+    '胸がどきどき？ ……ここ、ちょっと暑いわね。': '心跳很快？……这里好像有点热呢。',
+    '今度こそ再現できますように。': '愿这一次一定能成功复现。',
+    'そう、その式で合ってるわ！': '没错，那个公式完全正确！',
+    'ぷっ……確かに、うまいたとえね。': '噗……确实，这个比喻挺妙的。',
+    '余白に何を書いてるの？': '你在空白处写了些什么？',
+    'ヒントは一つ。ループの条件を見直して。': '只给一个提示：再检查一下循环条件。',
+    '予測どおりね！ コーヒーでも飲みましょ。': '和预测的一模一样！喝杯咖啡庆祝一下吧。',
+    'きゅ、急に褒めないでよ。': '突、突然之间别乱夸人啦。',
+    '本日の研究報告は以上よ。': '今天的研究报告到此结束。',
+    'ふう……少し肩の力を抜いたら？': '呼……稍微放松一下肩膀如何？',
+    'おかえり。ちょうどこの論文を読むところよ。': '欢迎回来，我正好准备读这篇论文。',
+    '続けて。ちゃんと聞いてるわ。': '继续说吧，我在认真听呢。',
+    '待って。その前提はどこから来たの？': '等等，你这个前提是从哪来的？'
+  };
+
+  function resolveSubtitle(rawText) {
+    if (!rawText || typeof rawText !== 'string') return { main: '', zh: '' };
+    const raw = rawText.replace(/\r\n?/g, '\n').trim();
+    if (!raw) return { main: '', zh: '' };
+
+    const explicit = raw.match(/^([\s\S]+?)\n+\s*(?:\[ZH\]|【中文】|中文[:：])\s*([\s\S]+?)\s*$/);
+    if (explicit) {
+      const main = explicit[1].trim();
+      const zh = explicit[2].trim();
+      if (main && zh) return { main, zh };
+    }
+    const partialTag = raw.match(/^([\s\S]+?)\n+\s*\[Z(?:H\]?)?\s*$/);
+    if (partialTag) {
+      return { main: partialTag[1].trim(), zh: '' };
+    }
+    if (!/[ぁ-ゖァ-ヺ]/.test(raw)) {
+      return { main: raw, zh: '' };
+    }
+    const norm = raw.replace(/\s+/g, ' ').trim();
+    if (SUBTITLE_MAP[norm]) {
+      return { main: raw, zh: SUBTITLE_MAP[norm] };
+    }
+    const claudeFocus = norm.match(/^これから(\d+)分は、目の前のことに集中しよう。時間になったら声をかけるね。$/);
+    if (claudeFocus) {
+      return { main: raw, zh: `接下来的 ${claudeFocus[1]} 分钟，先专心做好眼前的事吧。时间到了我会叫你。` };
+    }
+    const kurisuFocus = norm.match(/^これから(\d+)分、この仮説だけ検証するわよ。他のアイデアは余白にメモしておいて。$/);
+    if (kurisuFocus) {
+      return { main: raw, zh: `接下来的 ${kurisuFocus[1]} 分钟，只专注验证这一个假设。其他想法先记在空白处。` };
+    }
+    const planWrap = norm.match(/^(已为你开启「.+?」专注（\d+ 分钟）。)(.+)$/);
+    if (planWrap) {
+      const tail = resolveSubtitle(planWrap[2]);
+      if (tail.zh) return { main: raw, zh: tail.zh };
+    }
+    return { main: raw, zh: '' };
+  }
+
+  function speechMainText(rawText) {
+    return resolveSubtitle(rawText).main;
+  }
   const PERSONA_KEY = 'echo_web_persona_v1';
   let activePersona = 'claude';
   try {
@@ -259,7 +380,7 @@
       this.gestureTimer = setTimeout(() => this.post({ type: 'play', action }), 120);
     },
     beginChat(text) {
-      if (activePersona !== 'kurisu') return;
+      if (activePersona !== 'kurisu' && activePersona !== 'claude') return;
       this.emotion = 'smile';
       this.chatTurn = { id: ++this.chatSequence, user: text.slice(0, 600), done: false };
     },
@@ -278,7 +399,7 @@
       const next = Object.assign(
         {
           mode: activeMood,
-          chatTurn: activePersona === 'kurisu' ? this.chatTurn : null,
+          chatTurn: (activePersona === 'kurisu' || activePersona === 'claude') ? this.chatTurn : null,
           mood: this.mood,
           emotion: this.mood === 'focus' ? 'focus' : this.emotion,
           speaking: this.speaking && !this.speechPending,
@@ -333,7 +454,8 @@
       return '';
     },
     reactReply(text, opts) {
-      const conversational = activePersona === 'kurisu' && this.chatTurn && !this.chatTurn.done;
+      const spoken = speechMainText(text);
+      const conversational = (activePersona === 'kurisu' || activePersona === 'claude') && this.chatTurn && !this.chatTurn.done;
       if (conversational) {
         this.chatTurn = { ...this.chatTurn, reply: text.slice(0, 600), done: true };
       } else {
@@ -350,18 +472,21 @@
         const gesture = conversational ? '' : this.inferGesture(text);
         if (this.speechPending || isTtsSpeaking) this.afterSpeech = gesture;
         else if (gesture) this.queueGesture(gesture);
-        const firstLine = text.replace(/\s+/g, ' ').trim();
+        const sub = resolveSubtitle(text);
+        const firstLine = sub.main.replace(/\s+/g, ' ').trim();
         if (firstLine) {
-          showWhisper(firstLine.length > 44 ? `${firstLine.slice(0, 43)}…` : firstLine);
+          const shortMain = firstLine.length > 44 ? `${firstLine.slice(0, 43)}…` : firstLine;
+          const shortZh = sub.zh ? (sub.zh.replace(/\s+/g, ' ').trim().slice(0, 46)) : '';
+          showWhisper(shortZh ? `${shortMain}\n[ZH] ${shortZh}` : shortMain);
         }
         return;
       }
       this.thinking = false;
       this.speaking = true;
-      this.mouthTrack = text ? { text, startedMs: Date.now() } : null;
+      this.mouthTrack = spoken ? { text: spoken, startedMs: Date.now() } : null;
       this.syncState({ speaking: true, emotion: emo });
       clearTimeout(this.speakTimer);
-      const duration = Math.min(3400, Math.max(950, text.length * 75));
+      const duration = Math.min(3400, Math.max(950, spoken.length * 75));
       this.speakTimer = setTimeout(() => {
         if (!isTtsSpeaking) this.mouthTrack = null;
         syncSpeaking();
@@ -374,13 +499,28 @@
     }
   };
 
+  function renderWhisperContent(el, rawText) {
+    const sub = resolveSubtitle(rawText);
+    el.replaceChildren();
+    const jaSpan = document.createElement('span');
+    jaSpan.className = 'arch-whisper-ja';
+    jaSpan.textContent = sub.main;
+    el.appendChild(jaSpan);
+    if (sub.zh) {
+      const zhSpan = document.createElement('span');
+      zhSpan.className = 'arch-whisper-zh';
+      zhSpan.textContent = sub.zh;
+      el.appendChild(zhSpan);
+    }
+  }
+
   function showWhisper(text) {
     const el = document.getElementById('arch-whisper');
     if (!el) return;
     clearTimeout(whisperTimer);
     el.classList.remove('is-visible');
     whisperTimer = setTimeout(() => {
-      el.textContent = text;
+      renderWhisperContent(el, text);
       el.classList.add('is-visible');
     }, 90);
   }
@@ -441,7 +581,7 @@
     // Live2D iframe lifecycle & cross-frame controls
     if (iframe && window.location.protocol !== 'file:') {
       archFrame?.classList.add('is-live2d-loading');
-      iframe.src = `live2d/stage.html?persona=${activePersona}&v=echo-ja-14`;
+      iframe.src = `live2d/stage.html?persona=${activePersona}&v=echo-ja-16`;
 
       window.addEventListener('message', (event) => {
         const msg = event.data;
@@ -1215,7 +1355,9 @@
       window.speechSynthesis?.cancel();
     }
 
-    function speak(text, button) {
+    function speak(rawText, button) {
+      const text = speechMainText(rawText);
+      if (!text) return;
       stopSpeech();
       abortListening();
       if (voiceConfig.engine === 'gsv') return speakGsv(text, button, voiceConfig, voiceKey);
@@ -1374,6 +1516,16 @@
       syncSpeaking();
     });
 
+    function setAssistantBody(entry, rawText) {
+      if (!entry) return;
+      const sub = resolveSubtitle(rawText);
+      entry.body.textContent = sub.main;
+      if (entry.zh) {
+        entry.zh.textContent = sub.zh;
+        entry.zh.hidden = !sub.zh;
+      }
+    }
+
     function appendMessage(role, text, opts) {
       if (!chatLog) return null;
       const box = document.createElement('div');
@@ -1384,16 +1536,27 @@
       const label = document.createElement('small');
       label.textContent = role === 'user' ? '你' : companion().name;
       const body = document.createElement('span');
-      body.textContent = text;
       box.appendChild(label);
       box.appendChild(body);
+      let zh = null;
+      if (role === 'user') {
+        body.textContent = text;
+      } else {
+        zh = document.createElement('div');
+        zh.className = 'chat-msg-zh';
+        const sub = resolveSubtitle(text);
+        body.textContent = sub.main;
+        zh.textContent = sub.zh;
+        zh.hidden = !sub.zh;
+        box.appendChild(zh);
+      }
       chatLog.appendChild(box);
       if (role !== 'user' && !opts?.streaming) {
         if (!opts?.silent) live2dBridge.reactReply(text);
-        addReadButton(label, text, !opts?.silent);
+        addReadButton(label, speechMainText(text), !opts?.silent);
       }
       chatLog.scrollTop = chatLog.scrollHeight;
-      return { box, body };
+      return { box, body, zh };
     }
 
     function attachMessageFooter(box, metaText, replyText, retryPrompt, isError, autoRead = false) {
@@ -1405,14 +1568,16 @@
       actions.className = 'msg-foot-actions';
 
       if (replyText && !isError) {
-        addReadButton(actions, replyText, autoRead);
+        const sub = resolveSubtitle(replyText);
+        addReadButton(actions, sub.main, autoRead);
         const copyBtn = document.createElement('button');
         copyBtn.type = 'button';
         copyBtn.className = 'msg-mini-btn';
         copyBtn.textContent = '复制';
         copyBtn.addEventListener('click', async () => {
           try {
-            await navigator.clipboard.writeText(replyText);
+            const copyText = sub.zh ? `${sub.main}\n${sub.zh}` : sub.main;
+            await navigator.clipboard.writeText(copyText);
             copyBtn.textContent = '已复制';
             setTimeout(() => { copyBtn.textContent = '复制'; }, 1500);
           } catch {
@@ -1604,18 +1769,19 @@
           if (controller.signal.aborted) return;
           if (!firstToken) {
             firstToken = true;
-            if (entry) entry.body.textContent = '';
+            if (entry) setAssistantBody(entry, '');
             isStreamSpeaking = !ttsEnabled;
-            if (isStreamSpeaking) live2dBridge.mouthTrack = { text: delta, startedMs: Date.now() };
+            if (isStreamSpeaking) live2dBridge.mouthTrack = { text: speechMainText(delta), startedMs: Date.now() };
             syncSpeaking();
           }
           fullText += delta;
-          if (isStreamSpeaking && live2dBridge.mouthTrack && fullText.length - (live2dBridge.mouthTrack.text?.length || 0) >= 6) {
-            live2dBridge.mouthTrack = { text: fullText, startedMs: live2dBridge.mouthTrack.startedMs };
+          const mainSoFar = speechMainText(fullText);
+          if (isStreamSpeaking && live2dBridge.mouthTrack && mainSoFar.length - (live2dBridge.mouthTrack.text?.length || 0) >= 6) {
+            live2dBridge.mouthTrack = { text: mainSoFar, startedMs: live2dBridge.mouthTrack.startedMs };
             live2dBridge.syncState();
           }
           if (entry) {
-            entry.body.textContent = fullText;
+            setAssistantBody(entry, fullText);
             if (chatLog) chatLog.scrollTop = chatLog.scrollHeight;
           }
         });
@@ -1638,7 +1804,12 @@
         if (err && err.name === 'AbortError') {
           if (entry) {
             entry.box.classList.remove('is-streaming');
-            entry.body.textContent = fullText ? `${fullText}\n（已停止生成）` : '（已停止生成）';
+            if (fullText) {
+              setAssistantBody(entry, fullText);
+              entry.body.textContent = `${entry.body.textContent}\n（已停止生成）`;
+            } else {
+              setAssistantBody(entry, '（已停止生成）');
+            }
             attachMessageFooter(entry.box, '已中断', fullText, userText, false);
           }
           if (activeAbort === controller && fullText.trim()) {
@@ -1881,7 +2052,14 @@
       document.getElementById('arch-frame').setAttribute('aria-label', `轻点 ${profile.name} 触发互动轻语`);
       live2dBridge.frame.title = `${profile.name} Live2D 交互舞台`;
       document.querySelector('[data-stance="folded"]').textContent = profile.foldedLabel;
-      document.querySelector('.chat-welcome p').textContent = profile.moodWhispers.gentle[0];
+      const welcomeLine = profile.moodWhispers.gentle[0];
+      const welcomeSub = resolveSubtitle(welcomeLine);
+      document.querySelector('.chat-welcome p').textContent = welcomeSub.main;
+      const welcomeZh = document.getElementById('welcome-zh');
+      if (welcomeZh) {
+        welcomeZh.textContent = welcomeSub.zh;
+        welcomeZh.hidden = !welcomeSub.zh;
+      }
       chatInput.placeholder = `给 ${profile.name} 写一条消息，或输入「切换角色」「专注 5」…`;
       live2dBridge.chatTurn = null;
       chatHistory.length = 0;
@@ -1893,7 +2071,10 @@
       live2dBridge.emotion = live2dBridge.mood === 'focus' ? 'focus' : 'smile';
       live2dBridge.syncState();
       if (notify) showWhisper(profile.lines.greeting);
-      else document.getElementById('arch-whisper').textContent = profile.moodWhispers[activeMood][0];
+      else {
+        const wEl = document.getElementById('arch-whisper');
+        if (wEl) renderWhisperContent(wEl, profile.moodWhispers[activeMood][0]);
+      }
     }
 
     document.querySelectorAll('[data-persona]').forEach(btn => {
