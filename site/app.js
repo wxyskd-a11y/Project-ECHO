@@ -1144,7 +1144,12 @@
 
     fetch('/api/tts', { method: 'GET', cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
-      .then((info) => { cloudTtsAvailable = Boolean(info && info.available); })
+      .then((info) => {
+        cloudTtsAvailable = Boolean(info && info.available);
+        if (cloudTtsAvailable && !gsv('status').textContent) {
+          gsv('status').textContent = '公网实时双角色 GSV 已在线（免配置自动生效）';
+        }
+      })
       .catch(() => { cloudTtsAvailable = false; });
 
     function findStaticAudioUrl(text, persona) {
@@ -1399,8 +1404,11 @@
       }, text, button, rate, () => speakBrowser(text, button));
     }
 
-    async function speakGsv(text, button, cfg, key, persona = activePersona) {
-      if (!validateVoice(cfg)) return;
+    async function speakGsv(text, button, cfg, key, persona = activePersona, onFallback = null) {
+      if (!validateVoice(cfg)) {
+        if (onFallback) onFallback();
+        return;
+      }
       gsv('status').textContent = '合成中…';
       return playFetchedAudio(async (signal) => {
         const headers = { 'Content-Type': 'application/json' };
@@ -1411,7 +1419,7 @@
         });
         if (!response.ok) throw Object.assign(new Error(), { echoMsg: '合成失败，HTTP ' + response.status });
         return response.blob();
-      }, text, button, cfg.speed || 1, null);
+      }, text, button, cfg.speed || 1, onFallback);
     }
 
     function finishSpeech() {
@@ -1530,8 +1538,19 @@
       abortListening();
       const staticUrl = findStaticAudioUrl(text, persona);
       if (staticUrl) return speakStaticAudio(staticUrl, text, button, persona);
-      if (voiceConfig.engine === 'gsv') return speakGsv(text, button, voiceConfig, voiceKey, persona);
-      if (cloudTtsAvailable && /[ぁ-ゖァ-ヺ]/.test(text)) return speakCloudTts(text, button, persona);
+      const isJa = /[ぁ-ゖァ-ヺ]/.test(text);
+      const isUnauthedLocalGsv = voiceConfig.engine === 'gsv' && !voiceKey && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/i.test(voiceConfig.url);
+      // When public /api/tts proxy is online and user hasn't entered a custom key for local 127.0.0.1,
+      // route straight through /api/tts (which holds the server-side token) to avoid a 401 round-trip.
+      if (cloudTtsAvailable && isJa && (voiceConfig.engine !== 'gsv' || isUnauthedLocalGsv)) {
+        return speakCloudTts(text, button, persona);
+      }
+      if (voiceConfig.engine === 'gsv') {
+        const fallback = cloudTtsAvailable && isJa
+          ? () => speakCloudTts(text, button, persona)
+          : null;
+        return speakGsv(text, button, voiceConfig, voiceKey, persona, fallback);
+      }
       return speakBrowser(text, button);
     }
 

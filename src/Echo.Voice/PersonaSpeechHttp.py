@@ -104,7 +104,7 @@ def _check_rate(ip: str, per_minute: int) -> tuple[bool, int]:
     return True, 0
 
 
-def make_handler(token: str, extra_origins: set[str], rate_limit: int):
+def make_handler(token: str, extra_origins: set[str], rate_limit: int, allow_local_no_auth: bool = False):
     class EchoVoiceHandler(BaseHTTPRequestHandler):
         protocol_version = 'HTTP/1.1'
 
@@ -125,12 +125,16 @@ def make_handler(token: str, extra_origins: set[str], rate_limit: int):
 
         def _send_json(self, status: int, payload: dict, extra: dict | None = None):
             body = json.dumps(payload, ensure_ascii=False).encode('utf-8')
+            if status >= 400:
+                self.close_connection = True
             self.send_response(status)
             for k, v in self._cors_headers().items():
                 self.send_header(k, v)
             if extra:
                 for k, v in extra.items():
                     self.send_header(k, v)
+            if status >= 400:
+                self.send_header('Connection', 'close')
             self.send_header('Content-Type', 'application/json; charset=utf-8')
             self.send_header('Cache-Control', 'no-store')
             self.send_header('Content-Length', str(len(body)))
@@ -149,12 +153,22 @@ def make_handler(token: str, extra_origins: set[str], rate_limit: int):
             self.end_headers()
             self.wfile.write(data)
 
+        def _is_direct_loopback(self) -> bool:
+            if self.client_address[0] not in ('127.0.0.1', '::1'):
+                return False
+            for h in ('CF-Connecting-IP', 'Cf-Ray', 'X-Forwarded-For', 'X-Forwarded-Host', 'Forwarded'):
+                if self.headers.get(h):
+                    return False
+            host = (self.headers.get('Host') or '').strip().lower()
+            return host.startswith(('127.0.0.1:', 'localhost:', '[::1]:')) or host in ('127.0.0.1', 'localhost', '[::1]')
+
         def _check_auth(self) -> bool:
             if not token:
                 return True
             auth = self.headers.get('Authorization', '').strip()
-            expected = f'Bearer {token}'
-            return hmac.compare_digest(auth, expected)
+            if auth:
+                return hmac.compare_digest(auth, f'Bearer {token}')
+            return allow_local_no_auth and self._is_direct_loopback()
 
         def do_OPTIONS(self):
             self.send_response(204)
@@ -243,11 +257,14 @@ def main():
     parser.add_argument('--token', default=os.environ.get('ECHO_WEB_VOICE_TOKEN', ''))
     parser.add_argument('--rate-limit', type=int, default=20, help='Max requests per minute per IP (0 = unlimited)')
     parser.add_argument('--allow-origin', action='append', default=[])
+    parser.add_argument('--allow-local-no-auth', action='store_true', default=True, help='Allow direct same-PC loopback requests without Bearer token')
+    parser.add_argument('--strict-local-auth', action='store_true', help='Require Bearer token even on direct loopback requests')
     parser.add_argument('--warm', default='claude', choices=('none', 'claude', 'kurisu', 'all'))
     args = parser.parse_args()
 
     extra_origins = {o.strip() for o in args.allow_origin if o and o.strip()}
-    server = ThreadingHTTPServer((args.host, args.port), make_handler(args.token.strip(), extra_origins, args.rate_limit))
+    allow_local = bool(args.allow_local_no_auth) and not bool(args.strict_local_auth)
+    server = ThreadingHTTPServer((args.host, args.port), make_handler(args.token.strip(), extra_origins, args.rate_limit, allow_local))
 
     def _bg_warm():
         targets = ('claude', 'kurisu') if args.warm == 'all' else (() if args.warm == 'none' else (args.warm,))
