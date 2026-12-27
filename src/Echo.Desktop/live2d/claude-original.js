@@ -25,17 +25,44 @@
     cheer: '加油', giggle: '轻笑', peek: '偷看', speak: '说话', think: '思考', focus: '专注'
   };
 
-  // Face channels in expression order, followed by pitch and roll in degrees.
+  // Face channels in expression order: jaw, lip curve, eye smile, blush,
+  // brow lift/angle/asymmetry, pitch, roll, left/right lid drop, resting gaze X/Y.
   const feelings = {
-    smile: [.07, .62, .36, .28, .18, .12, 0, 1, 1.5],
-    happy: [.46, .85, .87, .55, .44, .16, .03, 3, -2],
-    shy: [.04, .39, .48, .8, .13, .45, -.05, -4, -3],
-    surprised: [.67, -.66, 0, .2, .84, .09, .03, 4, 1],
-    sad: [.09, -.54, .03, .1, -.16, .69, .05, -3, 3],
-    angry: [.06, -.39, 0, .26, -.42, -.66, -.04, -2, -1],
-    focus: [0, .05, .03, 0, -.12, -.18, 0, -2, 0]
+    smile:     [0,   .82, .62, .34, .24,  .18,  .04,  1.4,  2.2, .14, .16,  .04,  .03],
+    happy:     [.52, .85, .98, .66, .48,  .20,  .03,  3.2, -2.6, .28, .30,  0,    .06],
+    shy:       [0,   .44, .56, .88, .18,  .62, -.09, -4.6, -3.4, .24, .28, -.58, -.28],
+    surprised: [.64,-.82, 0,   .26, .92,  .12,  .04,  4.2,  1.4, 0,   0,    0,    .08],
+    sad:       [0,  -.74, .05, .18, -.22, .88,  .08, -3.8,  3.2, .30, .27, -.20, -.46],
+    angry:     [0,  -.78, 0,   .38, -.58,-.86, -.12, -2.4, -2.2, .22, .28,  .44,  .04],
+    focus:     [0,   .14, .12, .05, -.24,-.26,  .02, -3.0, -.8,  .18, .18,  0,   -.16]
   };
-  const lidDrop = { happy: .13, shy: .11, angry: .15, sad: .12, focus: .07, smile: .05 };
+  const lidDrop = { happy: .28, shy: .24, angry: .22, sad: .28, focus: .18, smile: .14 };
+  // Gentle chat reaction for Claude: warm encouragement, shy blush on praise, empathetic comfort.
+  function claudeReaction(user, reply = '') {
+    const clean = text => String(text || '').replace(/\x60{3}[\s\S]*?(?:\x60{3}|$)|\x60[^\x60]*\x60|https?:\/\/\S+/g, ' ');
+    const lastClause = text => clean(text).split(/だけど|でも、|けれど|但是|不过|可是|[，,。]\s*(?:但|现在|这次|后来)/).filter(Boolean).pop() || '';
+    const prompt = lastClause(user), answer = lastClause(reply);
+    const comfort = { emotion: 'sad', gesture: 'nod', relaxed: 'heart' };
+    const study = { emotion: 'focus', gesture: 'listen' };
+    const pleased = { emotion: 'happy', gesture: 'joy' };
+    if (/疲れ|つらい|辛い|悲しい|しんどい|落ち込|寂しい|眠い|休みたい|难过|伤心|[好很太]累|累了|疲惫|压力好大|焦虑|害怕|撑不住|心情(很差|不好)|不开心|想哭|抱抱|失落/.test(prompt)) return comfort;
+    if (/失敗|できな|分からない|わからない|うまくいか|成功しな|エラー|失败|报错|没(有)?(能|做)?(完成|成功|通过|做完|搞定|解决)|还(没|差)|未(完成|通过|解决)|不成功|没做出来|卡住|不太懂|搞不懂/.test(prompt)) return study;
+    if (/かわいい|可愛い|きれいだね|大好き|好きだよ|優しいね|喜欢你|爱你|(?:你|claude|クロード).{0,6}(?:可爱|漂亮|好看|厉害|温柔|聪明|贴心)/i.test(prompt)
+        && !/好きじゃな|可愛くない|不喜欢|不可爱|不爱你|讨厌/.test(prompt)) return { emotion: 'shy', gesture: 'shy' };
+    if (/成功した|できた(?:よ|ぞ|！|$)|やったぞ|うまくいった|成功了|完成了|终于(做到了|做完|搞定|通过|解决)|通过了|考过了|太棒了|我做到了/.test(prompt)
+        && !/[吗么？?]/.test(prompt)) return pleased;
+    if (/まさか|本当[？?]|びっくり|没想到|竟然|居然|真的假的|真的吗|[!?！？]{2,}/.test(prompt)) return { emotion: 'surprised', gesture: 'tilt' };
+    if (/コード|ループ|配列|プログラム|帮我(分析|看看)|怎么(做|写|办|解)|为什么|代码|原理|推导|复习|循环|C\s*语言/i.test(prompt)) return study;
+    if (/^(?:おはよう|こんにちは|こんばんは|ただいま|またね|你好|嗨|早安|早上好|晚上好|再见|拜拜|hello\b|hi\b)/i.test(prompt)) {
+      return { emotion: 'smile', gesture: 'nod', relaxed: 'wave' };
+    }
+    if (/ありがとう|おやすみ|谢谢|晚安|辛苦了/.test(prompt)) return { emotion: 'smile', gesture: 'nod' };
+    if (/休めよう|休もう|お疲れ|無理しな|大丈夫|别难过|别勉强|辛苦了|歇一会|我陪你|喝口水/.test(answer)) return comfort;
+    if (/照れ|恥ずかし|急に|褒め|害羞|不好意思/.test(answer)) return { emotion: 'shy', gesture: 'shy' };
+    if (/まさか|びっくり|本当[？?]|竟然|没想到|真的吗/.test(answer)) return { emotion: 'surprised', gesture: 'tilt' };
+    if (/やったね|頑張った|おめでとう|恭喜|做得漂亮|太棒了|成功了/.test(answer)) return pleased;
+    return { emotion: '', gesture: '' };
+  }
   // Prefer the speaker's situation over stock lines in a reply (her own
   // greeting mentions "助手"). A reply can still supply a missing cue.
   function kurisuReaction(user, reply = '') {
@@ -355,19 +382,21 @@
   }
 
   // Viseme calibration: [jaw, form, rounded, closure].
+  // Claude's open mouth mesh fades in between .03 and .14 and shows clean oval
+  // rounding at form <= -.80; keep vowels clear of the thin dark-slit band.
   function visemeTarget(v, kurisu) {
     switch (v) {
-      case 'a':   return [kurisu ? .78 : .84,  .18, false, false];
-      case 'i':   return [kurisu ? .26 : .28,  .82, false, false];
-      case 'u':   return [kurisu ? .28 : .30, -.86, true,  false];
-      case 'e':   return [kurisu ? .52 : .54,  .54, false, false];
-      case 'o':   return [kurisu ? .64 : .68, -.70, true,  false];
+      case 'a':   return [kurisu ? .78 : .82,  kurisu ? .18 : .28, false, false];
+      case 'i':   return [kurisu ? .26 : .32,  kurisu ? .82 : .84, false, false];
+      case 'u':   return [kurisu ? .28 : .38,  kurisu ? -.86 : -.85, true,  false];
+      case 'e':   return [kurisu ? .52 : .56,  kurisu ? .54 : .62, false, false];
+      case 'o':   return [kurisu ? .64 : .66,  kurisu ? -.70 : -.84, true,  false];
       case 'mbp': return [0, -.05, false, true];
-      case 'fv':  return [.06, -.46, true, false];
+      case 'fv':  return [kurisu ? .06 : .15, -.50, true, false];
       case 'n':   return [.02, .04, false, true];
       case 'q':   return [0, 0, false, true];
       case 'c':   return [.16, .08, false, false];
-      default:    return [0, .12, false, true];
+      default:    return [0, .14, false, true];
     }
   }
 
@@ -610,13 +639,15 @@
     let jaw = baseJaw * (.34 + .66 * attack) * release;
     if (timeline.levels) {
       const strength = sampleLevels(timeline.levels, timeline.hz, time);
-      if (strength < .012) return [0, .12, false, true];
+      if (strength < .012) return [0, .14, false, true];
       jaw *= .58 + .48 * Math.sqrt(strength);
     }
-    jaw = clamp(jaw, 0, kurisu ? .88 : .92);
+    // Avoid lingering inside Claude's .03..14 lip-seam fade band during voiced vowels.
+    if (!kurisu && jaw > .03 && jaw < .14) jaw = jaw >= .085 ? .15 : 0;
+    jaw = clamp(jaw, 0, kurisu ? .88 : .88);
     // Anticipatory co-articulation on MouthForm so lips begin rounding/spreading ~38 ms ahead.
-    const coForm = lookTarget && !lookTarget[3] && lookIdx !== idx ? (.7 * baseForm + .3 * lookTarget[1]) : baseForm;
-    return [jaw, coForm, rounded, jaw < .04];
+    const coForm = lookTarget && !lookTarget[3] && lookIdx !== idx ? (.72 * baseForm + .28 * lookTarget[1]) : baseForm;
+    return [jaw, clamp(coForm, -.85, .85), rounded, jaw < .04];
   }
 
   // Jaw, lip spread, smiling eyes, cheek, brow height, brow angle, asymmetry.
@@ -1021,7 +1052,8 @@
       const turn = s.chatTurn;
       if (!turn || !chat || chat.id !== turn.id || chat.done !== turn.done) {
         if (chat?.playing) requested = '';
-        chat = turn ? { id: turn.id, done: turn.done, ...kurisuReaction(turn.user, turn.reply),
+        const react = kurisu ? kurisuReaction(turn?.user, turn?.reply) : claudeReaction(turn?.user, turn?.reply);
+        chat = turn ? { id: turn.id, done: turn.done, ...react,
           pending: turn.done, playing: false, readyAt: now + 100, until: now + 4900 } : null;
       }
       if (!chat || now >= chat.until) return '';
@@ -1096,7 +1128,7 @@
       const active = automatic(s);
       const short = actions.includes(requested) || (kurisu && requested === 'heart');
       if (active || elapsed - since > (short ? 2.7 : 3.48)) requested = '';
-      const emotion = kurisu && chatFace(s, active);
+      const emotion = rich && chatFace(s, active);
       if (emotion) s = { ...s, emotion };
       const reacting = chat?.playing && !!requested;
       const action = active || requested || 'rest';
@@ -1136,7 +1168,8 @@
       const nuzzle = pet * Math.sin(7.2 * t);
       // The web host sends smile for idle, the desktop sends an empty value.
       const neutralPose = kurisu && (!s.emotion || (s.emotion === 'smile' && !s.emotionPinned && !emotion)) && !speak;
-      const portrait = kurisu && !neutralPose && emotions.includes(s.emotion) ? kurisuFeelings[s.emotion] : null;
+      const portrait = kurisu && !neutralPose && emotions.includes(s.emotion) ? kurisuFeelings[s.emotion]
+        : (!kurisu && rich && emotions.includes(s.emotion) ? feelings[s.emotion] : null);
       // A brief first reaction settles into a hold. Keep the start time
       // through a stance swap, and don't replay it on every host update.
       const key = portrait ? s.emotion : '';
@@ -1146,11 +1179,12 @@
       }
       const age = elapsed - expressionStart;
       const reaction = !quiet && (action === 'rest' || reacting) ? key : '';
-      const delight = reaction === 'happy' ? envelope(age, .10, .34, .82, 1.16) : 0;
+      const delight = reaction === 'happy'
+        ? (kurisu ? envelope(age, .10, .34, .82, 1.16) : envelope(age, .08, .28, .66, .98)) : 0;
       const startled = reaction === 'surprised' ? envelope(age, 0, .13, .23, .65) : 0;
       const flustered = reaction === 'shy' ? envelope(age, .02, .18, .27, .54) : 0;
       const feeling = neutralPose ? kurisuRest[folded ? 'folded' : 'relaxed']
-        : portrait || (rich && emotions.includes(s.emotion) ? feelings[s.emotion] : null);
+        : portrait || null;
       const sideLook = kurisu ? follow('sideLook', neutralPose && folded && action === 'rest'
         ? 1 - clamp(attention, 0, 1) : 0, 12) : 0;
       const bow = action === 'curtsy' ? envelope(t, 0.22, 0.89, 1.17, 2.04) : 0;
@@ -1173,8 +1207,8 @@
       const gazeY = follow('gazeY', redirect ? 0.42 * looking : focus ? -0.3 : peek ? .22 * peek :
         clamp(py * attention - bow * .53 - Math.abs(offer) * .32) * (1 - shy) + (kurisu ? -.23 : .81) * shy, 23 * speed, 1);
       const eyeWeight = portrait && (action === 'rest' || speak || reacting) ? 1 - clamp(attention, 0, 1) : 0;
-      const lookX = kurisu ? follow('lookX', eyeWeight ? clamp(portrait[11] - .18 * flustered) * eyeWeight : 0, 22) : 0;
-      const lookY = kurisu ? follow('lookY', eyeWeight ? portrait[12] * eyeWeight : 0, 19) : 0;
+      const lookX = rich ? follow('lookX', eyeWeight && portrait.length >= 13 ? clamp(portrait[11] - .16 * flustered) * eyeWeight : 0, 22) : 0;
+      const lookY = rich ? follow('lookY', eyeWeight && portrait.length >= 13 ? portrait[12] * eyeWeight : 0, 19) : 0;
       const cadence = rich && speak ? Math.sin(t * 4.4) + .4 * Math.sin(t * 7.1) : 0;
       const yaw = follow('yaw', (rich ? 27 : 19) * gazeX * gain('turn') + 6 * lookX + shake * 16 + cadence + 7 * peek * peekScan, 13 * speed)
         + 2.5 * sway * Math.sin(0.61 * elapsed);
@@ -1314,13 +1348,13 @@
       const resting = follow('resting', Math.max(delight, reach, bow * bow, pet, joy * .92, pray, giggle * .92, sigh * .92), 13);
       const open = quiet ? 1 : 1 - Math.max(resting, tBlink, rich && action === 'wink' ? 0 : closing);
       // Let the brows lead the lids while retaining full blink closure.
-      const squint = rich && !kurisu ? follow('squint', feeling ? lidDrop[s.emotion] || 0 : 0, 10) : 0;
+      const squint = 0;
       const aperture = open * (1 - squint) * (1 - .17 * sideLook);
       // A shy glance dips before the cheeks redden. The lids follow
       // the brows and release again without defeating a normal blink.
-      const softLids = kurisu ? .15 * shy + .12 * heart + .14 * flustered : 0;
-      const lidL = kurisu ? follow('lidL', clamp((portrait ? portrait[9] : 0) + softLids, 0, .58), 14) : 0;
-      const lidR = kurisu ? follow('lidR', clamp((portrait ? portrait[10] : 0) + softLids, 0, .58), 14) : 0;
+      const softLids = rich ? (kurisu ? .15 * shy + .12 * heart + .14 * flustered : .14 * shy + .10 * heart + .12 * flustered) : 0;
+      const lidL = rich ? follow('lidL', clamp((portrait && portrait.length >= 11 ? portrait[9] : 0) + softLids, 0, .58), 14) : 0;
+      const lidR = rich ? follow('lidR', clamp((portrait && portrait.length >= 11 ? portrait[10] : 0) + softLids, 0, .58), 14) : 0;
       put('EyeLOpen', Math.min(aperture * (1 - lidL), 1 - wink));
       put('EyeROpen', aperture * (1 - lidR) * (1 - .18 * sideLook));
       put('EyeBallX', clamp(gazeX * 0.81 + lookX + .76 * sideLook + glances * (-.21 * glance + .016 * Math.sin(4.3 * elapsed))));
@@ -1346,7 +1380,7 @@
         const [jaw, lips, roundedVowel, lipClosed] = !speak ? [0, 0, false, true] : speechMouth(t, s.mouthTrack, kurisu);
         const face = action === 'pet' ? [.08, .64 + .07 * affection, 1, .58 + .12 * affection, .21, .25, 0]
           : action === 'giggle' ? [clamp(.26 + .12 * giggleBob, 0, .9), .82, .96, .8, .26, .22, -.05]
-          : speak ? [jaw, lips, .23, .17, .15 + .32 * jaw, .1, .07 * cadence] : kurisu && action === 'shy' ? kurisuFeelings.shy : expressions[expression];
+          : speak ? [jaw, lips, kurisu ? .23 : .32, kurisu ? .17 : .22, .15 + .32 * jaw, .12, .07 * cadence] : kurisu && action === 'shy' ? kurisuFeelings.shy : expressions[expression];
         // Filter the composite targets below. Preserve closures and rounded
         // vowels even under strong smiles, and let explicit gestures peak.
         function blend(index, idle = 0) {
@@ -1356,7 +1390,7 @@
             if (index === 0) return jaw;
             if (index === 1) {
               if (lipClosed && jaw < .04) return .35 * lips + .65 * base;
-              const vWeight = roundedVowel ? .86 : .78;
+              const vWeight = roundedVowel ? (kurisu ? .86 : .93) : (kurisu ? .78 : .84);
               return vWeight * lips + (1 - vWeight) * base;
             }
             return .82 * base + .18 * face[index];
@@ -1364,24 +1398,22 @@
           const intensity = feeling && (focus || redirect || reacting) ? .2 * weight : weight;
           return base + intensity * (face[index] - base);
         }
-        const parted = blend(0) + .21 * startled + .19 * flustered;
-        let curve = blend(1, lively ? .28 : .12) - .22 * flustered;
+        const parted = blend(0) + .21 * startled + (kurisu ? .19 * flustered : .05 * flustered);
+        let curve = blend(1, lively ? .32 : .18) - (kurisu ? .22 : .12) * flustered;
         let aperture = parted;
         if (kurisu) {
           if (!speak) aperture *= .74;
         } else if (action === 'rest') {
-          if (aperture < .12) aperture = 0;
-          else aperture *= .78;
-          curve *= .8;
+          if (aperture < .14) aperture = 0;
         }
         // Asymmetric jaw rates: crisp closures on bilabials/pauses, smooth vowel onset.
         const closingNow = speak && aperture < (channels.get('jaw')?.[0] || 0);
         const jawRate = kurisu
           ? (speak ? (closingNow ? 52 : 36) : 12)
-          : (speak ? (closingNow ? 46 : 30) : 17);
-        const lipRate = kurisu ? (speak ? 28 : 14) : (speak ? 24 : 11);
-        put('MouthOpenY', follow('jaw', aperture, jawRate, 1));
-        put('MouthForm', follow('lips', curve, lipRate, 1));
+          : (speak ? (closingNow ? 52 : 35) : 15);
+        const lipRate = kurisu ? (speak ? 28 : 14) : (speak ? 28 : 13);
+        put('MouthOpenY', clamp(follow('jaw', clamp(aperture, 0, .9), jawRate, 1), 0, .9));
+        put('MouthForm', clamp(follow('lips', clamp(curve, -.85, .85), lipRate, 1), -.85, .85));
         put('Cheek', follow('flush', blend(3, .045 * level) * (kurisu ? .76 : 1), 8));
         for (const side of ['L', 'R']) {
           const offset = (side === 'L' ? 1 : -1) * blend(6);
@@ -1435,5 +1467,5 @@
       renderer.resize(width, height);
     };
   }
-  root.EchoOriginal = { kurisuReaction, solveChest, gestureSampling, japanesePhonemes, buildMouthTimeline, actions, armActions, foldedActions, richActions, richArmActions, emotions, bind };
+  root.EchoOriginal = { claudeReaction, kurisuReaction, solveChest, gestureSampling, japanesePhonemes, buildMouthTimeline, actions, armActions, foldedActions, richActions, richArmActions, emotions, bind };
 })(globalThis);

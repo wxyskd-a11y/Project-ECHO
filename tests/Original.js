@@ -920,3 +920,44 @@ for (const folded of [true,false]) {
   }
   console.log('Japanese per-phoneme lip-sync (Claude & Kurisu, SAPI cues, WAV islands, Web boundary) OK');
 }
+
+// Claude 13-channel expressions, expressive gaze/lids, onset micro-beats, rounded vowels under smile, and chat reactions.
+{
+  const { claudeReaction } = globalThis.EchoOriginal;
+  for (const [user, reply, expected] of [
+    ['Claude，你真可爱', '', 'shy'],
+    ['今天好累，想休息', '', 'sad'],
+    ['成功了！', '', 'happy'],
+    ['代码报错了', '', 'focus'],
+    ['你好', '', 'smile'],
+    ['助手，帮个忙', '', ''],
+    ['真的吗？！', '', 'surprised']
+  ]) assert.equal(claudeReaction(user, reply).emotion, expected, 'claudeReaction: ' + user);
+
+  const cr = richStage(60, true, 'claude');
+  cr.set({ emotion: 'happy', emotionPinned: true });
+  cr.advance(.52);
+  assert.ok(cr.values.EyeLOpen < .12 && cr.values.EyeROpen < .12, 'Claude happy onset closed-eye crescent beat');
+  cr.advance(.65);
+  assert.ok(cr.values.EyeLOpen > .55 && cr.values.EyeLOpen < .82 && cr.values.MouthOpenY > .42 && cr.values.MouthForm > .7, 'Claude happy hold opens cleanly');
+  cr.set({ emotion: 'shy', emotionPinned: true });
+  cr.advance(.65);
+  assert.ok(cr.values.Cheek > .75 && cr.values.EyeBallX < -.38 && cr.values.EyeBallY < -.15 && cr.values.MouthOpenY < .01, 'Claude shy gaze, blush and clean closed smile');
+  cr.set({ emotion: 'sad', emotionPinned: true });
+  cr.advance(.65);
+  assert.ok(cr.values.EyeBallY < -.25 && cr.values.MouthForm < -.6 && cr.values.MouthOpenY < .01, 'Claude sad downcast gaze and clean closed frown');
+  cr.set({ emotion: 'angry', emotionPinned: true });
+  cr.advance(.65);
+  assert.ok(cr.values.EyeBallX > .25 && cr.values.MouthForm < -.6 && cr.values.MouthOpenY < .01, 'Claude angry sidelong pout');
+  cr.set({ emotion: 'surprised', emotionPinned: true });
+  cr.advance(.65);
+  assert.ok(cr.values.MouthForm < -.7 && cr.values.MouthOpenY > .55, 'Claude surprised clean round o');
+  cr.set({ speaking: true, emotion: 'happy', mouthTrack: { cues: [{ t: 0, d: 2, v: 'o' }] } });
+  cr.advance(.4);
+  assert.ok(cr.values.MouthForm < -.65 && cr.values.MouthOpenY > .5, 'Claude rounded /o/ stays rounded even under happy');
+  cr.set({ chatTurn: { id: 1, user: 'Claude，你真可爱', reply: 'ありがとう。そう言ってもらえると、ちょっと照れるね。', done: true } });
+  cr.advance(.65);
+  assert.equal(cr.driver.action, 'shy');
+  assert.ok(cr.values.Cheek > .7, 'Claude chatTurn triggers shy blush and gesture');
+  console.log('Claude upgraded lips, 13-channel expressions and chat reactions OK');
+}
