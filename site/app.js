@@ -1355,6 +1355,26 @@
       window.speechSynthesis?.cancel();
     }
 
+    // Pre-warm browser voice list (Edge/Chrome populate online voices asynchronously).
+    if (window.speechSynthesis && 'onvoiceschanged' in window.speechSynthesis) {
+      window.speechSynthesis.getVoices();
+      window.speechSynthesis.addEventListener('voiceschanged', () => window.speechSynthesis.getVoices());
+    }
+
+    function pickJapaneseFemaleVoice(synth) {
+      const voices = synth.getVoices().filter((v) => /^ja(?:[-_]|$)/i.test(v.lang));
+      if (!voices.length) return null;
+      const maleRe = /keita|ichiro|otoya|hattori|daichi|naoki|\bmale\b/i;
+      const nonMale = voices.filter((v) => !maleRe.test(v.name));
+      const pool = nonMale.length ? nonMale : voices;
+      const preferred = [/nanami/i, /google\s*日本語/i, /haruka/i, /ayumi/i, /sayaka/i, /kyoko/i, /o-ren/i, /natural|online/i];
+      for (const re of preferred) {
+        const hit = pool.find((v) => re.test(v.name));
+        if (hit) return hit;
+      }
+      return pool[0];
+    }
+
     function speak(rawText, button) {
       const text = speechMainText(rawText);
       if (!text) return;
@@ -1366,10 +1386,19 @@
         voiceHint('当前浏览器不支持网页朗读。');
         return;
       }
+      const isJa = /[ぁ-ゖァ-ヺ]/.test(text);
       const next = new window.SpeechSynthesisUtterance(text);
-      next.lang = 'ja-JP';
-      const voice = synth.getVoices().find((v) => /^ja(?:[-_]JP)?$/i.test(v.lang));
-      if (voice) next.voice = voice;
+      next.lang = isJa ? 'ja-JP' : 'zh-CN';
+      if (isJa) {
+        const voice = pickJapaneseFemaleVoice(synth);
+        if (voice) {
+          next.voice = voice;
+        } else {
+          voiceHint('未检测到浏览器日语女声（建议使用 Edge 浏览器，或在「语音设置」接入本机 GPT-SoVITS 角色音色）。');
+        }
+        next.rate = activePersona === 'claude' ? 1.08 : 1.0;
+        next.pitch = activePersona === 'claude' ? 1.06 : 0.98;
+      }
       utterance = next;
       live2dBridge.speechPending = true;
       syncSpeaking();

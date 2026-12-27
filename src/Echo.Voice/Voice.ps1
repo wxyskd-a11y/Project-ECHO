@@ -899,6 +899,7 @@ function New-EchoVoiceSession {
         SpeakingPersonaId=''
         LocalWorker=$null
         LocalWorkerKey=''
+        LocalWorkerRoot=''
         PersonaVoiceDirOverride=''
         Speaking=$false
         Listening=$false
@@ -973,10 +974,12 @@ function Start-EchoVoiceWarmup($Session,[string]$PersonaId='') {
         if (!$Session.LocalWorker) {
             $Session.LocalWorker=[EchoLocalSpeechWorker]::new($pack.PythonExe,$pack.ScriptPath,$pack.RootDir)
             $Session.LocalWorkerKey=$workerKey
+            $Session.LocalWorkerRoot=$pack.RootDir
         } elseif ($Session.LocalWorkerKey -and $Session.LocalWorkerKey -ne $workerKey) {
             try { $Session.LocalWorker.Dispose() } catch {}
             $Session.LocalWorker=[EchoLocalSpeechWorker]::new($pack.PythonExe,$pack.ScriptPath,$pack.RootDir)
             $Session.LocalWorkerKey=$workerKey
+            $Session.LocalWorkerRoot=$pack.RootDir
         }
         $null=$Session.LocalWorker.WarmupAsync($who, 90)
         return $true
@@ -1001,6 +1004,20 @@ function Start-EchoSpeech($Session,[string]$Text,[switch]$Force,[string]$Emotion
     $Session.LastError=''
     try {
         if ($cfg.Provider -eq 'persona_ja') {
+            # Pure non-Japanese system replies (e.g. Chinese timer/clock notices) should not be forced through Japanese G2P.
+            if ($Session.Backend -eq 'system' -and $clean -notmatch '[ぁ-ゖァ-ヺ]') {
+                if ($cfg.FallbackToSystem) {
+                    $Session.Speaking=$true
+                    $Session.SystemVisemes.Clear()
+                    $Session.SystemSpeechStartedMs=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+                    Start-EchoSystemSpeech $Session $clean
+                    $result.OK=$true
+                    return $result
+                }
+                $Session.CurrentText=$Session.CurrentEmotion=$Session.SpeakingPersonaId=''
+                $result.Reason='non_japanese_skipped'
+                return $result
+            }
             $spec=Get-EchoPersonaVoiceSpec $who
             $rootOverride=if ($Session.PersonaVoiceDirOverride) { $Session.PersonaVoiceDirOverride } else { $cfg.PersonaVoiceDir }
             $useRealLocal=($Session.Backend -eq 'system') -or [bool]$Session.PersonaVoiceDirOverride -or [bool]$Session.LocalWorker
@@ -1031,7 +1048,8 @@ function Start-EchoSpeech($Session,[string]$Text,[switch]$Force,[string]$Emotion
                     $result.Reason='persona_voice_unavailable'
                     return $result
                 }
-                if ($rootOverride) { $cached=Find-EchoPersonaCachedLine $rootOverride $who $Text $clean }
+                $cacheRoot=if ($rootOverride) { $rootOverride } else { $Session.LocalWorkerRoot }
+                if ($cacheRoot) { $cached=Find-EchoPersonaCachedLine $cacheRoot $who $Text $clean }
             } else {
                 $pack=Resolve-EchoPersonaVoicePack -RootDir $rootOverride -PersonaId $who
                 if (!$pack.OK) {
@@ -1066,12 +1084,14 @@ function Start-EchoSpeech($Session,[string]$Text,[switch]$Force,[string]$Emotion
                     $workerKey="$($pack.PythonExe)|$($pack.ScriptPath)|$($pack.RootDir)"
                     $Session.LocalWorker=[EchoLocalSpeechWorker]::new($pack.PythonExe,$pack.ScriptPath,$pack.RootDir)
                     $Session.LocalWorkerKey=$workerKey
+                    $Session.LocalWorkerRoot=$pack.RootDir
                 } elseif ($pack) {
                     $workerKey="$($pack.PythonExe)|$($pack.ScriptPath)|$($pack.RootDir)"
                     if ($Session.LocalWorkerKey -and $Session.LocalWorkerKey -ne $workerKey) {
                         try { $Session.LocalWorker.Dispose() } catch {}
                         $Session.LocalWorker=[EchoLocalSpeechWorker]::new($pack.PythonExe,$pack.ScriptPath,$pack.RootDir)
                         $Session.LocalWorkerKey=$workerKey
+                        $Session.LocalWorkerRoot=$pack.RootDir
                     }
                 }
                 $timeout=if ($Session.Backend -eq 'system') { [math]::Max(60,$cfg.GsvTimeoutSec) } else { $cfg.GsvTimeoutSec }
@@ -1370,6 +1390,7 @@ function Close-EchoVoiceSession($Session) {
         try { $Session.LocalWorker.Dispose() } catch {}
         $Session.LocalWorker=$null
         $Session.LocalWorkerKey=''
+        $Session.LocalWorkerRoot=''
     }
     if ($Session.Synth) {
         try { $Session.Synth.Dispose() } catch {}

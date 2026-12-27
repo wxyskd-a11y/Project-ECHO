@@ -99,10 +99,24 @@ def claude_tempo(x,sr):
         creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0)).stdout
     return np.frombuffer(raw,dtype='<i2')
 
+def _normalize_ja_readings(text):
+    for src, dst in (
+        ('Claude', 'クロード'),
+        ('牧瀬紅莉栖', 'まきせくりす'),
+        ('牧濑红莉栖', 'まきせくりす'),
+        ('紅莉栖', 'くりす'),
+        ('红莉栖', 'くりす'),
+        ('你好', 'ニーハオ'),
+        ('专注', 'しゅうちゅう'),
+        ('计划', 'けいかく'),
+    ):
+        text = text.replace(src, dst)
+    return text
+
 def _synthesize_uncached(who,text):
     ref_wav,prompt=_ref_info(who)
     tts=load_voice(who)
-    spoken=text.replace('Claude','クロード')
+    spoken=_normalize_ja_readings(text)
     with torch.inference_mode():
         stream=tts.run(dict(
             text=spoken,
@@ -110,7 +124,8 @@ def _synthesize_uncached(who,text):
             ref_audio_path=ref_wav,
             prompt_text=prompt,
             prompt_lang='all_ja',
-            text_split_method='cut0',
+            text_split_method='cut5',
+            fragment_interval=0.18,
             speed_factor=1.0,
             seed=42,
             sample_steps=4,
