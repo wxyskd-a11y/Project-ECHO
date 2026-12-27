@@ -110,7 +110,10 @@ function Complete-ModelReply($Session,[string]$Text,[bool]$Success,[int]$Elapsed
         foreach ($turn in $Session.Turns) {Add-TurnView $turn}
         (Get-DeskPart Transcript).ScrollToEnd()
         Sync-ModelStatus
-        if ($Success -and (Get-Command Speak-EchoReply -ErrorAction SilentlyContinue)) { Speak-EchoReply $Text }
+        $pendingPersona=if ($pending.PSObject.Properties['PersonaId']) { [string]$pending.PersonaId } else { $state.Persona.id }
+        if ($Success -and $pendingPersona -eq $state.Persona.id -and (Get-Command Speak-EchoReply -ErrorAction SilentlyContinue)) {
+            Speak-EchoReply $Text -PersonaId $pendingPersona
+        }
         if (Get-Command Sync-CompanionPresence -ErrorAction SilentlyContinue) { Sync-CompanionPresence }
     }
 }
@@ -120,7 +123,7 @@ function Start-ProactiveModelReply([string]$Prompt,[string]$FallbackText) {
     if ($item.Pending) { return }
     Add-ConversationTurn '正在打个招呼…' $false '主动陪伴'
     $item.Pending=[pscustomobject]@{
-        User=''; Place=$item.Turns[$item.Turns.Count-1]; Job=$null
+        User=''; PersonaId=$state.Persona.id; Place=$item.Turns[$item.Turns.Count-1]; Job=$null
         Streaming=$false; Partial=''; Proactive=$true; Fallback=$FallbackText
     }
     try {
@@ -159,7 +162,7 @@ function Start-ModelReply([string]$Text,[switch]$IsRetry) {
     $item.LastPrompt=$Text
     $item.LastSucceeded=$false
     Add-ConversationTurn $state.Text $false
-    $item.Pending=[pscustomobject]@{User=$Text; Place=$item.Turns[$item.Turns.Count-1]; Job=$null; Streaming=$false; Partial=''}
+    $item.Pending=[pscustomobject]@{User=$Text; PersonaId=$state.Persona.id; Place=$item.Turns[$item.Turns.Count-1]; Job=$null; Streaming=$false; Partial=''}
     $window.FindName('Reply').Text=$state.Text
     $window.FindName('Dialogue').ScrollToTop()
     try {

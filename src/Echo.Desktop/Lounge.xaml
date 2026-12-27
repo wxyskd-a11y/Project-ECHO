@@ -400,12 +400,19 @@
       <StackPanel>
        <CheckBox Name="VoiceTtsEnabled" Content="启用语音合成"/>
        <CheckBox Name="VoiceAutoSpeak" Content="自动朗读角色回复"/>
-       <UniformGrid Columns="4" Margin="0,6">
-        <Button Name="VoiceProviderSystem" Content="本机语音" FontSize="11" Padding="1,5"/>
+       <UniformGrid Columns="2" Margin="0,6,0,2">
+        <Button Name="VoiceProviderPersonaJa" Content="角色日语" FontSize="11.5" Padding="4,5" ToolTip="本地 Claude（1.15×）与牧濑红莉栖（原速）日语语音，切换角色自动换音色"/>
+        <Button Name="VoiceProviderSystem" Content="本机语音" FontSize="11.5" Padding="4,5"/>
+       </UniformGrid>
+       <UniformGrid Columns="3" Margin="0,2,0,6">
         <Button Name="VoiceProviderGsvV2" Content="GSV v2" FontSize="11" Padding="1,5"/>
         <Button Name="VoiceProviderGsvV1" Content="GSV v1" FontSize="11" Padding="1,5"/>
         <Button Name="VoiceProviderOpenAi" Content="OpenAI TTS" FontSize="11" Padding="1,5"/>
        </UniformGrid>
+       <StackPanel Name="VoicePersonaPanel" Visibility="Collapsed" Margin="0,2,0,4">
+        <TextBlock Name="VoicePersonaInfo" TextWrapping="Wrap" Foreground="{StaticResource Gold}" FontSize="11.5" LineHeight="18"/>
+        <TextBlock Name="VoicePersonaHint" TextWrapping="Wrap" Foreground="{StaticResource Faded}" FontSize="11" LineHeight="17" Margin="0,3,0,0" Text="两套模型通过本地进程运行，不开网络端口；切换角色时自动停播并换音色。"/>
+       </StackPanel>
        <StackPanel Name="VoiceGsvPanel" Visibility="Collapsed">
         <Button Name="VoiceGsvPresetHayami" Content="早见沙织（中日跨语）" Foreground="{StaticResource Gold}" Background="#362A1F"/>
         <TextBlock Text="服务地址 · 路径需在服务端可读" Margin="0,8,0,0" Foreground="{StaticResource Faded}" FontSize="12"/>
@@ -477,9 +484,9 @@
         </StackPanel>
         <TextBlock Name="VoiceGsvEmotionInfo" Foreground="{StaticResource Faded}" FontSize="11" Margin="0,3"/>
         <CheckBox Name="VoiceGsvParallelInfer" Content="启用并行推理（仅推荐独立显卡）" FontSize="11" Margin="0,3"/>
-        <CheckBox Name="VoiceFallbackSystem" Content="GSV 不可用时回退本机语音"/>
         <Button Name="VoiceGsvSaveBtn" Content="保存语音配置" Foreground="{StaticResource Gold}" Background="#362A1F" Margin="0,3"/>
        </StackPanel>
+       <CheckBox Name="VoiceFallbackSystem" Content="不可用时回退本机语音" Visibility="Collapsed"/>
        <ComboBox Name="VoiceSelect" Margin="0,6" Padding="6,4" Background="#F9E9D4" Foreground="#181511" ToolTip="朗读声音"/>
        <Grid Name="VoiceRateRow">
         <TextBlock Text="语速" VerticalAlignment="Center" Foreground="{StaticResource Faded}"/>

@@ -188,7 +188,10 @@ function Add-TurnView($Turn) {
         $read.Foreground=$copy.Foreground
         $read.Padding=$copy.Padding
         $read.Tag=$Turn
-        $read.Add_Click({ Invoke-EchoTurnSpeech $this.Tag.Text })
+        $read.Add_Click({
+            $pidTag=if ($this.Tag.PSObject.Properties['PersonaId']) { [string]$this.Tag.PersonaId } else { '' }
+            Invoke-EchoTurnSpeech $this.Tag.Text $pidTag
+        })
         [void]$actions.Children.Add($copy)
         [void]$actions.Children.Add($read)
         [void]$header.Children.Add($actions)
@@ -198,7 +201,7 @@ function Add-TurnView($Turn) {
 }
 function Add-ConversationTurn([string]$Text,[bool]$Mine,[string]$Meta='') {
     $item=$book.Items[$book.Index]
-    $turn=[pscustomobject]@{Text=$Text; Mine=$Mine; Author=$(if ($Mine){'我'}else{$state.Persona.name}); Meta=$Meta; BodyView=$null}
+    $turn=[pscustomobject]@{Text=$Text; Mine=$Mine; Author=$(if ($Mine){'我'}else{$state.Persona.name}); PersonaId=$(if ($Mine){''}else{$state.Persona.id}); Meta=$Meta; BodyView=$null}
     if (!$item.Turns.Count) { $item.Title=($Text -replace '\s+',' ').Trim() }
     [void]$item.Turns.Add($turn)
     (Get-DeskPart Welcome).Visibility='Collapsed'

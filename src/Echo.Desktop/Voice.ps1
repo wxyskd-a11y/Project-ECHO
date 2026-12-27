@@ -4,7 +4,7 @@ $voice=@{
     UpdatingUi=$false
     Hold=$null
     Snapshot=$null
-    Providers=@{ VoiceProviderSystem='system'; VoiceProviderGsvV2='gsv_v2'; VoiceProviderGsvV1='gsv_v1'; VoiceProviderOpenAi='openai_tts' }
+    Providers=@{ VoiceProviderSystem='system'; VoiceProviderPersonaJa='persona_ja'; VoiceProviderGsvV2='gsv_v2'; VoiceProviderGsvV1='gsv_v1'; VoiceProviderOpenAi='openai_tts' }
     Fields=@{
         Url='GsvBaseUrl'; RefAudio='GsvRefAudioPath'; PromptText='GsvPromptText'
         Model='GsvModel'; Voice='GsvVoice'; GptWeights='GsvGptWeightsPath'; SovitsWeights='GsvSovitsWeightsPath'
@@ -25,6 +25,7 @@ if ($TestUI) {
     $voice.Session=New-EchoVoiceSession -Config (Read-EchoVoiceConfig $voice.Path) -Backend 'system'
     $voice.Names=@(Get-EchoInstalledVoices | ForEach-Object { $_.Name })
 }
+$voice.Session.CurrentPersonaId=$state.Persona.id
 $voice.DefaultTip=(Get-DeskPart VoicePtt).ToolTip
 $selector=Get-DeskPart VoiceSelect
 [void]$selector.Items.Add($(if ($voice.Names.Count) { '系统自动选择' } else { '未找到本机语音' }))
@@ -121,13 +122,21 @@ function Open-EchoVoiceShelf {
 }
 function Close-EchoVoiceShelf { (Get-DeskPart VoiceShelf).Visibility='Collapsed' }
 
-function Speak-EchoReply([string]$Text,[switch]$Manual,[string]$Emotion='') {
+function Sync-EchoVoicePersona([string]$PersonaId=$state.Persona.id) {
+    if (!$PersonaId) { return }
+    $interrupted=Set-EchoVoicePersona $voice.Session $PersonaId
+    if ($interrupted) { Sync-EchoVoiceActivity }
+    Sync-EchoProviderControls
+}
+
+function Speak-EchoReply([string]$Text,[switch]$Manual,[string]$Emotion='',[string]$PersonaId='') {
     $cfg=$voice.Session.Config
     if (!$Manual -and !($cfg.TtsEnabled -and $cfg.AutoSpeak)) { return }
     if (Test-EchoVoiceListening) {
         if (!$Manual) { return }
         Abort-EchoVoicePushToTalk
     }
+    $who=if ($PersonaId) { $PersonaId } else { $state.Persona.id }
     $resolvedEmotion=$Emotion.Trim()
     if (!$resolvedEmotion) {
         if ((Get-Command Get-EchoActiveEmotion -ErrorAction SilentlyContinue) -and $live2d.EmotionPin) {
@@ -136,7 +145,7 @@ function Speak-EchoReply([string]$Text,[switch]$Manual,[string]$Emotion='') {
             $resolvedEmotion=Get-EchoTextEmotion -Text $Text -Mood $state.Mood
         }
     }
-    $result=Start-EchoSpeech $voice.Session $Text -Force:$Manual -Emotion $resolvedEmotion
+    $result=Start-EchoSpeech $voice.Session $Text -Force:$Manual -Emotion $resolvedEmotion -PersonaId $who
     Sync-EchoVoiceActivity
     if (!$result.OK) {
         Open-EchoVoiceShelf
@@ -145,10 +154,14 @@ function Speak-EchoReply([string]$Text,[switch]$Manual,[string]$Emotion='') {
     } else { Set-EchoVoiceFeedback '' }
 }
 
-function Invoke-EchoTurnSpeech([string]$Text) {
-    if (($voice.Session.Synthesizing -or (Test-EchoVoiceSpeaking)) -and $voice.Session.CurrentText -ceq (Format-EchoSpeechText $Text)) {
+function Invoke-EchoTurnSpeech([string]$Text,[string]$PersonaId='') {
+    $who=if ($PersonaId) { $PersonaId } else { $state.Persona.id }
+    $sameTurn=($voice.Session.Synthesizing -or (Test-EchoVoiceSpeaking)) -and
+        $voice.Session.CurrentText -ceq (Format-EchoSpeechText $Text) -and
+        (!$voice.Session.SpeakingPersonaId -or $voice.Session.SpeakingPersonaId -eq $who)
+    if ($sameTurn) {
         Interrupt-EchoVoice
-    } else { Speak-EchoReply $Text -Manual }
+    } else { Speak-EchoReply $Text -Manual -PersonaId $who }
 }
 
 function Interrupt-EchoVoice([switch]$StopListening) {
@@ -198,7 +211,7 @@ function Try-HandleVoiceMessage([string]$Text) {
     for ($i=$turns.Count-1; $i -ge 0; $i--) {
         if (!$turns[$i].Mine) { $lastReply=$turns[$i].Text; break }
     }
-    $result=Invoke-EchoVoiceCommand $voice.Session $Text $lastReply
+    $result=Invoke-EchoVoiceCommand $voice.Session $Text $lastReply $state.Persona.id
     if (!$result) { return $false }
     if ($result.Action -eq 'speak' -and (Test-EchoVoiceListening)) { Abort-EchoVoicePushToTalk }
     if ($result.Changed) { Save-EchoVoiceSettings; Render-EchoVoiceShelf }
@@ -231,7 +244,10 @@ function Close-EchoVoiceRuntime { Close-EchoVoiceSession $voice.Session }
 })
 (Get-DeskPart DismissVoice).Add_Click({ Close-EchoVoiceShelf })
 (Get-DeskPart VoiceTestBtn).Add_Click({
-    if ($voice.Session.Config.Provider -eq 'system' -or (Read-EchoGsvInputs)) {
+    $provider=$voice.Session.Config.Provider
+    if ($provider -eq 'persona_ja') {
+        Speak-EchoReply $state.Persona.welcome -Manual -PersonaId $state.Persona.id
+    } elseif ($provider -eq 'system' -or (Read-EchoGsvInputs)) {
         Speak-EchoReply 'こんにちは。今日も一緒に頑張ろうね。' -Manual
     }
 })
@@ -306,12 +322,29 @@ function Sync-EchoProviderControls {
     }
     $count=$cfg.GsvEmotionRefs.Count
     (Get-DeskPart VoiceGsvEmotionInfo).Text=if ($count) { "情绪音色：已联动 $count 种情绪参考音频" } else { '情绪音色：使用上方默认参考音频' }
+    $spec=Get-EchoPersonaVoiceSpec $state.Persona.id
+    $personaInfo=if ($spec) { "当前角色：$($state.Persona.name)（$($spec.VoiceLabel)）" } else { "当前角色：$($state.Persona.name)（暂无本地日语声线）" }
+    if (!$TestUI -and $provider -eq 'persona_ja') {
+        $pack=Resolve-EchoPersonaVoicePack -RootDir $cfg.PersonaVoiceDir -PersonaId $state.Persona.id
+        if ($pack.OK) {
+            $cached=$pack.CachedCounts[$spec.PersonaId]
+            $personaInfo+=" · 已就绪（预合成 $cached 条）"
+        } else {
+            $personaInfo+=" · $($pack.Error)"
+        }
+    } elseif ($spec) {
+        $personaInfo+=' · 切换角色自动换音色'
+    }
+    (Get-DeskPart VoicePersonaInfo).Text=$personaInfo
+    $isGsv=$provider -in 'gsv_v2','gsv_v1','openai_tts'
     $rows=@{
         VoiceGsvParallelInfer=$provider -eq 'gsv_v2'
         VoiceGsvEmotionInfo=$provider -like 'gsv_*'
         VoiceSelect=$provider -eq 'system'
         VoiceRateRow=$provider -eq 'system'
-        VoiceGsvPanel=$provider -ne 'system'
+        VoicePersonaPanel=$provider -eq 'persona_ja'
+        VoiceGsvPanel=$isGsv
+        VoiceFallbackSystem=$provider -ne 'system'
         VoiceGsvRefRow=$provider -like 'gsv_*'
         VoiceGsvPromptRow=$provider -like 'gsv_*'
         VoiceGsvLangRow=$provider -like 'gsv_*'

@@ -347,4 +347,134 @@ try {
     Confirm-Voice ($null -eq (Get-EchoMouthTrack $lipSession) -and $lipSession.SystemVisemes.Count -eq 0) 'mouthTrack cleared on stop'
 } finally { Close-EchoVoiceSession $lipSession }
 
+# Local persona_ja Japanese dual-voice tests (no audio device, no network port).
+$pCfg=Repair-EchoVoiceConfig @{ Provider='persona_ja'; PersonaVoiceDir=' C:\voices\ja '; TtsEnabled=$true; AutoSpeak=$true }
+Confirm-Voice ($pCfg.Provider -ceq 'persona_ja' -and $pCfg.PersonaVoiceDir -ceq 'C:\voices\ja' -and $pCfg.TtsEnabled -and $pCfg.AutoSpeak) 'persona_ja config'
+$tmpPersonaCfg=Join-Path ([IO.Path]::GetTempPath()) "$([guid]::NewGuid()).json"
+try {
+    Write-EchoVoiceConfig $tmpPersonaCfg $pCfg
+    $savedPersonaCfg=Read-EchoVoiceConfig $tmpPersonaCfg
+    Confirm-Voice ($savedPersonaCfg.Provider -ceq 'persona_ja' -and $savedPersonaCfg.PersonaVoiceDir -ceq 'C:\voices\ja') 'persona_ja config round trip'
+} finally {
+    if (Test-Path -LiteralPath $tmpPersonaCfg) { Remove-Item -LiteralPath $tmpPersonaCfg }
+}
+Confirm-Voice ((Get-EchoPersonaVoiceSpec 'claude').Speed -eq 1.15 -and (Get-EchoPersonaVoiceSpec 'kurisu').Speed -eq 1.0 -and $null -eq (Get-EchoPersonaVoiceSpec 'other')) 'persona voice specs'
+
+$fakePack=Join-Path ([IO.Path]::GetTempPath()) "echo-voice-ja-$([guid]::NewGuid())"
+try {
+    [void][IO.Directory]::CreateDirectory((Join-Path $fakePack 'GPT-SoVITS'))
+    [void][IO.Directory]::CreateDirectory((Join-Path $fakePack 'cpu\Scripts'))
+    [IO.File]::WriteAllText((Join-Path $fakePack 'cpu\Scripts\python.exe'),'stub')
+    $claudeRaw='やったね！　ここまで頑張ったかいがあったね。'
+    $kurisuRaw='今日はどの課題から取りかかる？　ノートを広げて。一緒に見てあげる。'
+    foreach ($who in 'claude','kurisu') {
+        $pDir=Join-Path $fakePack $who
+        $refDir=Join-Path $pDir 'reference'
+        $linesDir=Join-Path $pDir 'lines'
+        [void][IO.Directory]::CreateDirectory($refDir)
+        [void][IO.Directory]::CreateDirectory($linesDir)
+        [IO.File]::WriteAllText((Join-Path $pDir 'm.ckpt'),'ckpt')
+        [IO.File]::WriteAllText((Join-Path $pDir 'm.pth'),'pth')
+        [IO.File]::WriteAllText((Join-Path $pDir 'local.yaml'),'custom: {}')
+        [IO.File]::WriteAllBytes((Join-Path $refDir 'reference.wav'),$wave)
+        [IO.File]::WriteAllText((Join-Path $refDir 'reference.txt'),'こんにちは')
+    }
+    $claudeWav=Join-Path $fakePack "claude\lines\v1-$(Get-EchoPersonaLineHash $claudeRaw).wav"
+    $kurisuWav=Join-Path $fakePack "kurisu\lines\v1-$(Get-EchoPersonaLineHash $kurisuRaw).wav"
+    [IO.File]::WriteAllBytes($claudeWav,$wave)
+    [IO.File]::WriteAllBytes($kurisuWav,$wave)
+
+    $packInfo=Resolve-EchoPersonaVoicePack -RootDir $fakePack
+    Confirm-Voice ($packInfo.OK -and $packInfo.ReadyPersonas.Count -eq 2 -and $packInfo.CachedCounts['claude'] -eq 1 -and $packInfo.CachedCounts['kurisu'] -eq 1) 'resolve fake persona voice pack'
+    Confirm-Voice (!(Resolve-EchoPersonaVoicePack -RootDir (Join-Path $fakePack 'missing')).OK) 'missing voice pack'
+    Confirm-Voice (!(Resolve-EchoPersonaVoicePack -RootDir $fakePack -PersonaId 'unknown').OK) 'unsupported persona in pack'
+    Confirm-Voice ((Find-EchoPersonaCachedLine $fakePack 'claude' $claudeRaw (Format-EchoSpeechText $claudeRaw)) -eq $claudeWav) 'cached line matches raw full-width space'
+    Confirm-Voice ((Find-EchoPersonaCachedLine $fakePack 'kurisu' $kurisuRaw (Format-EchoSpeechText $kurisuRaw)) -eq $kurisuWav) 'kurisu cached line matches raw full-width space'
+    Confirm-Voice (!(Find-EchoPersonaCachedLine $fakePack '..\claude' $claudeRaw)) 'reject persona path traversal'
+
+    $localSession=New-EchoVoiceSession $pCfg -Backend 'mock'
+    try {
+        $localSession.PersonaVoiceDirOverride=$fakePack
+        $rClaude=Start-EchoSpeech $localSession $claudeRaw -PersonaId 'claude'
+        Confirm-Voice ($rClaude.OK -and $localSession.Synthesizing -and $localSession.MockPersonaRequests[-1].Cached -and
+            $localSession.MockPersonaRequests[-1].PersonaId -eq 'claude' -and $localSession.MockPersonaRequests[-1].Speed -eq 1.15) 'claude cached playback start'
+        Wait-EchoTestSpeech $localSession
+        $mtClaude=Get-EchoMouthTrack $localSession
+        Confirm-Voice ($localSession.Speaking -and $localSession.SpeakingPersonaId -eq 'claude' -and
+            $mtClaude -and $mtClaude.rate -eq 1.15 -and $mtClaude.levels[0] -eq 200) 'claude cached lip sync and speed'
+
+        # Switching persona interrupts previous persona immediately and routes next utterance to kurisu.
+        $switched=Set-EchoVoicePersona $localSession 'kurisu'
+        Confirm-Voice ($switched -and !$localSession.Speaking -and !$localSession.Synthesizing -and
+            $localSession.CurrentPersonaId -eq 'kurisu' -and !$localSession.SpeakingPersonaId) 'switch stops previous persona'
+
+        $rKurisu=Start-EchoSpeech $localSession $kurisuRaw
+        Confirm-Voice ($rKurisu.OK -and $localSession.MockPersonaRequests[-1].Cached -and
+            $localSession.MockPersonaRequests[-1].PersonaId -eq 'kurisu' -and $localSession.MockPersonaRequests[-1].Speed -eq 1.0) 'kurisu cached playback start'
+        Wait-EchoTestSpeech $localSession
+        $localSession.AudioEvents.Enqueue("D$($rClaude.UtteranceId)")
+        $mtKurisu=Get-EchoMouthTrack $localSession
+        Confirm-Voice ((Sync-EchoVoiceState $localSession).Speaking -and $localSession.SpeakingPersonaId -eq 'kurisu' -and
+            $mtKurisu -and $mtKurisu.rate -eq 1.0 -and $mtKurisu.levels[0] -eq 200) 'kurisu lip sync ignores stale claude completion'
+        $localSession.AudioEvents.Enqueue("D$($rKurisu.UtteranceId)")
+        Confirm-Voice (!(Sync-EchoVoiceState $localSession).Speaking -and !$localSession.SpeakingPersonaId) 'kurisu completion clears state'
+
+        # Verify local pipe worker protocol, stderr draining, persona routing, and cancellation if python is present.
+        $realPack=Resolve-EchoPersonaVoicePack
+        $pyExe=if ($realPack.OK) { $realPack.PythonExe } else { (Get-Command python -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source) }
+        if ($pyExe -and [IO.File]::Exists($pyExe)) {
+            $mockWorkerScript=Join-Path $fakePack 'mock_worker.py'
+            $mockLogPath=Join-Path $fakePack 'worker.log'
+            $waveB64=[Convert]::ToBase64String($wave)
+            @"
+import sys, base64, time
+from pathlib import Path
+log = Path(r'$mockLogPath')
+wave = '$waveB64'
+for line in sys.stdin:
+    line = line.strip()
+    if not line: continue
+    who, b64 = line.split('|', 1)
+    text = base64.b64decode(b64).decode('utf-8')
+    with log.open('a', encoding='utf-8') as f:
+        f.write(f'{who}:{text}\n')
+    # Emit >8KB stderr to verify async stderr draining never deadlocks.
+    sys.stderr.write(('x' * 512 + '\n') * 20)
+    sys.stderr.flush()
+    if 'SLOW' in text:
+        time.sleep(5)
+    sys.stdout.write(wave + '\n')
+    sys.stdout.flush()
+"@ | Set-Content -LiteralPath $mockWorkerScript -Encoding UTF8
+            $localSession.LocalWorker=[EchoLocalSpeechWorker]::new($pyExe,$mockWorkerScript,$fakePack)
+            $localSession.LocalWorker.CancelKillGraceMs=150
+            $rDynClaude=Start-EchoSpeech $localSession 'こんにちは、クロード。' -PersonaId 'claude'
+            Confirm-Voice ($rDynClaude.OK -and !$localSession.MockPersonaRequests[-1].Cached) 'dynamic worker request claude'
+            Wait-EchoTestSpeech $localSession
+            Confirm-Voice ($localSession.Speaking -and $localSession.SpeakingPersonaId -eq 'claude' -and (Get-EchoMouthTrack $localSession).levels[0] -eq 200) 'dynamic worker claude audio'
+            $rDynKurisu=Start-EchoSpeech $localSession '実験開始よ。' -PersonaId 'kurisu'
+            Confirm-Voice ($rDynKurisu.OK -and $rDynKurisu.Interrupted) 'dynamic worker switch interrupts claude'
+            Wait-EchoTestSpeech $localSession
+            Confirm-Voice ($localSession.Speaking -and $localSession.SpeakingPersonaId -eq 'kurisu') 'dynamic worker kurisu audio'
+            $null=Start-EchoSpeech $localSession 'SLOW' -PersonaId 'claude'
+            Start-Sleep -Milliseconds 120
+            Confirm-Voice ((Stop-EchoSpeech $localSession) -and !$localSession.Synthesizing -and !$localSession.Speaking) 'cancel slow local worker synthesis'
+            $logLines=@(Get-Content -LiteralPath $mockLogPath -Encoding UTF8)
+            Confirm-Voice ($logLines[0] -eq 'claude:こんにちは、クロード。' -and $logLines[1] -eq 'kurisu:実験開始よ。') 'local pipe worker received exact persona and text'
+        }
+    } finally { Close-EchoVoiceSession $localSession }
+
+    $cmdSession=New-EchoVoiceSession -Backend 'mock'
+    try {
+        $cmdRes=Invoke-EchoVoiceCommand $cmdSession '使用角色日语'
+        Confirm-Voice ($cmdRes.Changed -and $cmdRes.Action -eq 'provider_persona_ja' -and $cmdSession.Config.Provider -eq 'persona_ja' -and
+            $cmdSession.Config.TtsEnabled -and $cmdSession.Config.AutoSpeak) 'persona_ja voice command'
+        Confirm-Voice ((Invoke-EchoVoiceCommand $cmdSession '语音状态').Text.Contains('角色日语')) 'persona_ja status label'
+        $null=Invoke-EchoVoiceCommand $cmdSession '朗读 実験開始よ' '' 'kurisu'
+        Confirm-Voice ($cmdSession.SpeakingPersonaId -eq 'kurisu' -and $cmdSession.MockPersonaRequests[-1].PersonaId -eq 'kurisu') 'read command passes persona'
+    } finally { Close-EchoVoiceSession $cmdSession }
+} finally {
+    if (Test-Path -LiteralPath $fakePack) { Remove-Item -LiteralPath $fakePack -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
 'Echo Voice Core OK'

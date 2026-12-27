@@ -165,6 +165,42 @@ try {
     Check-VoiceUI ($uiCfg.Provider -eq 'gsv_v2') 'GSV command'
     Send-VoiceUI '切换系统语音'
     Check-VoiceUI ($uiCfg.Provider -eq 'system') 'system command'
+
+    # Local dual-persona Japanese voice provider & automatic persona switching.
+    Open-EchoVoiceShelf
+    Press-Chat VoiceProviderPersonaJa
+    Check-VoiceUI ($uiCfg.Provider -eq 'persona_ja' -and (Get-DeskPart VoicePersonaPanel).IsVisible -and
+        (Get-DeskPart VoiceFallbackSystem).IsVisible -and !(Get-DeskPart VoiceSelect).IsVisible -and
+        !(Get-DeskPart VoiceGsvPanel).IsVisible -and (Get-DeskPart VoicePersonaInfo).Text.Contains('Claude') -and
+        (Get-DeskPart VoicePersonaInfo).Text.Contains('1.15')) 'persona_ja drawer layout'
+    (Get-DeskPart VoiceTtsEnabled).IsChecked=$true
+    (Get-DeskPart VoiceAutoSpeak).IsChecked=$true
+    Press-Chat VoiceTestBtn
+    Check-VoiceUI ((Test-EchoVoiceSpeaking) -and $voiceMock.SpeakingPersonaId -eq 'claude' -and
+        $voiceMock.MockPersonaRequests[-1].PersonaId -eq 'claude' -and $voiceMock.MockPersonaRequests[-1].Speed -eq 1.15 -and
+        $voiceMock.MockPersonaRequests[-1].Text -eq (Format-EchoSpeechText $state.Persona.welcome)) 'persona_ja audition uses active persona welcome'
+    $beforeSwitchCancels=$voiceMock.MockCancels
+    Press-Chat Change
+    Check-VoiceUI ($state.Persona.id -eq 'kurisu' -and $voiceMock.MockCancels -ge ($beforeSwitchCancels + 1) -and
+        $voiceMock.CurrentPersonaId -eq 'kurisu' -and $voiceMock.SpeakingPersonaId -eq 'kurisu' -and
+        $voiceMock.MockPersonaRequests[-1].PersonaId -eq 'kurisu' -and $voiceMock.MockPersonaRequests[-1].Speed -eq 1.0 -and
+        $voiceMock.MockPersonaRequests[-1].Text -eq (Format-EchoSpeechText $state.Persona.greeting) -and
+        (Get-DeskPart VoicePersonaInfo).Text.Contains('牧濑红莉栖') -and (Get-DeskPart VoicePersonaInfo).Text.Contains('原速')) 'switch to kurisu stops claude and switches voice'
+    $kurisuTurnIndex=(Get-DeskPart Messages).Children.Count - 2
+    $beforeReturnCancels=$voiceMock.MockCancels
+    Press-Chat Change
+    Check-VoiceUI ($state.Persona.id -eq 'claude' -and $voiceMock.MockCancels -ge ($beforeReturnCancels + 1) -and
+        $voiceMock.CurrentPersonaId -eq 'claude' -and $voiceMock.SpeakingPersonaId -eq 'claude' -and
+        $voiceMock.MockPersonaRequests[-1].PersonaId -eq 'claude' -and $voiceMock.MockPersonaRequests[-1].Speed -eq 1.15 -and
+        (Get-DeskPart VoicePersonaInfo).Text.Contains('Claude')) 'switch back to claude stops kurisu and restores voice'
+    $kurisuReadBtn=(Get-DeskPart Messages).Children[$kurisuTurnIndex].Children[1].Children[1]
+    $kurisuReadBtn.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    Check-VoiceUI ($voiceMock.SpeakingPersonaId -eq 'kurisu' -and $voiceMock.MockPersonaRequests[-1].PersonaId -eq 'kurisu') 'turn read button keeps original persona voice'
+    Press-Chat VoiceProviderSystem
+    Send-VoiceUI '使用角色日语'
+    Check-VoiceUI ($uiCfg.Provider -eq 'persona_ja' -and (Get-DeskPart VoicePersonaPanel).IsVisible) 'persona_ja chat command'
+    Send-VoiceUI '切换系统语音'
+    Check-VoiceUI ($uiCfg.Provider -eq 'system') 'restore system voice'
 } finally {
     Close-EchoVoiceRuntime
     if ($uiClient) { $uiClient.Dispose() }

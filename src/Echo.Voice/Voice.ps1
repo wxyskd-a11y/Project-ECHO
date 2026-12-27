@@ -1,5 +1,6 @@
-﻿# Optional system and HTTP speech and push-to-talk. No WPF dependency.
+﻿# Optional system, local persona Japanese, and HTTP speech and push-to-talk. No WPF dependency.
 Set-StrictMode -Version Latest
+$script:EchoVoiceScriptDir=$PSScriptRoot
 
 function New-EchoVoiceConfig {
     return [pscustomobject]@{
@@ -7,6 +8,7 @@ function New-EchoVoiceConfig {
         AutoSpeak=$false
         MicEnabled=$false
         Provider='system'
+        PersonaVoiceDir=''
         GsvBaseUrl='http://127.0.0.1:9880'
         GsvRefAudioPath=''
         GsvPromptText=''
@@ -191,7 +193,7 @@ function Repair-EchoVoiceConfig($Config) {
             $value=$value.Trim()
             switch ($key) {
                 'Culture' { try { $clean.Culture=[cultureinfo]::GetCultureInfo($value).Name } catch {} }
-                'Provider' { if ($value -in 'system','gsv_v2','gsv_v1','openai_tts') { $clean.$key=$value.ToLowerInvariant() } }
+                'Provider' { if ($value -in 'system','persona_ja','gsv_v2','gsv_v1','openai_tts') { $clean.$key=$value.ToLowerInvariant() } }
                 'GsvBaseUrl' { if ((Resolve-EchoVoiceEndpoint $value).OK) { $clean.$key=$value } }
                 'GsvPromptLang' { if ($value -in 'ja','zh','en','yue','ko','all_zh','all_ja','auto') { $clean.$key=$value.ToLowerInvariant() } }
                 'GsvTextLang' { if ($value -in 'zh','ja','en','auto','all_zh','all_ja','auto_yue') { $clean.$key=$value.ToLowerInvariant() } }
@@ -351,12 +353,130 @@ public static class EchoSpeechEvents {
 '@
 }
 
+function Get-EchoPersonaVoiceSpec([string]$PersonaId='') {
+    switch ($PersonaId.Trim().ToLowerInvariant()) {
+        'claude' { return [pscustomobject]@{ PersonaId='claude'; DisplayName='Claude'; VoiceLabel='早见沙织声线 · 1.15×'; Speed=1.15 } }
+        'kurisu' { return [pscustomobject]@{ PersonaId='kurisu'; DisplayName='牧濑红莉栖'; VoiceLabel='原版声线 · 原速'; Speed=1.0 } }
+        default { return $null }
+    }
+}
+
+function Get-EchoPersonaLineHash([string]$Text) {
+    $sha=[Security.Cryptography.SHA256]::Create()
+    try {
+        $bytes=[Text.UTF8Encoding]::new($false).GetBytes($Text)
+        return ([BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-','').ToLowerInvariant())
+    } finally { $sha.Dispose() }
+}
+
+function Find-EchoPersonaCachedLine([string]$RootDir,[string]$PersonaId,[string]$RawText,[string]$CleanText='') {
+    $who=$PersonaId.Trim().ToLowerInvariant()
+    if (!$RootDir -or $who -notin 'claude','kurisu') { return '' }
+    $linesDir=Join-Path (Join-Path $RootDir $who) 'lines'
+    if (![IO.Directory]::Exists($linesDir)) { return '' }
+    $candidates=[Collections.Generic.List[string]]::new()
+    foreach ($t in @($RawText,$CleanText)) {
+        if ($t -and $t.Trim()) {
+            $trimmed=$t.Trim()
+            if (!$candidates.Contains($trimmed)) { [void]$candidates.Add($trimmed) }
+        }
+    }
+    foreach ($candidate in $candidates) {
+        $hash=Get-EchoPersonaLineHash $candidate
+        $path=Join-Path $linesDir "v1-$hash.wav"
+        if ([IO.File]::Exists($path)) {
+            try {
+                if ([IO.FileInfo]::new($path).Length -gt 44) { return $path }
+            } catch {}
+        }
+    }
+    return ''
+}
+
+function Resolve-EchoPersonaVoicePack([string]$RootDir='',[string]$PersonaId='') {
+    $scriptPath=Join-Path $script:EchoVoiceScriptDir 'PersonaSpeech.py'
+    $result=[pscustomobject]@{
+        OK=$false; RootDir=''; PythonExe=''; ScriptPath=$scriptPath
+        ReadyPersonas=@(); CachedCounts=[ordered]@{}; Error=''
+    }
+    if (![IO.File]::Exists($scriptPath)) {
+        $result.Error='未找到本地角色语音脚本 PersonaSpeech.py。'
+        return $result
+    }
+    $roots=[Collections.Generic.List[string]]::new()
+    if ($RootDir -and $RootDir.Trim()) {
+        [void]$roots.Add($RootDir.Trim())
+    } else {
+        if ($env:ECHO_PERSONA_VOICE_DIR -and $env:ECHO_PERSONA_VOICE_DIR.Trim()) {
+            [void]$roots.Add($env:ECHO_PERSONA_VOICE_DIR.Trim())
+        }
+        $repoRoot=Split-Path (Split-Path $script:EchoVoiceScriptDir -Parent) -Parent
+        [void]$roots.Add((Join-Path $repoRoot 'runtime\voice-ja'))
+        $docs=[Environment]::GetFolderPath('MyDocuments')
+        if ($docs) { [void]$roots.Add((Join-Path $docs 'ChatGPT\echo\voice-ja')) }
+        if ($env:LOCALAPPDATA) { [void]$roots.Add((Join-Path $env:LOCALAPPDATA 'EchoDesktop\voice-ja')) }
+    }
+    $foundRoot=''; $foundPython=''
+    foreach ($candidate in $roots) {
+        if (!$candidate -or ![IO.Directory]::Exists($candidate)) { continue }
+        $py=''
+        foreach ($rel in 'cpu\Scripts\python.exe','.venv\Scripts\python.exe','venv\Scripts\python.exe') {
+            $p=Join-Path $candidate $rel
+            if ([IO.File]::Exists($p)) { $py=$p; break }
+        }
+        if ($py -and [IO.Directory]::Exists((Join-Path $candidate 'GPT-SoVITS'))) {
+            $foundRoot=[IO.Path]::GetFullPath($candidate)
+            $foundPython=$py
+            break
+        }
+    }
+    if (!$foundRoot) {
+        $result.Error='未找到本地日语语音包目录（需包含 GPT-SoVITS 与 Python 环境）。'
+        return $result
+    }
+    $result.RootDir=$foundRoot
+    $result.PythonExe=$foundPython
+    $ready=[Collections.Generic.List[string]]::new()
+    foreach ($who in 'claude','kurisu') {
+        $dir=Join-Path $foundRoot $who
+        $refDir=Join-Path $dir 'reference'
+        $hasCkpt=[IO.Directory]::Exists($dir) -and (@([IO.Directory]::GetFiles($dir,'*.ckpt')).Count -gt 0)
+        $hasPth=[IO.Directory]::Exists($dir) -and (@([IO.Directory]::GetFiles($dir,'*.pth')).Count -gt 0)
+        if ($hasCkpt -and $hasPth -and
+            [IO.File]::Exists((Join-Path $dir 'local.yaml')) -and
+            [IO.File]::Exists((Join-Path $refDir 'reference.wav')) -and
+            [IO.File]::Exists((Join-Path $refDir 'reference.txt'))) {
+            [void]$ready.Add($who)
+        }
+        $linesDir=Join-Path $dir 'lines'
+        $result.CachedCounts[$who]=if ([IO.Directory]::Exists($linesDir)) { @([IO.Directory]::GetFiles($linesDir,'v1-*.wav')).Count } else { 0 }
+    }
+    $result.ReadyPersonas=@($ready.ToArray())
+    if ($PersonaId -and $PersonaId.Trim()) {
+        $who=$PersonaId.Trim().ToLowerInvariant()
+        if ($who -notin 'claude','kurisu') {
+            $result.Error='当前角色暂无本地日语语音模型。'
+            return $result
+        }
+        if ($who -notin $result.ReadyPersonas) {
+            $result.Error="未找到角色 $who 的本地日语语音权重或参考音频。"
+            return $result
+        }
+    } elseif ($result.ReadyPersonas.Count -eq 0) {
+        $result.Error='本地日语语音包中未找到可用的角色模型权重。'
+        return $result
+    }
+    $result.OK=$true
+    return $result
+}
+
 function Initialize-EchoHttpAudioPlayer {
     if ('EchoHttpAudioPlayer' -as [type]) { return }
     Add-Type -AssemblyName System.Net.Http
     Add-Type -ReferencedAssemblies System.dll,System.Net.Http.dll -ErrorAction Stop -TypeDefinition @'
 using System;
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.IO;
 using System.Media;
 using System.Net.Http;
@@ -364,6 +484,127 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+
+public sealed class EchoLocalSpeechWorker : IDisposable {
+    private readonly string _pythonExe;
+    private readonly string _scriptPath;
+    private readonly string _workDir;
+    private readonly SemaphoreSlim _gate = new SemaphoreSlim(1, 1);
+    private readonly object _procLock = new object();
+    private Process _proc;
+    private volatile bool _disposed;
+    public int CancelKillGraceMs = 12000;
+
+    public EchoLocalSpeechWorker(string pythonExe, string scriptPath, string workDir) {
+        _pythonExe = pythonExe;
+        _scriptPath = scriptPath;
+        _workDir = workDir;
+    }
+
+    private Process EnsureStartedLocked() {
+        lock (_procLock) {
+            if (_disposed) throw new ObjectDisposedException("EchoLocalSpeechWorker");
+            if (_proc != null && !_proc.HasExited) return _proc;
+            KillProcessLocked();
+            var psi = new ProcessStartInfo {
+                FileName = _pythonExe,
+                Arguments = "-u \"" + _scriptPath + "\"",
+                WorkingDirectory = _workDir,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.ASCII,
+                StandardErrorEncoding = Encoding.UTF8
+            };
+            var p = new Process { StartInfo = psi };
+            p.ErrorDataReceived += (s, e) => { };
+            p.Start();
+            p.BeginErrorReadLine();
+            _proc = p;
+            return p;
+        }
+    }
+
+    private void KillProcessLocked() {
+        if (_proc == null) return;
+        var p = _proc;
+        _proc = null;
+        try { p.StandardInput.Close(); } catch {}
+        try {
+            if (!p.HasExited && !p.WaitForExit(150)) {
+                try {
+                    using (var killer = Process.Start(new ProcessStartInfo {
+                        FileName = "taskkill.exe",
+                        Arguments = "/PID " + p.Id + " /T /F",
+                        UseShellExecute = false,
+                        CreateNoWindow = true,
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true
+                    })) {
+                        if (killer != null) killer.WaitForExit(2000);
+                    }
+                } catch {}
+                if (!p.HasExited) p.Kill();
+            }
+        } catch {}
+        try { p.Dispose(); } catch {}
+    }
+
+    public void KillProcess() {
+        lock (_procLock) { KillProcessLocked(); }
+    }
+
+    public async Task<byte[]> SynthesizeAsync(string personaId, string text, int timeoutSec, CancellationToken token) {
+        if (_disposed) throw new ObjectDisposedException("EchoLocalSpeechWorker");
+        token.ThrowIfCancellationRequested();
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try {
+            if (_disposed) throw new ObjectDisposedException("EchoLocalSpeechWorker");
+            token.ThrowIfCancellationRequested();
+            Process proc = EnsureStartedLocked();
+            string payload = personaId + "|" + Convert.ToBase64String(Encoding.UTF8.GetBytes(text));
+            await proc.StandardInput.WriteLineAsync(payload).ConfigureAwait(false);
+            await proc.StandardInput.FlushAsync().ConfigureAwait(false);
+            Task<string> readTask = proc.StandardOutput.ReadLineAsync();
+            int ms = Math.Max(5000, timeoutSec * 1000);
+            Task cancelTask = Task.Delay(Timeout.Infinite, token);
+            Task completed = await Task.WhenAny(readTask, Task.Delay(ms), cancelTask).ConfigureAwait(false);
+            if (completed == cancelTask && token.IsCancellationRequested) {
+                int grace = Math.Max(50, Math.Min(ms, CancelKillGraceMs));
+                Task drained = await Task.WhenAny(readTask, Task.Delay(grace)).ConfigureAwait(false);
+                if (drained != readTask) {
+                    KillProcess();
+                } else {
+                    try { await readTask.ConfigureAwait(false); } catch {}
+                }
+                throw new OperationCanceledException(token);
+            }
+            if (completed != readTask) {
+                KillProcess();
+                if (token.IsCancellationRequested) throw new OperationCanceledException(token);
+                throw new TimeoutException("本地角色语音合成超时。");
+            }
+            string line = await readTask.ConfigureAwait(false);
+            if (token.IsCancellationRequested) throw new OperationCanceledException(token);
+            if (string.IsNullOrEmpty(line)) {
+                KillProcess();
+                throw new InvalidDataException("本地角色语音进程意外退出，请重试。");
+            }
+            line = line.Trim();
+            if (line == "ERROR") throw new InvalidDataException("本地角色语音合成失败。");
+            return Convert.FromBase64String(line);
+        } finally {
+            try { _gate.Release(); } catch {}
+        }
+    }
+
+    public void Dispose() {
+        _disposed = true;
+        KillProcess();
+    }
+}
 
 public static class EchoHttpAudioPlayer {
     public sealed class Handle {
@@ -442,6 +683,72 @@ public static class EchoHttpAudioPlayer {
         throw new InvalidDataException("WAV 音频数据不完整。");
     }
 
+    private static void DeliverWave(Handle h, byte[] data, int volumePercent, string id,
+        bool playAudio, ConcurrentQueue<string> stateQueue, CancellationToken token) {
+        token.ThrowIfCancellationRequested();
+        byte[] scaled = ScaleWave(data, volumePercent);
+        h.Levels = LipLevels(data);
+        if (!playAudio) {
+            h.StartedMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            stateQueue.Enqueue("S" + id);
+            return;
+        }
+        using (var stream = new MemoryStream(scaled))
+        using (var player = new SoundPlayer(stream)) {
+            player.Load();
+            h.Player = player;
+            token.ThrowIfCancellationRequested();
+            h.StartedMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            stateQueue.Enqueue("S" + id);
+            player.PlaySync();
+            if (!token.IsCancellationRequested) stateQueue.Enqueue("D" + id);
+        }
+    }
+
+    public static Handle StartLocalWaveSpeech(string wavePath, int volumePercent, int utteranceId,
+        bool playAudio, ConcurrentQueue<string> stateQueue) {
+        var h = new Handle();
+        var token = h.CancelSource.Token;
+        string id = utteranceId.ToString();
+        Action<string> fail = message => {
+            if (!token.IsCancellationRequested) stateQueue.Enqueue("E" + id + "|" + message);
+        };
+        Task.Run(() => {
+            try {
+                token.ThrowIfCancellationRequested();
+                byte[] data = File.ReadAllBytes(wavePath);
+                if (data.Length == 0) { fail("预合成语音文件为空。"); return; }
+                DeliverWave(h, data, volumePercent, id, playAudio, stateQueue, token);
+            } catch (OperationCanceledException) {}
+              catch (InvalidDataException e) { fail(e.Message); }
+              catch (Exception) { fail("本地角色语音播放失败，请检查音频文件和输出设备。"); }
+            finally { h.Player = null; h.CancelSource.Dispose(); }
+        });
+        return h;
+    }
+
+    public static Handle StartLocalProcessSpeech(EchoLocalSpeechWorker worker, string personaId, string text,
+        int timeoutSec, int volumePercent, int utteranceId, bool playAudio, ConcurrentQueue<string> stateQueue) {
+        var h = new Handle();
+        var token = h.CancelSource.Token;
+        string id = utteranceId.ToString();
+        Action<string> fail = message => {
+            if (!token.IsCancellationRequested) stateQueue.Enqueue("E" + id + "|" + message);
+        };
+        Task.Run(async () => {
+            try {
+                byte[] data = await worker.SynthesizeAsync(personaId, text, timeoutSec, token).ConfigureAwait(false);
+                if (data.Length == 0) { fail("本地角色语音返回了空音频。"); return; }
+                DeliverWave(h, data, volumePercent, id, playAudio, stateQueue, token);
+            } catch (TimeoutException e) { fail(e.Message); }
+              catch (OperationCanceledException) { fail("本地角色语音合成超时。"); }
+              catch (InvalidDataException e) { fail(e.Message); }
+              catch (Exception) { fail("本地角色语音合成或播放失败，请检查本地语音环境与输出设备。"); }
+            finally { h.Player = null; h.CancelSource.Dispose(); }
+        });
+        return h;
+    }
+
     public static Handle StartHttpSpeech(HttpClient client, string url, string jsonBody,
         string bearerToken, int timeoutSec, int volumePercent, int utteranceId,
         bool playAudio, ConcurrentQueue<string> stateQueue) {
@@ -474,17 +781,7 @@ public static class EchoHttpAudioPlayer {
                 }
                 if (data.Length == 0) { fail("服务端返回了空音频。"); return; }
                 if (!playAudio) { stateQueue.Enqueue("S"+id); return; }
-                using (var stream = new MemoryStream(ScaleWave(data,volumePercent)))
-                using (var player = new SoundPlayer(stream)) {
-                    player.Load();
-                    h.Levels = LipLevels(data);
-                    h.Player = player;
-                    token.ThrowIfCancellationRequested();
-                    h.StartedMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                    stateQueue.Enqueue("S"+id);
-                    player.PlaySync();
-                    if (!token.IsCancellationRequested) stateQueue.Enqueue("D"+id);
-                }
+                DeliverWave(h, data, volumePercent, id, true, stateQueue, token);
             } catch (OperationCanceledException) { fail("语音合成超时。"); }
               catch (InvalidDataException e) { fail(e.Message); }
               catch (Exception) { fail("语音合成或播放失败，请检查服务地址、参考音频和输出设备。"); }
@@ -558,6 +855,12 @@ function New-EchoVoiceSession {
         Synthesizing=$false
         AudioEvents=[Collections.Concurrent.ConcurrentQueue[string]]::new()
         MockHttpRequests=[Collections.ArrayList]::new()
+        MockPersonaRequests=[Collections.ArrayList]::new()
+        CurrentPersonaId='claude'
+        SpeakingPersonaId=''
+        LocalWorker=$null
+        LocalWorkerKey=''
+        PersonaVoiceDirOverride=''
         Speaking=$false
         Listening=$false
         CurrentEmotion=''
@@ -601,7 +904,20 @@ function Start-EchoSystemSpeech($Session,[string]$clean) {
     $Session.Prompt=[EchoSpeechEvents]::Speak($Session.Synth,$clean,$Session.UtteranceId,$Session.Completed,$Session.VisemeQueue)
 }
 
-function Start-EchoSpeech($Session,[string]$Text,[switch]$Force,[string]$Emotion='') {
+function Set-EchoVoicePersona($Session,[string]$PersonaId) {
+    if (!$Session -or $Session.Disposed) { return $false }
+    $who=$PersonaId.Trim().ToLowerInvariant()
+    if (!$who) { return $false }
+    if ($Session.CurrentPersonaId -eq $who) { return $false }
+    $interrupted=$false
+    if ($Session.Speaking -or $Session.Synthesizing) {
+        $interrupted=Stop-EchoSpeech $Session -CountInterrupt
+    }
+    $Session.CurrentPersonaId=$who
+    return $interrupted
+}
+
+function Start-EchoSpeech($Session,[string]$Text,[switch]$Force,[string]$Emotion='',[string]$PersonaId='') {
     $result=[pscustomobject]@{ OK=$false; Reason=''; Interrupted=$false; UtteranceId=0 }
     if ($Session.Disposed) { $result.Reason='disposed'; return $result }
     if (!$Force -and !$Session.Config.TtsEnabled) { $result.Reason='tts_disabled'; return $result }
@@ -611,14 +927,99 @@ function Start-EchoSpeech($Session,[string]$Text,[switch]$Force,[string]$Emotion
     $Session.UtteranceId++
     $result.UtteranceId=$Session.UtteranceId
     $cfg=$Session.Config
+    $who=if ($PersonaId -and $PersonaId.Trim()) { $PersonaId.Trim().ToLowerInvariant() }
+         elseif ($Session.CurrentPersonaId) { $Session.CurrentPersonaId.Trim().ToLowerInvariant() }
+         else { 'claude' }
     $Session.CurrentText=$clean
+    $Session.SpeakingPersonaId=$who
     $Session.LastError=''
     try {
+        if ($cfg.Provider -eq 'persona_ja') {
+            $spec=Get-EchoPersonaVoiceSpec $who
+            $rootOverride=if ($Session.PersonaVoiceDirOverride) { $Session.PersonaVoiceDirOverride } else { $cfg.PersonaVoiceDir }
+            $useRealLocal=($Session.Backend -eq 'system') -or [bool]$Session.PersonaVoiceDirOverride -or [bool]$Session.LocalWorker
+            if (!$useRealLocal) {
+                if (!$spec) {
+                    $Session.LastError='当前角色暂无本地日语语音模型。'
+                    $Session.CurrentText=$Session.CurrentEmotion=$Session.SpeakingPersonaId=''
+                    $result.Reason='persona_voice_unavailable'
+                    return $result
+                }
+                [void]$Session.MockPersonaRequests.Add([pscustomobject]@{
+                    PersonaId=$who; Text=$clean; RawText=$Text; Speed=$spec.Speed; Cached=$false; CachePath=''
+                })
+                $Session.Speaking=$true
+                $Session.SystemVisemes.Clear()
+                $Session.SystemSpeechStartedMs=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+                [void]$Session.MockSpokenLog.Add($clean)
+                if ($Session.MockSpeakHandler) { $null=& $Session.MockSpeakHandler $clean $Session }
+                $result.OK=$true
+                return $result
+            }
+            $cached=''
+            $pack=$null
+            if ($Session.LocalWorker) {
+                if (!$spec) {
+                    $Session.LastError='当前角色暂无本地日语语音模型。'
+                    $Session.CurrentText=$Session.CurrentEmotion=$Session.SpeakingPersonaId=''
+                    $result.Reason='persona_voice_unavailable'
+                    return $result
+                }
+                if ($rootOverride) { $cached=Find-EchoPersonaCachedLine $rootOverride $who $Text $clean }
+            } else {
+                $pack=Resolve-EchoPersonaVoicePack -RootDir $rootOverride -PersonaId $who
+                if (!$pack.OK) {
+                    if ($cfg.FallbackToSystem -and $Session.Backend -eq 'system') {
+                        $Session.Speaking=$true
+                        $Session.SystemVisemes.Clear()
+                        $Session.SystemSpeechStartedMs=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+                        Start-EchoSystemSpeech $Session $clean
+                        $result.OK=$true
+                        return $result
+                    }
+                    $Session.LastError=$pack.Error
+                    $Session.CurrentText=$Session.CurrentEmotion=$Session.SpeakingPersonaId=''
+                    $result.Reason='persona_voice_unavailable'
+                    return $result
+                }
+                $cached=Find-EchoPersonaCachedLine $pack.RootDir $who $Text $clean
+            }
+            if ($Session.Backend -eq 'mock') {
+                [void]$Session.MockPersonaRequests.Add([pscustomobject]@{
+                    PersonaId=$who; Text=$clean; RawText=$Text; Speed=$spec.Speed; Cached=[bool]$cached; CachePath=$cached
+                })
+            }
+            Initialize-EchoHttpAudioPlayer
+            $Session.Synthesizing=$true
+            $playAudio=($Session.Backend -eq 'system')
+            if ($cached) {
+                $Session.ActiveHttpHandle=[EchoHttpAudioPlayer]::StartLocalWaveSpeech(
+                    $cached,$cfg.Volume,$Session.UtteranceId,$playAudio,$Session.AudioEvents)
+            } else {
+                if (!$Session.LocalWorker) {
+                    $workerKey="$($pack.PythonExe)|$($pack.ScriptPath)|$($pack.RootDir)"
+                    $Session.LocalWorker=[EchoLocalSpeechWorker]::new($pack.PythonExe,$pack.ScriptPath,$pack.RootDir)
+                    $Session.LocalWorkerKey=$workerKey
+                } elseif ($pack) {
+                    $workerKey="$($pack.PythonExe)|$($pack.ScriptPath)|$($pack.RootDir)"
+                    if ($Session.LocalWorkerKey -and $Session.LocalWorkerKey -ne $workerKey) {
+                        try { $Session.LocalWorker.Dispose() } catch {}
+                        $Session.LocalWorker=[EchoLocalSpeechWorker]::new($pack.PythonExe,$pack.ScriptPath,$pack.RootDir)
+                        $Session.LocalWorkerKey=$workerKey
+                    }
+                }
+                $timeout=if ($Session.Backend -eq 'system') { [math]::Max(60,$cfg.GsvTimeoutSec) } else { $cfg.GsvTimeoutSec }
+                $Session.ActiveHttpHandle=[EchoHttpAudioPlayer]::StartLocalProcessSpeech(
+                    $Session.LocalWorker,$who,$clean,$timeout,$cfg.Volume,$Session.UtteranceId,$playAudio,$Session.AudioEvents)
+            }
+            $result.OK=$true
+            return $result
+        }
         if ($cfg.Provider -ne 'system') {
             $req=New-EchoGsvRequest $cfg $clean $Session.MemoryApiKey -Emotion $Emotion
             if (!$req.OK) {
                 $Session.LastError=$req.Error
-                $Session.CurrentText=$Session.CurrentEmotion=''
+                $Session.CurrentText=$Session.CurrentEmotion=$Session.SpeakingPersonaId=''
                 $result.Reason='invalid_endpoint'
                 return $result
             }
@@ -646,10 +1047,11 @@ function Start-EchoSpeech($Session,[string]$Text,[switch]$Force,[string]$Emotion
         $result.OK=$true
     } catch {
         $Session.Speaking=$false
-        $Session.CurrentText=$Session.CurrentEmotion=''
+        $Session.CurrentText=$Session.CurrentEmotion=$Session.SpeakingPersonaId=''
         $Session.LastError='无法朗读，请检查系统语音和音频输出设备。'
         $Session.Synthesizing=$false
-        if ($cfg.Provider -ne 'system') { $Session.LastError='无法启动语音合成服务。' }
+        if ($cfg.Provider -eq 'persona_ja') { $Session.LastError='无法启动本地角色日语语音进程。' }
+        elseif ($cfg.Provider -ne 'system') { $Session.LastError='无法启动语音合成服务。' }
         $result.Reason='tts_unavailable'
     }
     return $result
@@ -663,7 +1065,7 @@ function Stop-EchoSpeech($Session,[switch]$CountInterrupt) {
     }
     $Session.Synthesizing=$false
     $Session.Speaking=$false
-    $Session.CurrentText=$Session.CurrentEmotion=''
+    $Session.CurrentText=$Session.CurrentEmotion=$Session.SpeakingPersonaId=''
     $Session.SystemVisemes.Clear()
     $Session.SystemSpeechStartedMs=[long]0
     $Session.InterruptCount++
@@ -685,7 +1087,7 @@ function Complete-EchoMockSpeech($Session,[int]$UtteranceId=0) {
         $Session.ActiveHttpHandle=$null
         $Session.Synthesizing=$false
         $Session.Speaking=$false
-        $Session.CurrentText=$Session.CurrentEmotion=''
+        $Session.CurrentText=$Session.CurrentEmotion=$Session.SpeakingPersonaId=''
         $Session.SystemVisemes.Clear()
         $Session.SystemSpeechStartedMs=[long]0
     }
@@ -799,7 +1201,8 @@ function Get-EchoVoiceStatus($Session) {
     $cfg=$Session.Config
     return [pscustomobject]@{
         TtsEnabled=$cfg.TtsEnabled; AutoSpeak=$cfg.AutoSpeak; MicEnabled=$cfg.MicEnabled
-        Provider=$cfg.Provider; Synthesizing=$Session.Synthesizing
+        Provider=$cfg.Provider; PersonaVoiceDir=$cfg.PersonaVoiceDir; Synthesizing=$Session.Synthesizing
+        CurrentPersonaId=$Session.CurrentPersonaId; SpeakingPersonaId=$Session.SpeakingPersonaId
         GsvBaseUrl=$cfg.GsvBaseUrl; GsvSpeed=$cfg.GsvSpeed; GsvRefAudioPath=$cfg.GsvRefAudioPath
         GsvPromptLang=$cfg.GsvPromptLang; GsvTextLang=$cfg.GsvTextLang
         Speaking=$Session.Speaking; Listening=$Session.Listening
@@ -813,10 +1216,15 @@ function Get-EchoMouthTrack($Session) {
     if (!$Session -or !$Session.Speaking) { return $null }
     $text=$Session.CurrentText
     if ($Session.ActiveHttpHandle -and $Session.ActiveHttpHandle.StartedMs -gt 0) {
+        $rate=$Session.Config.GsvSpeed
+        if ($Session.Config.Provider -eq 'persona_ja') {
+            $spec=Get-EchoPersonaVoiceSpec $(if ($Session.SpeakingPersonaId) { $Session.SpeakingPersonaId } else { $Session.CurrentPersonaId })
+            $rate=if ($spec) { $spec.Speed } else { 1.0 }
+        }
         $track=[ordered]@{
             text=$text
             startedMs=$Session.ActiveHttpHandle.StartedMs
-            rate=$Session.Config.GsvSpeed
+            rate=$rate
         }
         if ($Session.ActiveHttpHandle.Levels) { $track['levels']=$Session.ActiveHttpHandle.Levels }
         return $track
@@ -856,7 +1264,7 @@ function Sync-EchoVoiceState($Session) {
         $Session.ActiveHttpHandle=$null
         $Session.Speaking=$false
         $clean=$Session.CurrentText
-        $Session.CurrentText=$Session.CurrentEmotion=''
+        $Session.CurrentText=$Session.CurrentEmotion=$Session.SpeakingPersonaId=''
         if ($Matches[1] -eq 'E') {
             $Session.LastError=$Matches[3]
             if ($Session.Config.FallbackToSystem -and $Session.Backend -eq 'system') {
@@ -874,14 +1282,14 @@ function Sync-EchoVoiceState($Session) {
             if ($Session.Speaking -and [math]::Abs($id) -eq $Session.UtteranceId) {
                 if ($id -lt 0) { $Session.LastError='朗读失败，请检查音频输出设备。' }
                 $Session.Speaking=$false
-                $Session.CurrentText=$Session.CurrentEmotion=''
+                $Session.CurrentText=$Session.CurrentEmotion=$Session.SpeakingPersonaId=''
             }
         }
         # Ready before the new prompt starts can belong to the previous cancellation.
         if ($Session.Speaking -and !$Session.ActiveHttpHandle -and $Session.Synth) {
             if ($Session.Synth.State -eq 'Ready' -and $Session.Prompt.IsCompleted) {
                 $Session.Speaking=$false
-                $Session.CurrentText=$Session.CurrentEmotion=''
+                $Session.CurrentText=$Session.CurrentEmotion=$Session.SpeakingPersonaId=''
             }
         }
         Receive-EchoTranscript $Session
@@ -892,6 +1300,11 @@ function Sync-EchoVoiceState($Session) {
 function Close-EchoVoiceSession($Session) {
     $null=Stop-EchoSpeech $Session
     $null=Cancel-EchoPushToTalk $Session
+    if ($Session.LocalWorker) {
+        try { $Session.LocalWorker.Dispose() } catch {}
+        $Session.LocalWorker=$null
+        $Session.LocalWorkerKey=''
+    }
     if ($Session.Synth) {
         try { $Session.Synth.Dispose() } catch {}
         $Session.Synth=$null
@@ -902,10 +1315,18 @@ function Close-EchoVoiceSession($Session) {
     $Session.Disposed=$true
 }
 
-function Invoke-EchoVoiceCommand($Session,[string]$Message,[string]$LastReply='') {
+function Invoke-EchoVoiceCommand($Session,[string]$Message,[string]$LastReply='',[string]$PersonaId='') {
     $cfg=$Session.Config
     $changed=$false
     switch -Regex ($Message.Trim()) {
+        '^(?:切换|使用)角色日语(?:语音)?$' {
+            $null=Stop-EchoSpeech $Session
+            $cfg.Provider='persona_ja'
+            $cfg.TtsEnabled=$cfg.AutoSpeak=$changed=$true
+            $action='provider_persona_ja'
+            $text='已切换到角色日语语音（Claude 1.15× / 红莉栖 原速），切换角色时会自动换音色。'
+            break
+        }
         '^(?:切换|使用)(?:gsv|gpt-?sovits|早见沙织)(?:语音)?$' {
             $null=Stop-EchoSpeech $Session
             if (!$cfg.GsvBaseUrl) {
@@ -927,7 +1348,7 @@ function Invoke-EchoVoiceCommand($Session,[string]$Message,[string]$LastReply=''
         '^(?:语音状态|查看语音|语音设置)$' {
             $action='status'
             $voice=if ($cfg.VoiceName) { $cfg.VoiceName } else { '系统自动选择' }
-            $engine=@{ system='本机语音'; gsv_v2='GPT-SoVITS v2'; gsv_v1='GPT-SoVITS v1'; openai_tts='OpenAI TTS' }
+            $engine=@{ system='本机语音'; persona_ja='角色日语'; gsv_v2='GPT-SoVITS v2'; gsv_v1='GPT-SoVITS v1'; openai_tts='OpenAI TTS' }
             $flag=@('关','开')
             $text='语音合成：{0}，自动朗读：{1}，麦克风：{2}，声音：{3}，语速：{4}，音量：{5}%，正在朗读：{6}，正在聆听：{7}。' -f
                 $flag[[int]$cfg.TtsEnabled],$flag[[int]$cfg.AutoSpeak],$flag[[int]$cfg.MicEnabled],$voice,
@@ -967,7 +1388,7 @@ function Invoke-EchoVoiceCommand($Session,[string]$Message,[string]$LastReply=''
         '^(?:朗读|读一下|念一下)(?:\s+(?<body>.+))?$' {
             $action='speak'
             $body=if ($Matches['body']) { $Matches['body'] } else { $LastReply }
-            $result=Start-EchoSpeech $Session $body -Force
+            $result=Start-EchoSpeech $Session $body -Force -PersonaId $PersonaId
             $text=if ($result.OK) { '正在朗读。' } elseif ($Session.LastError) { $Session.LastError } else { '没有可朗读的内容。' }
             break
         }

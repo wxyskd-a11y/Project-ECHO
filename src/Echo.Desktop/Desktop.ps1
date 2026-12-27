@@ -81,9 +81,12 @@ function Update-CompanionView([string]$ChatInput='') {
     $window.FindName('SwitchRole').Visibility=if ($state.Personas.Count -gt 1) {'Visible'} else {'Collapsed'}
     if ($ui.LastRole -ne $p.id) {
         if ($ui.LastRole) {
+            if (Get-Command Sync-EchoVoicePersona -ErrorAction SilentlyContinue) { Sync-EchoVoicePersona $p.id }
             $memory.ConfirmClear=$false
             Reset-MemoryForm
             (Get-DeskPart MemorySearch).Clear()
+        } elseif (Get-Command Sync-EchoVoicePersona -ErrorAction SilentlyContinue) {
+            Sync-EchoVoicePersona $p.id
         }
         $ui.LastRole=$p.id
         if (Get-Command Switch-EchoPersonaLive2D -ErrorAction SilentlyContinue) { Switch-EchoPersonaLive2D }
@@ -227,6 +230,7 @@ $timer.Add_Tick({
         if ($state.Notify) {
             Complete-ActivePlanIfAny
             Update-CompanionView
+            if (Get-Command Speak-EchoReply -ErrorAction SilentlyContinue) { Speak-EchoReply $state.Text }
         }
     }
     Step-EchoProactiveTick
