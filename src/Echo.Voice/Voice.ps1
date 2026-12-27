@@ -233,7 +233,14 @@ function Write-EchoVoiceConfig([string]$Path="$env:LOCALAPPDATA\EchoDesktop\voic
 
 function Format-EchoSpeechText([string]$Text,[int]$MaxLength=600) {
     if (!$Text -or $MaxLength -le 0) { return '' }
-    $clean=$Text -replace '(?s)(~~~|```).*?(?:\1|$)',' '
+    $clean=$Text.Replace("`r`n","`n").Replace("`r","`n")
+    # Strip trailing bilingual Chinese translation block so Japanese TTS only reads the main text.
+    if ($clean -match '(?s)^(?<main>.+?)\n+\s*(?:\[ZH\]|【中文】|中文[:：]).*$') {
+        $clean=$Matches['main']
+    } elseif ($clean -match '(?s)^(?<main>.+?)\n+\s*\[Z(?:H\]?)?\s*$') {
+        $clean=$Matches['main']
+    }
+    $clean=$clean -replace '(?s)(~~~|```).*?(?:\1|$)',' '
     $clean=$clean -replace '!?\[([^\]]*)\]\((?:[^()]|\([^()]*\))*\)','$1'
     $clean=$clean -replace 'https?://[^\s<>，。！？；、]+',' '
     $clean=$clean -replace '(?m)^[ \t]*(?:#{1,6}|[-+*]|\d+[.)])\s+',''
@@ -374,8 +381,13 @@ function Find-EchoPersonaCachedLine([string]$RootDir,[string]$PersonaId,[string]
     if (!$RootDir -or $who -notin 'claude','kurisu') { return '' }
     $linesDir=Join-Path (Join-Path $RootDir $who) 'lines'
     if (![IO.Directory]::Exists($linesDir)) { return '' }
+    $rawMain=$RawText
+    if ($rawMain) {
+        $normRaw=$rawMain.Replace("`r`n","`n").Replace("`r","`n")
+        if ($normRaw -match '(?s)^(?<main>.+?)\n+\s*(?:\[ZH\]|【中文】|中文[:：]).*$') { $rawMain=$Matches['main'] }
+    }
     $candidates=[Collections.Generic.List[string]]::new()
-    foreach ($t in @($RawText,$CleanText)) {
+    foreach ($t in @($rawMain,$CleanText)) {
         if ($t -and $t.Trim()) {
             $trimmed=$t.Trim()
             if (!$candidates.Contains($trimmed)) { [void]$candidates.Add($trimmed) }
@@ -396,7 +408,7 @@ function Find-EchoPersonaCachedLine([string]$RootDir,[string]$PersonaId,[string]
 function Resolve-EchoPersonaVoicePack([string]$RootDir='',[string]$PersonaId='') {
     $scriptPath=Join-Path $script:EchoVoiceScriptDir 'PersonaSpeech.py'
     $result=[pscustomobject]@{
-        OK=$false; RootDir=''; PythonExe=''; ScriptPath=$scriptPath
+        OK=$false; RootDir=''; PythonExe=''; ScriptPath=$scriptPath; Accelerator='cpu'
         ReadyPersonas=@(); CachedCounts=[ordered]@{}; Error=''
     }
     if (![IO.File]::Exists($scriptPath)) {
@@ -420,7 +432,7 @@ function Resolve-EchoPersonaVoicePack([string]$RootDir='',[string]$PersonaId='')
     foreach ($candidate in $roots) {
         if (!$candidate -or ![IO.Directory]::Exists($candidate)) { continue }
         $py=''
-        foreach ($rel in 'cpu\Scripts\python.exe','.venv\Scripts\python.exe','venv\Scripts\python.exe') {
+        foreach ($rel in 'gpu\Scripts\python.exe','cpu\Scripts\python.exe','.venv\Scripts\python.exe','venv\Scripts\python.exe') {
             $p=Join-Path $candidate $rel
             if ([IO.File]::Exists($p)) { $py=$p; break }
         }
@@ -436,6 +448,7 @@ function Resolve-EchoPersonaVoicePack([string]$RootDir='',[string]$PersonaId='')
     }
     $result.RootDir=$foundRoot
     $result.PythonExe=$foundPython
+    $result.Accelerator=if ($foundPython -like '*\gpu\Scripts\python.exe') { 'gpu' } else { 'cpu' }
     $ready=[Collections.Generic.List[string]]::new()
     foreach ($who in 'claude','kurisu') {
         $dir=Join-Path $foundRoot $who
@@ -554,6 +567,32 @@ public sealed class EchoLocalSpeechWorker : IDisposable {
 
     public void KillProcess() {
         lock (_procLock) { KillProcessLocked(); }
+    }
+
+    public Task WarmupAsync(string personaId, int timeoutSec) {
+        if (_disposed || string.IsNullOrWhiteSpace(personaId)) return Task.CompletedTask;
+        return Task.Run(async () => {
+            if (_disposed) return;
+            bool entered = false;
+            try {
+                entered = await _gate.WaitAsync(0).ConfigureAwait(false);
+                if (!entered || _disposed) return;
+                Process proc = EnsureStartedLocked();
+                await proc.StandardInput.WriteLineAsync("WARM|" + personaId.Trim().ToLowerInvariant()).ConfigureAwait(false);
+                await proc.StandardInput.FlushAsync().ConfigureAwait(false);
+                Task<string> readTask = proc.StandardOutput.ReadLineAsync();
+                int ms = Math.Max(5000, timeoutSec * 1000);
+                Task completed = await Task.WhenAny(readTask, Task.Delay(ms)).ConfigureAwait(false);
+                if (completed != readTask) {
+                    KillProcess();
+                } else {
+                    try { await readTask.ConfigureAwait(false); } catch {}
+                }
+            } catch {}
+            finally {
+                if (entered) { try { _gate.Release(); } catch {} }
+            }
+        });
     }
 
     public async Task<byte[]> SynthesizeAsync(string personaId, string text, int timeoutSec, CancellationToken token) {
@@ -915,6 +954,33 @@ function Set-EchoVoicePersona($Session,[string]$PersonaId) {
     }
     $Session.CurrentPersonaId=$who
     return $interrupted
+}
+
+function Start-EchoVoiceWarmup($Session,[string]$PersonaId='') {
+    if (!$Session -or $Session.Disposed -or $Session.Backend -ne 'system') { return $false }
+    $cfg=$Session.Config
+    if ($cfg.Provider -ne 'persona_ja' -or !$cfg.TtsEnabled) { return $false }
+    $who=if ($PersonaId -and $PersonaId.Trim()) { $PersonaId.Trim().ToLowerInvariant() }
+         elseif ($Session.CurrentPersonaId) { $Session.CurrentPersonaId.Trim().ToLowerInvariant() }
+         else { 'claude' }
+    if ($who -notin 'claude','kurisu') { return $false }
+    $rootOverride=if ($Session.PersonaVoiceDirOverride) { $Session.PersonaVoiceDirOverride } else { $cfg.PersonaVoiceDir }
+    $pack=Resolve-EchoPersonaVoicePack -RootDir $rootOverride -PersonaId $who
+    if (!$pack.OK) { return $false }
+    try {
+        Initialize-EchoHttpAudioPlayer
+        $workerKey="$($pack.PythonExe)|$($pack.ScriptPath)|$($pack.RootDir)"
+        if (!$Session.LocalWorker) {
+            $Session.LocalWorker=[EchoLocalSpeechWorker]::new($pack.PythonExe,$pack.ScriptPath,$pack.RootDir)
+            $Session.LocalWorkerKey=$workerKey
+        } elseif ($Session.LocalWorkerKey -and $Session.LocalWorkerKey -ne $workerKey) {
+            try { $Session.LocalWorker.Dispose() } catch {}
+            $Session.LocalWorker=[EchoLocalSpeechWorker]::new($pack.PythonExe,$pack.ScriptPath,$pack.RootDir)
+            $Session.LocalWorkerKey=$workerKey
+        }
+        $null=$Session.LocalWorker.WarmupAsync($who, 90)
+        return $true
+    } catch { return $false }
 }
 
 function Start-EchoSpeech($Session,[string]$Text,[switch]$Force,[string]$Emotion='',[string]$PersonaId='') {

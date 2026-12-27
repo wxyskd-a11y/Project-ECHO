@@ -64,8 +64,16 @@ function Update-ModelReplyChunk($Session,[string]$Text) {
         $state.Text=$Text
         # Do not reinterpret partial words on every streamed token.
         if ($state.Persona.id -notin 'claude','kurisu' -or !$pending.User) { Set-EchoLive2DEmotion $Text }
-        $window.FindName('Reply').Text=$Text
-        if ($pending.Place.BodyView) { $pending.Place.BodyView.Text=$Text }
+        $sub=Resolve-EchoSubtitle $Text
+        Set-EchoStationReply $Text
+        if ($pending.Place.BodyView) { $pending.Place.BodyView.Text=$sub.Main }
+        if ($pending.Place.PSObject.Properties['ZhView'] -and $pending.Place.ZhView) {
+            $pending.Place.ZhView.Text=$sub.Zh
+            $pending.Place.ZhView.Visibility=if ($sub.Zh) {'Visible'} else {'Collapsed'}
+        }
+        if ((Get-Variable -Name pet -ErrorAction SilentlyContinue) -and $pet.Active) {
+            Show-EchoPetBubble $Text 10
+        }
         (Get-DeskPart Transcript).ScrollToEnd()
         if (!$wasStreaming) {
             Sync-ModelStatus
@@ -104,7 +112,7 @@ function Complete-ModelReply($Session,[string]$Text,[bool]$Success,[int]$Elapsed
             if ($Success) { Set-KurisuChatTurn $pending.User $Text -Done }
             else { $live2d.ChatTurn=$null }
         } else { Set-EchoLive2DEmotion $Text }
-        $window.FindName('Reply').Text=$Text
+        Set-EchoStationReply $Text
         $window.FindName('Dialogue').ScrollToTop()
         (Get-DeskPart Messages).Children.Clear()
         foreach ($turn in $Session.Turns) {Add-TurnView $turn}
@@ -146,7 +154,7 @@ function Start-ModelReply([string]$Text,[switch]$IsRetry) {
     if ($item.Pending) {
         $api.Blocked=$true
         $state.Text='正在生成，请等待完成或点击「停止生成」。'
-        $window.FindName('Reply').Text=$state.Text
+        Set-EchoStationReply $state.Text
         (Get-DeskPart ModelLabel).Text='·   请等待回复或停止生成'
         return
     }
@@ -164,7 +172,7 @@ function Start-ModelReply([string]$Text,[switch]$IsRetry) {
     $item.LastSucceeded=$false
     Add-ConversationTurn $state.Text $false
     $item.Pending=[pscustomobject]@{User=$Text; PersonaId=$state.Persona.id; Place=$item.Turns[$item.Turns.Count-1]; Job=$null; Streaming=$false; Partial=''}
-    $window.FindName('Reply').Text=$state.Text
+    Set-EchoStationReply $state.Text
     $window.FindName('Dialogue').ScrollToTop()
     try {
         $memCtx=if (Get-Command Get-ActiveMemoryContext -ErrorAction SilentlyContinue) { Get-ActiveMemoryContext } else { '' }

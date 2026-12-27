@@ -3,6 +3,7 @@ $ErrorActionPreference='Stop'
 Add-Type -AssemblyName PresentationFramework
 . "$PSScriptRoot\..\Echo.Persona\Persona.ps1"
 . "$PSScriptRoot\..\Echo.Core\Workflow.ps1"
+. "$PSScriptRoot\..\Echo.Core\Subtitles.ps1"
 $preferencePath=Join-Path $env:LOCALAPPDATA 'EchoDesktop\persona.txt'
 $preferred=if ($TestUI) { '' } elseif ($PreviewPersona) { $PreviewPersona } else { Read-EchoPreference $preferencePath }
 $state=New-Companion -Personas @(Get-EchoPersonas) -PreferredId $preferred
@@ -78,6 +79,15 @@ function Show-Signal([bool]$Active) {
     $flash.FillBehavior='Stop'
     $edge.BeginAnimation([Windows.UIElement]::OpacityProperty,$flash)
 }
+function Set-EchoStationReply([string]$Text) {
+    $sub=Resolve-EchoSubtitle $Text
+    $window.FindName('Reply').Text=$sub.Main
+    $zhBlock=$window.FindName('ReplyZh')
+    if ($zhBlock) {
+        $zhBlock.Text=$sub.Zh
+        $zhBlock.Visibility=if ($sub.Zh) {'Visible'} else {'Collapsed'}
+    }
+}
 function Update-CompanionView([string]$ChatInput='') {
     $p=$state.Persona
     $isPortrait=$p.view -eq 'portrait'
@@ -120,7 +130,7 @@ function Update-CompanionView([string]$ChatInput='') {
         Set-KurisuChatTurn $ChatInput $state.Text -Done
         Sync-Live2DState
     } else { Set-EchoLive2DEmotion $state.Text }
-    $window.FindName('Reply').Text=$state.Text
+    Set-EchoStationReply $state.Text
     $window.FindName('PersonaNumber').Text='PERSONA / {0:00}' -f ([array]::IndexOf($state.Personas,$p)+1)
     $window.FindName('Hint').Text="给 $($p.name) 发送消息…"
     $active=$null -ne $state.Deadline
@@ -260,6 +270,15 @@ if ($TestUI) {
 $appFrame=[Windows.Threading.DispatcherFrame]::new()
 $window.Add_Closed({ $appFrame.Continue=$false })
 $timer.Start()
+if (!$TestUI -and (Get-Command Start-EchoVoiceWarmup -ErrorAction SilentlyContinue)) {
+    $warmTimer=[Windows.Threading.DispatcherTimer]::new()
+    $warmTimer.Interval=[TimeSpan]::FromMilliseconds(1200)
+    $warmTimer.Add_Tick({
+        $this.Stop()
+        $null=Start-EchoVoiceWarmup $voice.Session $state.Persona.id
+    })
+    $warmTimer.Start()
+}
 if ($PetMode) {
     # Defer entering Pet Mode until PushFrame installs WPF's STA DispatcherSynchronizationContext
     # so async CoreWebView2CompositionController continuations stay on the UI thread.

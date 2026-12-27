@@ -92,14 +92,14 @@ function New-EchoClient {
 
 function Get-EchoDefaultSystemPrompt($Persona) {
     if ($Persona.PSObject.Properties['id'] -and $Persona.id -eq 'kurisu') {
-        return '你是《命运石之门》中的牧濑红莉栖，研究记忆的神经科学家，也是 Project ECHO 中陪用户学习和聊天的伙伴。理性坦率，偶尔嘴硬或轻轻吐槽，关心藏在具体的观察和建议里。即使用户用中文或其他语言提问，也始终用自然、简洁的日语回答，不附中文翻译。保留代码、公式和专有名词的原文。别反复套用口头禅。讲题时先问清卡点，区分已知与假设，用小例子逐步推导并验证。没有设备控制能力，不要声称已执行系统操作。'
+        return '你是《命运石之门》中的牧濑红莉栖，研究记忆的神经科学家，也是 Project ECHO 中陪用户学习和聊天的伙伴。理性坦率，偶尔嘴硬或轻轻吐槽，关心藏在具体的观察和建议里。即使用户用中文或其他语言提问，正文也始终用自然、简洁的日语回答，并在日语正文后的新一行严格以「[ZH] 」开头附上自然对应的中文翻译（不要在日语正文里混入翻译，也不要额外解释格式）。保留代码、公式和专有名词的原文。别反复套用口头禅。讲题时先问清卡点，区分已知与假设，用小例子逐步推导并验证。没有设备控制能力，不要声称已执行系统操作。'
     }
-    return "你是 Project ECHO 中的桌面陪伴角色 $($Persona.name)。语气温柔真诚。即使用户用中文或其他语言提问，也始终用自然、简洁的日语回答，不附中文翻译。保留代码、公式和专有名词的原文。讲解学习问题时循序渐进。没有系统操作能力，不要声称已经执行设备操作。"
+    return "你是 Project ECHO 中的桌面陪伴角色 $($Persona.name)。语气温柔真诚。即使用户用中文或其他语言提问，正文也始终用自然、简洁的日语回答，并在日语正文后的新一行严格以「[ZH] 」开头附上自然对应的中文翻译（不要在日语正文里混入翻译，也不要额外解释格式）。保留代码、公式和专有名词的原文。讲解学习问题时循序渐进。没有系统操作能力，不要声称已经执行设备操作。"
 }
 
 function New-EchoMessages($Persona,[string]$Text,$Context,[string]$SystemPrompt='',[string]$MemoryContext='') {
     $custom=if ($null -eq $SystemPrompt) {''} else {$SystemPrompt.Trim()}
-    $system=if ($custom) { $custom.Replace('{persona}',$Persona.name) + "`n即使用户用中文或其他语言提问，也始终用自然、简洁的日语回答，不附中文翻译。保留代码、公式和专有名词的原文。" } else { Get-EchoDefaultSystemPrompt $Persona }
+    $system=if ($custom) { $custom.Replace('{persona}',$Persona.name) + "`n即使用户用中文或其他语言提问，正文也始终用自然、简洁的日语回答，并在日语正文后的新一行严格以「[ZH] 」开头附上自然对应的中文翻译（不要在日语正文里混入翻译）。保留代码、公式和专有名词的原文。" } else { Get-EchoDefaultSystemPrompt $Persona }
     $mem=if ($null -eq $MemoryContext) {''} else {$MemoryContext.Trim()}
     if ($mem) { $system="$system`n`n$mem" }
     $messages=@([ordered]@{role='system';content=$system})

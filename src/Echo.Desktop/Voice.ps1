@@ -128,6 +128,9 @@ function Sync-EchoVoicePersona([string]$PersonaId=$state.Persona.id) {
     $interrupted=Set-EchoVoicePersona $voice.Session $PersonaId
     if ($interrupted) { Sync-EchoVoiceActivity }
     Sync-EchoProviderControls
+    if (!$TestUI -and (Get-Command Start-EchoVoiceWarmup -ErrorAction SilentlyContinue)) {
+        $null=Start-EchoVoiceWarmup $voice.Session $PersonaId
+    }
 }
 
 function Speak-EchoReply([string]$Text,[switch]$Manual,[string]$Emotion='',[string]$PersonaId='') {
@@ -329,7 +332,8 @@ function Sync-EchoProviderControls {
         $pack=Resolve-EchoPersonaVoicePack -RootDir $cfg.PersonaVoiceDir -PersonaId $state.Persona.id
         if ($pack.OK) {
             $cached=$pack.CachedCounts[$spec.PersonaId]
-            $personaInfo+=" · 已就绪（预合成 $cached 条）"
+            $accel=if ($pack.Accelerator -eq 'gpu') { 'GPU 加速' } else { 'CPU' }
+            $personaInfo+=" · $accel · 预合成 $cached 条"
         } else {
             $personaInfo+=" · $($pack.Error)"
         }
@@ -388,6 +392,9 @@ foreach ($id in $voice.Providers.Keys) {
         Sync-EchoProviderControls
         Set-EchoVoiceFeedback ''
         Save-EchoVoiceSettings
+        if (!$TestUI -and $voice.Session.Config.Provider -eq 'persona_ja' -and (Get-Command Start-EchoVoiceWarmup -ErrorAction SilentlyContinue)) {
+            $null=Start-EchoVoiceWarmup $voice.Session $state.Persona.id
+        }
     })
 }
 (Get-DeskPart VoiceGsvPresetHayami).Add_Click({

@@ -135,7 +135,10 @@
    <TextBlock Name="PersonaNumber" Style="{StaticResource Mono}" Foreground="{StaticResource Amber}" FontSize="11"/>
   </StackPanel>
   <ScrollViewer Name="Dialogue" Margin="180,5,20,5" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-   <TextBlock Name="Reply" TextWrapping="Wrap" VerticalAlignment="Center" MinHeight="24" FontSize="15" LineHeight="21" TextBlock.Foreground="{StaticResource Ink}"/>
+   <StackPanel VerticalAlignment="Center">
+    <TextBlock Name="Reply" TextWrapping="Wrap" MinHeight="22" FontSize="15" LineHeight="20" TextBlock.Foreground="{StaticResource Ink}"/>
+    <TextBlock Name="ReplyZh" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,2,0,0" FontSize="11.5" LineHeight="15" Foreground="#6A5B49"/>
+   </StackPanel>
   </ScrollViewer>
   <Grid Grid.Row="1" Margin="{StaticResource Gutter}">
    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="99"/></Grid.ColumnDefinitions>

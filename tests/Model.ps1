@@ -226,6 +226,27 @@ try {
         Wait-Ui 40
     }
     Check-Model ($sawPartial -and $state.Text -eq '流式输出成功') 'sse incremental streaming'
+    # Bilingual SSE streaming hides partial [Z tag and renders Chinese subtitle below Japanese.
+    $mock.ChunkDelay=60
+    $mock.Chunks=@(
+        "data: {`"choices`":[{`"delta`":{`"content`":`"おはよう。`"}}]} `n`n",
+        "data: {`"choices`":[{`"delta`":{`"content`":`"\n[Z`"}}]} `n`n",
+        "data: {`"choices`":[{`"delta`":{`"content`":`"H] 早安。`"}}]} `n`n",
+        "data: [DONE]`n`n"
+    )
+    Submit-Message '测试双语流式'
+    $hidPartialTag=$false
+    for ($step=0;$step -lt 40;$step++) {
+        Receive-ModelReplies
+        $pTurn=$book.Items[$book.Index].Pending
+        if ($pTurn -and $pTurn.Partial.Contains('[Z') -and $pTurn.Place.BodyView.Text -eq 'おはよう。' -and $pTurn.Place.ZhView.Visibility -eq 'Collapsed') {
+            $hidPartialTag=$true
+        }
+        if (!$pTurn) { break }
+        Wait-Ui 35
+    }
+    $biTurn=$book.Items[$book.Index].Turns[$book.Items[$book.Index].Turns.Count - 1]
+    Check-Model ($hidPartialTag -and $biTurn.BodyView.Text -ceq 'おはよう。' -and $biTurn.ZhView.Text -ceq '早安。' -and $biTurn.ZhView.Visibility -eq 'Visible' -and $window.FindName('Reply').Text -ceq 'おはよう。' -and $window.FindName('ReplyZh').Text -ceq '早安。') 'bilingual sse streaming hides partial tag and renders zh subtitle'
     # Mid-stream cancel preserves partial output and does not pollute context.
     $mock.ChunkDelay=150
     $mock.Chunks=@(

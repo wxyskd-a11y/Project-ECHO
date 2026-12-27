@@ -108,7 +108,7 @@ function Initialize-EchoPetBubble {
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         Topmost="True" ShowInTaskbar="False" ResizeMode="NoResize"
-        Width="292" SizeToContent="Height" FontFamily="Microsoft YaHei UI"
+        Width="312" SizeToContent="Height" FontFamily="Microsoft YaHei UI"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal">
  <Border Name="PetBubbleCard" Margin="6,6,6,8" CornerRadius="12" Background="#EB1B1612" BorderBrush="#9C744A" BorderThickness="1" Padding="12,9">
   <Border.Effect><DropShadowEffect Color="#000000" BlurRadius="14" ShadowDepth="3" Opacity="0.55"/></Border.Effect>
@@ -126,7 +126,8 @@ function Initialize-EchoPetBubble {
      <Button Name="PetBubbleClose" Content="×" ToolTip="收起气泡" Foreground="#9B8976" Background="Transparent" BorderThickness="0" Padding="5,0" FontSize="14" Cursor="Hand"/>
     </StackPanel>
    </Grid>
-   <TextBlock Name="PetBubbleText" TextWrapping="Wrap" Foreground="#F9E9D4" FontSize="13.5" LineHeight="20" MaxHeight="120" Cursor="Hand" ToolTip="点击朗读或停止"/>
+   <TextBlock Name="PetBubbleText" TextWrapping="Wrap" Foreground="#F9E9D4" FontSize="13.5" LineHeight="20" MaxHeight="110" Cursor="Hand" ToolTip="点击朗读或停止"/>
+   <TextBlock Name="PetBubbleZh" Visibility="Collapsed" TextWrapping="Wrap" Foreground="#C8B197" FontSize="11.5" LineHeight="16.5" Margin="0,4,0,0" MaxHeight="88" Cursor="Hand" ToolTip="中文翻译 · 点击朗读日语"/>
    <Border Name="PetQuickChatRow" Visibility="Collapsed" Margin="0,8,0,0" Background="#FF14100D" BorderBrush="#644A34" BorderThickness="1" CornerRadius="8" Padding="6,4">
     <Grid>
      <Grid.ColumnDefinitions>
@@ -146,7 +147,7 @@ function Initialize-EchoPetBubble {
 '@
     $bw=[Windows.Markup.XamlReader]::Parse($xaml)
     $pet.BubbleWin=$bw
-    foreach ($n in 'PetBubbleCard','PetBubbleSpeaker','PetBubbleFocusPill','PetBubbleFocusText','PetBubbleStopVoice','PetBubbleChatToggle','PetBubbleClose','PetBubbleText','PetQuickChatRow','PetQuickHint','PetQuickInput','PetQuickSend') {
+    foreach ($n in 'PetBubbleCard','PetBubbleSpeaker','PetBubbleFocusPill','PetBubbleFocusText','PetBubbleStopVoice','PetBubbleChatToggle','PetBubbleClose','PetBubbleText','PetBubbleZh','PetQuickChatRow','PetQuickHint','PetQuickInput','PetQuickSend') {
         $pet.BubbleParts[$n]=$bw.FindName($n)
     }
     $pet.BubbleParts['PetBubbleStopVoice'].Add_Click({
@@ -162,13 +163,15 @@ function Initialize-EchoPetBubble {
         $pet.BubbleUntil=[datetime]::MinValue
         $pet.BubbleWin.Hide()
     })
-    $pet.BubbleParts['PetBubbleText'].Add_MouseLeftButtonUp({
+    $replayAction={
         $txt=$pet.BubbleParts['PetBubbleText'].Text
         if ($txt -and (Get-Command Invoke-EchoTurnSpeech -ErrorAction SilentlyContinue)) {
             Invoke-EchoTurnSpeech $txt $state.Persona.id
             Sync-EchoPetBubble
         }
-    })
+    }
+    $pet.BubbleParts['PetBubbleText'].Add_MouseLeftButtonUp($replayAction)
+    $pet.BubbleParts['PetBubbleZh'].Add_MouseLeftButtonUp($replayAction)
     $pet.BubbleParts['PetQuickInput'].Add_TextChanged({
         $pet.BubbleParts['PetQuickHint'].Visibility=if ($pet.BubbleParts['PetQuickInput'].Text) {'Collapsed'} else {'Visible'}
     })
@@ -221,7 +224,7 @@ function Toggle-EchoPetQuickChat {
 function Position-EchoPetBubble {
     if (!$pet.BubbleWin -or !$pet.BubbleWin.IsVisible) { return }
     $wa=Get-EchoPetWorkArea
-    $bw=if ($pet.BubbleWin.ActualWidth -gt 40) { $pet.BubbleWin.ActualWidth } else { 292.0 }
+    $bw=if ($pet.BubbleWin.ActualWidth -gt 40) { $pet.BubbleWin.ActualWidth } else { 312.0 }
     $bh=if ($pet.BubbleWin.ActualHeight -gt 30) { $pet.BubbleWin.ActualHeight } else { 96.0 }
     $pos=Resolve-EchoPetBubblePosition $pet.Bounds.Left $pet.Bounds.Top $pet.Bounds.Width $pet.Bounds.Height $bw $bh $wa
     if ($TestUI) {
@@ -257,11 +260,13 @@ function Show-EchoPetBubble([string]$Text='',[int]$HoldSeconds=7,[switch]$Force)
     if (!$pet.Active) { return }
     if (!$Force -and !$pet.Config.ShowBubble -and !$pet.QuickChatOpen) { return }
     Initialize-EchoPetBubble
-    if ($Text) {
-        $pet.LastBubbleText=$Text
-        $pet.BubbleParts['PetBubbleText'].Text=$Text
-    } elseif (!$pet.BubbleParts['PetBubbleText'].Text) {
-        $pet.BubbleParts['PetBubbleText'].Text=if ($state.Text) { $state.Text } else { $state.Persona.welcome }
+    $rawText=if ($Text) { $Text } elseif ($pet.LastBubbleText) { $pet.LastBubbleText } elseif ($state.Text) { $state.Text } else { $state.Persona.welcome }
+    $pet.LastBubbleText=$rawText
+    $sub=Resolve-EchoSubtitle $rawText
+    $pet.BubbleParts['PetBubbleText'].Text=$sub.Main
+    if ($pet.BubbleParts.ContainsKey('PetBubbleZh')) {
+        $pet.BubbleParts['PetBubbleZh'].Text=$sub.Zh
+        $pet.BubbleParts['PetBubbleZh'].Visibility=if ($sub.Zh) {'Visible'} else {'Collapsed'}
     }
     Sync-EchoPetBubble
     $pet.BubbleUntil=(Get-Date).AddSeconds($HoldSeconds)

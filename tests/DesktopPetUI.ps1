@@ -20,7 +20,7 @@ $voice.Session.Config.Provider='persona_ja'
 $voice.Session.Config.TtsEnabled=$true
 $voice.Session.Config.AutoSpeak=$true
 Invoke-EchoPetTap 'head'
-Check-PetUI ($pet.BubbleParts['PetBubbleText'].Text -eq $state.Text -and (Test-EchoVoiceSpeaking) -and $voice.Session.SpeakingPersonaId -eq 'claude') 'pet tap updates bubble and speaks claude voice'
+Check-PetUI ($pet.BubbleParts['PetBubbleText'].Text -eq $state.Text -and $pet.BubbleParts['PetBubbleZh'].Visibility -eq 'Visible' -and $pet.BubbleParts['PetBubbleZh'].Text.Length -gt 2 -and (Test-EchoVoiceSpeaking) -and $voice.Session.SpeakingPersonaId -eq 'claude') 'pet tap updates bilingual bubble and speaks claude voice'
 
 # Open quick-chat and switch persona directly from Desktop Pet mode!
 Toggle-EchoPetQuickChat -Open:$true
@@ -29,14 +29,15 @@ $beforePetCancels=$voice.Session.MockCancels
 $pet.BubbleParts['PetQuickInput'].Text='切换角色'
 Send-EchoPetQuickChat
 Check-PetUI ($state.Persona.id -eq 'kurisu' -and $pet.BubbleParts['PetBubbleSpeaker'].Text.Contains('牧濑红莉栖') -and
+    $pet.BubbleParts['PetBubbleZh'].Visibility -eq 'Visible' -and $pet.BubbleParts['PetBubbleZh'].Text.Contains('牧濑红莉栖') -and
     $pet.PortraitImg.Source -eq $portraits['kurisu'] -and $voice.Session.MockCancels -ge ($beforePetCancels + 1) -and
-    $voice.Session.SpeakingPersonaId -eq 'kurisu') 'quick chat persona switch updates portrait, bubble, and voice'
+    $voice.Session.SpeakingPersonaId -eq 'kurisu') 'quick chat persona switch updates portrait, bilingual bubble, and voice'
 
 # Resize and lock click-through state.
 Set-EchoPetSize 360 480
 Check-PetUI ($pet.Bounds.Width -eq 360 -and $pet.Bounds.Height -eq 480 -and $pet.PortraitWin.Width -eq 360) 'pet resize'
 Set-EchoPetLocked $true
-Check-PetUI ($pet.Config.Locked -and $pet.BubbleParts['PetBubbleText'].Text.Contains('穿透')) 'pet lock click-through'
+Check-PetUI ($pet.Config.Locked -and $pet.BubbleParts['PetBubbleText'].Text.Contains('穿透') -and $pet.BubbleParts['PetBubbleZh'].Visibility -eq 'Collapsed') 'pet lock click-through collapses zh subtitle'
 Set-EchoPetLocked $false
 Check-PetUI (!$pet.Config.Locked) 'pet unlock click-through'
 
@@ -49,6 +50,9 @@ Submit-Message '切换角色'
 Check-PetUI ($state.Persona.id -eq 'claude' -and $voice.Session.SpeakingPersonaId -eq 'claude') 'switch back to claude in pet mode'
 Submit-Message '返回电台'
 Check-PetUI (!$pet.Active -and !$pet.PortraitWin.IsVisible -and !$pet.BubbleWin.IsVisible) 'exit pet mode cleanly'
+# Verify Lounge assistant turn renders both Japanese main text and Chinese subtitle underneath.
+$lastTurn=$book.Items[$book.Index].Turns[$book.Items[$book.Index].Turns.Count - 1]
+Check-PetUI ($lastTurn.BodyView -and $lastTurn.ZhView -and $lastTurn.ZhView.Visibility -eq 'Visible' -and $lastTurn.ZhView.Text.Contains('Claude')) 'lounge renders bilingual japanese and chinese subtitle'
 Interrupt-EchoVoice
 $voice.Session.Config=New-EchoVoiceConfig
 Render-EchoVoiceShelf

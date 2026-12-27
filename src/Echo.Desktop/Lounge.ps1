@@ -119,16 +119,16 @@ function Set-Lounge([bool]$Open) {
 
 function Add-TurnView($Turn) {
     $line=[Windows.Controls.TextBlock]::new()
-    $line.Text=$Turn.Text
     $line.TextWrapping='Wrap'
     $line.Foreground=$lounge.Resources['Paper']
     $line.FontFamily=$lounge.Resources['Reading']
     $line.FontSize=19
     $line.LineHeight=32
-    $line.Margin=[Windows.Thickness]::new(0,0,15,22)
+    $line.Margin=[Windows.Thickness]::new(0)
     $line.ToolTip=$Turn.Author
     $Turn.BodyView=$line
     if ($Turn.Mine) {
+        $line.Text=$Turn.Text
         $bubble=[Windows.Controls.Border]::new()
         $bubble.Background=[Windows.Media.BrushConverter]::new().ConvertFromString('#382C22')
         $bubble.HorizontalAlignment='Right'
@@ -136,13 +136,14 @@ function Add-TurnView($Turn) {
         $bubble.Padding=[Windows.Thickness]::new(16,10,16,10)
         $bubble.Margin=[Windows.Thickness]::new(0,6,17,19)
         $bubble.MaxWidth=417
-        $line.Margin=[Windows.Thickness]::new(0)
         $line.FontFamily=$lounge.FontFamily
         $line.FontSize=15
         $line.LineHeight=23
         $bubble.Child=$line
         [void](Get-DeskPart Messages).Children.Add($bubble)
     }else{
+        $sub=Resolve-EchoSubtitle $Turn.Text
+        $line.Text=$sub.Main
         $header=[Windows.Controls.Grid]::new()
         $header.Margin=[Windows.Thickness]::new(0,0,15,7)
         $left=[Windows.Controls.StackPanel]::new()
@@ -195,13 +196,28 @@ function Add-TurnView($Turn) {
         [void]$actions.Children.Add($copy)
         [void]$actions.Children.Add($read)
         [void]$header.Children.Add($actions)
+        $bodyBox=[Windows.Controls.StackPanel]::new()
+        $bodyBox.Margin=[Windows.Thickness]::new(0,0,15,22)
+        [void]$bodyBox.Children.Add($line)
+        $zh=[Windows.Controls.TextBlock]::new()
+        $zh.Text=$sub.Zh
+        $zh.TextWrapping='Wrap'
+        $zh.Foreground=[Windows.Media.BrushConverter]::new().ConvertFromString('#BFA992')
+        $zh.FontFamily=$lounge.FontFamily
+        $zh.FontSize=13
+        $zh.LineHeight=20
+        $zh.Margin=[Windows.Thickness]::new(0,4,0,0)
+        $zh.Visibility=if ($sub.Zh) {'Visible'} else {'Collapsed'}
+        if ($Turn.PSObject.Properties['ZhView']) { $Turn.ZhView=$zh }
+        else { Add-Member -InputObject $Turn -NotePropertyName ZhView -NotePropertyValue $zh }
+        [void]$bodyBox.Children.Add($zh)
         [void](Get-DeskPart Messages).Children.Add($header)
-        [void](Get-DeskPart Messages).Children.Add($line)
+        [void](Get-DeskPart Messages).Children.Add($bodyBox)
     }
 }
 function Add-ConversationTurn([string]$Text,[bool]$Mine,[string]$Meta='') {
     $item=$book.Items[$book.Index]
-    $turn=[pscustomobject]@{Text=$Text; Mine=$Mine; Author=$(if ($Mine){'我'}else{$state.Persona.name}); PersonaId=$(if ($Mine){''}else{$state.Persona.id}); Meta=$Meta; BodyView=$null}
+    $turn=[pscustomobject]@{Text=$Text; Mine=$Mine; Author=$(if ($Mine){'我'}else{$state.Persona.name}); PersonaId=$(if ($Mine){''}else{$state.Persona.id}); Meta=$Meta; BodyView=$null; ZhView=$null}
     if (!$item.Turns.Count) { $item.Title=($Text -replace '\s+',' ').Trim() }
     [void]$item.Turns.Add($turn)
     (Get-DeskPart Welcome).Visibility='Collapsed'
@@ -218,7 +234,7 @@ function Select-Conversation([int]$Index) {
     foreach($turn in $item.Turns) { Add-TurnView $turn }
     if ($book.ContainsKey('Ready')) {
         $state.Text=if ($item.Turns.Count) {$item.Turns[$item.Turns.Count-1].Text} else {$state.Persona.welcome}
-        $window.FindName('Reply').Text=$state.Text
+        Set-EchoStationReply $state.Text
         $window.FindName('Dialogue').ScrollToTop()
         Sync-ModelStatus
         if (Get-Command Sync-CompanionPresence -ErrorAction SilentlyContinue) { Sync-CompanionPresence }

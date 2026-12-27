@@ -90,6 +90,8 @@ hidden
 ```
 '@
 Confirm-Voice ((Format-EchoSpeechText $markdown) -eq '标题 第一 code 链接') 'markdown and links'
+Confirm-Voice ((Format-EchoSpeechText "おはよう。今日も頑張ろうね。`n[ZH] 早安，今天也要一起加油哦。") -ceq 'おはよう。今日も頑張ろうね。') 'strip [ZH] subtitle before TTS'
+Confirm-Voice ((Format-EchoSpeechText "実験開始よ。`n【中文】实验开始哦。") -ceq '実験開始よ。') 'strip 【中文】 subtitle before TTS'
 Confirm-Voice (!(Format-EchoSpeechText 'https://example.org')) 'nothing to speak'
 Confirm-Voice ((Format-EchoSpeechText 'hello world' 8) -eq 'hello' -and (Format-EchoSpeechText ('字'*610)).Length -eq 600) 'natural and hard limits'
 $voices=@(
@@ -385,10 +387,17 @@ try {
     [IO.File]::WriteAllBytes($kurisuWav,$wave)
 
     $packInfo=Resolve-EchoPersonaVoicePack -RootDir $fakePack
-    Confirm-Voice ($packInfo.OK -and $packInfo.ReadyPersonas.Count -eq 2 -and $packInfo.CachedCounts['claude'] -eq 1 -and $packInfo.CachedCounts['kurisu'] -eq 1) 'resolve fake persona voice pack'
+    Confirm-Voice ($packInfo.OK -and $packInfo.Accelerator -eq 'cpu' -and $packInfo.ReadyPersonas.Count -eq 2 -and $packInfo.CachedCounts['claude'] -eq 1 -and $packInfo.CachedCounts['kurisu'] -eq 1) 'resolve fake persona voice pack'
+    # When gpu venv is present alongside cpu venv, prefer gpu automatically.
+    [void][IO.Directory]::CreateDirectory((Join-Path $fakePack 'gpu\Scripts'))
+    [IO.File]::WriteAllText((Join-Path $fakePack 'gpu\Scripts\python.exe'),'stub')
+    $gpuPackInfo=Resolve-EchoPersonaVoicePack -RootDir $fakePack
+    Confirm-Voice ($gpuPackInfo.OK -and $gpuPackInfo.Accelerator -eq 'gpu' -and $gpuPackInfo.PythonExe.EndsWith('gpu\Scripts\python.exe')) 'prefer gpu venv over cpu venv'
+    Remove-Item -LiteralPath (Join-Path $fakePack 'gpu') -Recurse -Force
     Confirm-Voice (!(Resolve-EchoPersonaVoicePack -RootDir (Join-Path $fakePack 'missing')).OK) 'missing voice pack'
     Confirm-Voice (!(Resolve-EchoPersonaVoicePack -RootDir $fakePack -PersonaId 'unknown').OK) 'unsupported persona in pack'
     Confirm-Voice ((Find-EchoPersonaCachedLine $fakePack 'claude' $claudeRaw (Format-EchoSpeechText $claudeRaw)) -eq $claudeWav) 'cached line matches raw full-width space'
+    Confirm-Voice ((Find-EchoPersonaCachedLine $fakePack 'claude' "$claudeRaw`n[ZH] 太棒啦！" (Format-EchoSpeechText "$claudeRaw`n[ZH] 太棒啦！")) -eq $claudeWav) 'cached line matches bilingual text with [ZH]'
     Confirm-Voice ((Find-EchoPersonaCachedLine $fakePack 'kurisu' $kurisuRaw (Format-EchoSpeechText $kurisuRaw)) -eq $kurisuWav) 'kurisu cached line matches raw full-width space'
     Confirm-Voice (!(Find-EchoPersonaCachedLine $fakePack '..\claude' $claudeRaw)) 'reject persona path traversal'
 
