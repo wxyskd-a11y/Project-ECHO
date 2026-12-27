@@ -176,12 +176,16 @@ export async function onRequestPost(context) {
         media_type: 'wav',
         streaming_mode: false
       }),
-      redirect: 'error'
+      redirect: 'manual'
     });
-  } catch {
+  } catch (err) {
+    console.log(JSON.stringify({ event: 'tts_upstream_error', error: String(err?.message || err).slice(0, 160) }));
     return jsonResponse({ error: '实时 GSV 后端当前离线或不可达。', code: 'GSV_OFFLINE' }, 502);
   }
 
+  if (upstreamResp.status >= 300 && upstreamResp.status < 400) {
+    return jsonResponse({ error: '上游语音地址发生重定向，已拒绝转发。', code: 'GSV_REDIRECT' }, 502);
+  }
   if (!upstreamResp.ok) {
     return jsonResponse({ error: `上游语音合成返回 HTTP ${upstreamResp.status}。`, code: 'GSV_ERROR' }, 502);
   }
