@@ -48,24 +48,23 @@ try {
             throw '未找到 cloudflared。请先安装：winget install Cloudflare.cloudflared'
         }
         Write-Host "  公网隧道: 正在启动 Cloudflare Quick Tunnel -> http://${BindHost}:${Port} ..." -ForegroundColor Yellow
-        $psi=[Diagnostics.ProcessStartInfo]::new()
-        $psi.FileName=$cf.Source
-        $psi.Arguments="tunnel --url http://${BindHost}:${Port} --no-autoupdate"
-        $psi.UseShellExecute=$false
-        $psi.RedirectStandardError=$true
-        $psi.RedirectStandardOutput=$true
-        $tunnelProc=[Diagnostics.Process]::Start($psi)
-        $deadline=(Get-Date).AddSeconds(20)
+        $cfLogDir=Join-Path $env:LOCALAPPDATA 'EchoDesktop\logs'
+        [void][IO.Directory]::CreateDirectory($cfLogDir)
+        $cfErrLog=Join-Path $cfLogDir 'web-tunnel.err.log'
+        $cfOutLog=Join-Path $cfLogDir 'web-tunnel.out.log'
+        foreach ($f in $cfErrLog,$cfOutLog) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue } }
+        $tunnelProc=Start-Process -FilePath $cf.Source -ArgumentList @('tunnel','--url',"http://${BindHost}:${Port}",'--no-autoupdate') -WindowStyle Hidden -RedirectStandardOutput $cfOutLog -RedirectStandardError $cfErrLog -PassThru
+        $deadline=(Get-Date).AddSeconds(25)
         $publicUrl=''
         while ((Get-Date) -lt $deadline -and !$tunnelProc.HasExited) {
-            $lineTask=$tunnelProc.StandardError.ReadLineAsync()
-            if ($lineTask.Wait(400)) {
-                $line=$lineTask.Result
-                if ($line -match 'https://[a-z0-9-]+\.trycloudflare\.com') {
+            if (Test-Path -LiteralPath $cfErrLog) {
+                $raw=Get-Content -LiteralPath $cfErrLog -Raw -ErrorAction SilentlyContinue
+                if ($raw -match 'https://[a-z0-9-]+\.trycloudflare\.com') {
                     $publicUrl=$Matches[0]
                     break
                 }
             }
+            Start-Sleep -Milliseconds 300
         }
         if ($publicUrl) {
             Write-Host ""
@@ -73,7 +72,7 @@ try {
             Write-Host "  >>> 可直接填入网页「语音设置 → 服务地址」，或设为 Cloudflare Pages 环境变量 ECHO_GSV_URL" -ForegroundColor Green
             Write-Host ""
         } else {
-            Write-Warning '未在 20 秒内解析到 trycloudflare.com 地址，请检查网络。'
+            Write-Warning '未在 25 秒内解析到 trycloudflare.com 地址，请检查网络。'
         }
     } else {
         Write-Host "  提示: 打开 https://project-echo-254.pages.dev → 语音设置 → 点击「本机双角色 GSV」即可连入。" -ForegroundColor Green
