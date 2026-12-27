@@ -1,0 +1,273 @@
+"""Lightweight local HTTP bridge for Project ECHO dual-persona Japanese TTS (Claude 1.15x / Kurisu 1.0x).
+
+Exposes GPT-SoVITS v2 (`POST /tts`), OpenAI TTS (`POST /v1/audio/speech`), and `GET /health`
+over localhost (127.0.0.1) with CORS + Private Network Access headers for https://project-echo-254.pages.dev,
+optional Bearer token auth, and per-IP rate limiting for safe Cloudflare Tunnel exposure.
+"""
+import argparse
+import hashlib
+import hmac
+import json
+import os
+import re
+import sys
+import threading
+import time
+from collections import defaultdict, deque
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+# Load sibling PersonaSpeech module (preserving stdout for HTTP logs by restoring fd 1 after import).
+_THIS_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(_THIS_DIR))
+_ORIG_STDOUT = os.dup(1)
+import PersonaSpeech as ps  # noqa: E402
+os.dup2(_ORIG_STDOUT, 1)
+os.close(_ORIG_STDOUT)
+
+_SYNTH_LOCK = threading.Lock()
+_RATE_LOCK = threading.Lock()
+_RATE_HITS = defaultdict(deque)
+
+_ALLOWED_ORIGINS = {
+    'https://project-echo-254.pages.dev',
+    'http://127.0.0.1:8080',
+    'http://localhost:8080',
+}
+_ORIGIN_RE = re.compile(
+    r'^https?://(127\.0\.0\.1|localhost)(:\d+)?$'
+    r'|^https://[a-z0-9-]+\.project-echo-254\.pages\.dev$'
+)
+_ZH_SPLIT_RE = re.compile(r'^(?P<main>.+?)\n+\s*(?:\[ZH\]|【中文】|中文[:：]).*$', re.S)
+_ZH_TAIL_RE = re.compile(r'^(?P<main>.+?)\n+\s*\[Z(?:H\]?)?\s*$', re.S)
+
+
+def _clean_text(raw: str) -> str:
+    if not isinstance(raw, str):
+        return ''
+    text = raw.replace('\r\n', '\n').replace('\r', '\n').strip()
+    m = _ZH_SPLIT_RE.match(text) or _ZH_TAIL_RE.match(text)
+    if m:
+        text = m.group('main')
+    text = re.sub(r'(?s)(~~~|```).*?(?:\1|$)', ' ', text)
+    text = re.sub(r'!?\[([^\]]*)\]\((?:[^()]|\([^()]*\))*\)', r'\1', text)
+    text = re.sub(r'https?://[^\s<>，。！？；、]+', ' ', text)
+    text = re.sub(r'[`*]+|__', '', text)
+    text = re.sub(r'\s+', ' ', text).strip()
+    return text[:600]
+
+
+def _resolve_persona(payload: dict) -> str:
+    for key in ('persona', 'voice', 'speaker'):
+        val = str(payload.get(key) or '').strip().lower()
+        if 'kurisu' in val or '红莉栖' in val or '紅莉栖' in val:
+            return 'kurisu'
+        if 'claude' in val or 'hayami' in val or '早见' in val:
+            return 'claude'
+    return 'claude'
+
+
+def _find_cached_wav(who: str, raw_text: str, clean_text: str) -> bytes | None:
+    lines_dir = ps.root / who / 'lines'
+    if not lines_dir.is_dir():
+        return None
+    seen = []
+    for cand in (raw_text.strip(), clean_text.strip()):
+        if cand and cand not in seen:
+            seen.append(cand)
+    for cand in seen:
+        h = hashlib.sha256(cand.encode('utf-8')).hexdigest()
+        p = lines_dir / f'v1-{h}.wav'
+        if p.is_file() and p.stat().st_size > 44:
+            return p.read_bytes()
+    return None
+
+
+def _allow_origin(origin: str, extra_origins: set[str]) -> bool:
+    if not origin:
+        return False
+    return origin in _ALLOWED_ORIGINS or origin in extra_origins or bool(_ORIGIN_RE.match(origin))
+
+
+def _check_rate(ip: str, per_minute: int) -> tuple[bool, int]:
+    if per_minute <= 0:
+        return True, 0
+    now = time.monotonic()
+    with _RATE_LOCK:
+        q = _RATE_HITS[ip]
+        while q and now - q[0] >= 60.0:
+            q.popleft()
+        if len(q) >= per_minute:
+            retry = max(1, int(60.0 - (now - q[0])))
+            return False, retry
+        q.append(now)
+    return True, 0
+
+
+def make_handler(token: str, extra_origins: set[str], rate_limit: int):
+    class EchoVoiceHandler(BaseHTTPRequestHandler):
+        protocol_version = 'HTTP/1.1'
+
+        def log_message(self, fmt, *args):
+            print(f'[EchoWebVoice] {self.address_string()} {fmt % args}', flush=True)
+
+        def _cors_headers(self):
+            origin = self.headers.get('Origin', '').strip()
+            headers = {}
+            if _allow_origin(origin, extra_origins):
+                headers['Access-Control-Allow-Origin'] = origin
+                headers['Vary'] = 'Origin'
+                headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
+                headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization'
+                if self.headers.get('Access-Control-Request-Private-Network', '').lower() == 'true':
+                    headers['Access-Control-Allow-Private-Network'] = 'true'
+            return headers
+
+        def _send_json(self, status: int, payload: dict, extra: dict | None = None):
+            body = json.dumps(payload, ensure_ascii=False).encode('utf-8')
+            self.send_response(status)
+            for k, v in self._cors_headers().items():
+                self.send_header(k, v)
+            if extra:
+                for k, v in extra.items():
+                    self.send_header(k, v)
+            self.send_header('Content-Type', 'application/json; charset=utf-8')
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _send_wav(self, data: bytes, persona: str, cached: bool):
+            self.send_response(200)
+            for k, v in self._cors_headers().items():
+                self.send_header(k, v)
+            self.send_header('Content-Type', 'audio/wav')
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('X-Echo-Persona', persona)
+            self.send_header('X-Echo-Cached', '1' if cached else '0')
+            self.send_header('Content-Length', str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def _check_auth(self) -> bool:
+            if not token:
+                return True
+            auth = self.headers.get('Authorization', '').strip()
+            expected = f'Bearer {token}'
+            return hmac.compare_digest(auth, expected)
+
+        def do_OPTIONS(self):
+            self.send_response(204)
+            for k, v in self._cors_headers().items():
+                self.send_header(k, v)
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+
+        def do_GET(self):
+            path = self.path.split('?', 1)[0].rstrip('/') or '/'
+            if path in ('/health', '/'):
+                self._send_json(200, {
+                    'ok': True,
+                    'provider': 'echo_persona_ja',
+                    'device': 'cuda' if ps.USE_CUDA else 'cpu',
+                    'half': bool(ps.USE_HALF),
+                    'personas': ['claude', 'kurisu'],
+                    'auth_required': bool(token),
+                })
+                return
+            self._send_json(404, {'error': 'not found'})
+
+        def do_POST(self):
+            path = self.path.split('?', 1)[0].rstrip('/')
+            if path not in ('/tts', '/v1/audio/speech', '/audio/speech'):
+                self._send_json(404, {'error': 'unsupported endpoint'})
+                return
+            if not self._check_auth():
+                self._send_json(401, {'error': 'invalid or missing bearer token'})
+                return
+            client_ip = (
+                self.headers.get('CF-Connecting-IP')
+                or self.headers.get('X-Forwarded-For', '').split(',')[0].strip()
+                or self.client_address[0]
+            )
+            ok, retry = _check_rate(client_ip, rate_limit)
+            if not ok:
+                self._send_json(429, {'error': 'rate limit exceeded'}, {'Retry-After': str(retry)})
+                return
+            try:
+                length = int(self.headers.get('Content-Length', '0'))
+            except ValueError:
+                length = 0
+            if length <= 0 or length > 32768:
+                self._send_json(400, {'error': 'invalid request body size'})
+                return
+            try:
+                payload = json.loads(self.rfile.read(length).decode('utf-8'))
+            except Exception:
+                self._send_json(400, {'error': 'invalid JSON'})
+                return
+            if not isinstance(payload, dict):
+                self._send_json(400, {'error': 'JSON object required'})
+                return
+
+            raw_text = str(payload.get('text') if 'text' in payload else payload.get('input') or '')
+            clean = _clean_text(raw_text)
+            if not clean:
+                self._send_json(400, {'error': 'empty text'})
+                return
+            who = _resolve_persona(payload)
+
+            cached = _find_cached_wav(who, raw_text, clean)
+            if cached is not None:
+                self._send_wav(cached, who, True)
+                return
+
+            t0 = time.perf_counter()
+            try:
+                with _SYNTH_LOCK:
+                    wav = ps.speak(who, clean)
+            except Exception as exc:
+                self._send_json(500, {'error': f'synthesis failed: {exc}'})
+                return
+            dt = time.perf_counter() - t0
+            print(f'[EchoWebVoice] synth {who} ({len(clean)}ch) in {dt:.2f}s', flush=True)
+            self._send_wav(wav, who, False)
+
+    return EchoVoiceHandler
+
+
+def main():
+    parser = argparse.ArgumentParser(description='Project ECHO dual-persona Japanese TTS HTTP bridge')
+    parser.add_argument('-a', '--host', default='127.0.0.1', choices=('127.0.0.1', 'localhost', '::1'))
+    parser.add_argument('-p', '--port', type=int, default=9880)
+    parser.add_argument('--token', default=os.environ.get('ECHO_WEB_VOICE_TOKEN', ''))
+    parser.add_argument('--rate-limit', type=int, default=20, help='Max requests per minute per IP (0 = unlimited)')
+    parser.add_argument('--allow-origin', action='append', default=[])
+    parser.add_argument('--warm', default='claude', choices=('none', 'claude', 'kurisu', 'all'))
+    args = parser.parse_args()
+
+    extra_origins = {o.strip() for o in args.allow_origin if o and o.strip()}
+    server = ThreadingHTTPServer((args.host, args.port), make_handler(args.token.strip(), extra_origins, args.rate_limit))
+
+    def _bg_warm():
+        targets = ('claude', 'kurisu') if args.warm == 'all' else (() if args.warm == 'none' else (args.warm,))
+        for who in targets:
+            try:
+                with _SYNTH_LOCK:
+                    ps.warm_voice(who)
+                print(f'[EchoWebVoice] warmed {who} on {"cuda" if ps.USE_CUDA else "cpu"}', flush=True)
+            except Exception as exc:
+                print(f'[EchoWebVoice] warm {who} failed: {exc}', file=sys.stderr, flush=True)
+
+    threading.Thread(target=_bg_warm, daemon=True).start()
+    print(f'[EchoWebVoice] listening on http://{args.host}:{args.port} (device={"cuda" if ps.USE_CUDA else "cpu"}, auth={bool(args.token.strip())})', flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+
+if __name__ == '__main__':
+    main()

@@ -227,7 +227,10 @@
                   <div class="model-drawer" id="voice-settings-panel" hidden>
                     <div class="model-drawer-head">
                       <strong>语音引擎</strong>
-                      <button type="button" class="preset-chip" id="web-gsv-preset-hayami">早见沙织（中日跨语）</button>
+                      <div class="byok-actions">
+                        <button type="button" class="preset-chip" id="web-gsv-preset-echo">本机双角色 GSV（127.0.0.1:9880）</button>
+                        <button type="button" class="preset-chip" id="web-gsv-preset-hayami">早见沙织（中日跨语）</button>
+                      </div>
                     </div>
                     <div class="byok-grid">
                       <label class="byok-field"><span>朗读方式</span><select id="web-gsv-engine"><option value="browser">浏览器朗读（Web Speech）</option><option value="gsv">GPT-SoVITS</option></select></label>
@@ -247,7 +250,7 @@
                       <button type="button" class="byok-btn is-ghost" id="web-gsv-clear">清空密钥</button>
                       <span class="byok-status" id="web-gsv-status" role="status"></span>
                     </div>
-                    <p class="byok-privacy">GSV 会把朗读内容发给所填服务。配置保存在本机，密钥仅存于当前标签页。从 pages.dev 访问 127.0.0.1 时，请在 GSV 服务端允许本站跨域（CORS），或使用已配置跨域的 HTTPS 反向代理。</p>
+                    <p class="byok-privacy">内置台词与轻语已自带 Claude（早见沙织 1.15×）/ 牧濑红莉栖原声音频。如需 AI 自由回复也用原声合成，可在电脑运行 <code>.\scripts\Start-EchoWebVoice.ps1</code>（加 <code>-Tunnel</code> 可生成公网 HTTPS 地址）后点上方「本机双角色 GSV」或填入隧道地址；密钥仅留当前标签页。</p>
                   </div>
 
                   <!-- Collapsible Model Settings Drawer (Free Workers AI / BYOK / Local) -->
@@ -659,6 +662,6 @@ powershell -NoProfile -STA -ExecutionPolicy Bypass -File tests\Run.ps1</code></p
     </footer>
   </div>
 
-  <script src="app.js?v=echo-ja-17"></script>
+  <script src="app.js?v=echo-ja-18"></script>
 </body>
 </html>

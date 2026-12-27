@@ -264,6 +264,78 @@ const { pathToFileURL } = require('node:url');
     assert.equal(part.main, 'おはよう。');
     assert.equal(part.zh, '');
     assert.equal(resolveSubtitle('已结束这次专注计时。').zh, '');
+
+    // Verify site/audio/manifest.json covers all built-in web lines and every MP3 exists on disk
+    const manifestPath = path.resolve(__dirname, '../site/audio/manifest.json');
+    assert.ok(fs.existsSync(manifestPath), 'site/audio/manifest.json present');
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    for (const [id, p] of Object.entries(PERSONAS)) {
+      const table = manifest[id] || {};
+      const expected = [];
+      for (const v of Object.values(p.lines)) {
+        if (typeof v === 'function') expected.push(v(25));
+        else expected.push(v);
+      }
+      for (const arr of Object.values(p.moodWhispers)) expected.push(...arr);
+      for (const arr of Object.values(p.tapWhispers)) expected.push(...arr);
+      for (const line of expected) {
+        const norm = line.replace(/\s+/g, ' ').trim();
+        const rel = table[norm];
+        assert.ok(rel && rel.endsWith('.mp3'), `missing static audio for ${id}: ${norm}`);
+        const mp3Path = path.resolve(__dirname, '../site', rel);
+        assert.ok(fs.existsSync(mp3Path) && fs.statSync(mp3Path).size > 1000, `missing mp3 file: ${rel}`);
+      }
+    }
+  }
+
+  // 9) Optional /api/tts Cloudflare Pages proxy tests
+  {
+    const ttsPath = path.resolve(__dirname, '../functions/api/tts.js');
+    const ttsMod = await import(pathToFileURL(ttsPath).href);
+    const getOff = await ttsMod.onRequestGet({ env: {} });
+    assert.equal((await getOff.json()).available, false);
+    const getOn = await ttsMod.onRequestGet({ env: { ECHO_GSV_URL: 'https://demo.trycloudflare.com' } });
+    assert.equal((await getOn.json()).available, true);
+
+    const badOrigin = await ttsMod.onRequestPost({
+      request: new Request('https://project-echo-254.pages.dev/api/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: 'https://evil.example' },
+        body: JSON.stringify({ text: 'おはよう。', persona: 'claude' })
+      }),
+      env: { ECHO_GSV_URL: 'https://demo.trycloudflare.com' }
+    });
+    assert.equal(badOrigin.status, 403);
+
+    const origFetch = globalThis.fetch;
+    let seenUrl = '', seenAuth = '', seenBody = null;
+    globalThis.fetch = async (url, init) => {
+      seenUrl = url;
+      seenAuth = init.headers.Authorization || '';
+      seenBody = JSON.parse(init.body);
+      return new Response(new Uint8Array([82, 73, 70, 70, 0, 0, 0, 0]), {
+        status: 200,
+        headers: { 'Content-Type': 'audio/wav' }
+      });
+    };
+    try {
+      const okRes = await ttsMod.onRequestPost({
+        request: new Request('https://project-echo-254.pages.dev/api/tts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Origin: 'https://project-echo-254.pages.dev', 'CF-Connecting-IP': '198.51.100.77' },
+          body: JSON.stringify({ text: '実験開始よ。', persona: 'kurisu' })
+        }),
+        env: { ECHO_GSV_URL: 'https://demo.trycloudflare.com', ECHO_GSV_TOKEN: 'secret-tok' },
+        waitUntil() {}
+      });
+      assert.equal(okRes.status, 200);
+      assert.equal(seenUrl, 'https://demo.trycloudflare.com/tts');
+      assert.equal(seenAuth, 'Bearer secret-tok');
+      assert.equal(seenBody.persona, 'kurisu');
+      assert.equal(okRes.headers.get('X-Echo-Persona'), 'kurisu');
+    } finally {
+      globalThis.fetch = origFetch;
+    }
   }
 
   console.log('Echo Web Chat Function & Rate Limit OK');

@@ -14,7 +14,7 @@ if (!(Test-Path -LiteralPath (Join-Path $GsvDir 'api_v2.py') -PathType Leaf)) {
     throw 'Set -GsvDir or ECHO_GSV_DIR to the folder containing api_v2.py.'
 }
 if (!$PythonExe) {
-    foreach ($relative in '..\venv\Scripts\python.exe','runtime\python.exe') {
+    foreach ($relative in '..\gpu\Scripts\python.exe','..\cpu\Scripts\python.exe','..\venv\Scripts\python.exe','runtime\python.exe') {
         $candidate=Join-Path $GsvDir $relative
         if (Test-Path -LiteralPath $candidate -PathType Leaf) { $PythonExe=$candidate; break }
     }
