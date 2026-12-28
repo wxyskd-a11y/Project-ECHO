@@ -536,7 +536,8 @@ for (const fps of [24, 60, 120]) {
   const frames = [];
   advance(.75, p => frames.push({...p}));
   const span = key => Math.max(...frames.map(x=>x[key])) - Math.min(...frames.map(x=>x[key]));
-  assert.ok(span('EchoWristR') > .7 && span('EchoUpperArmR') < .05);
+  assert.ok(span('EchoWristR') > .7 && span('EchoUpperArmR') < .012);
+  assert.ok(span('EchoElbowR') > .14 && span('EchoReachR') < .02, 'rotate forearm without stretching');
   advance(1.62);
   hanging(v);
   driver.play('offerL');

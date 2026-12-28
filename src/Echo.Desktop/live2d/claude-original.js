@@ -840,7 +840,7 @@
       const weight = clamp(sign * (body * 0.039 - roll * 0.014), -0.26, 0.26);
       const drift = (kurisu ? .42 : 1) * (0.025 * Math.sin(phase) + 0.016 * Math.sin(0.61 * time - sign));
       const lift = (rich ? .5 * open + .38 * offer + .1 * bow
-        + .7 * waveSh + .05 * waveSwing * Math.sin(waveOsc)
+        + .7 * waveSh + (kurisu ? .008 : .05) * waveSwing * Math.sin(waveOsc)
         + .92 * heartSh + .035 * heartPress + .08 * heartHold * breathePulse
         + .88 * praySh + .07 * prayHold * breathePulse
         + .76 * cheerSh + .14 * cheerPump
@@ -850,7 +850,7 @@
       const shoulder = joint('Clavicle', lift + idle * level * (0.12 * (breath - 0.5) + weight * 0.34 + drift),
         13.5, 0.90, dt, still, 0, prepose);
       const extension = (rich ? (kurisu ? .24 : .76) * open + (kurisu ? .23 : .48) * offer + (kurisu ? .13 : .17) * bow
-        + (kurisu ? .29 : .54) * waveUp + (kurisu ? .012 : .028) * waveSwing * Math.sin(waveOsc + .35)
+        + (kurisu ? .29 : .54) * waveUp + (kurisu ? .003 : .028) * waveSwing * Math.sin(waveOsc + .35)
         + (chest ? chest.upper : -.98) * heartUp + (chest ? .045 : .16) * heartArcIn + (chest ? .018 : .14) * heartArcOut + (chest ? .005 : .035) * heartHold * breathePulse
         + (chestPray ? chestPray.upper : kurisu && heartRig ? heartRig.upper * .68 : -.94) * prayUp + (kurisu ? .04 : .15) * prayArcIn + (kurisu ? .02 : .13) * prayArcOut + (kurisu ? .008 : .03) * prayHold * breathePulse
         + (kurisu ? .36 : .72) * cheerUp + (kurisu ? .05 : .12) * cheerPump
@@ -860,7 +860,7 @@
       const upper = joint('UpperArm', extension + idle * (0.14 * shoulder.x + level * (drift - weight * 0.1)),
         rich ? 15 : 11.2, 0.93, dt, still, 0, prepose);
       const flex = (rich ? (kurisu ? .62 : .53) * open + (kurisu ? .64 : .9) * offer - .1 * returning + (kurisu ? .18 : .08) * bow
-        + (kurisu ? .96 : .91) * waveEl + (kurisu ? .036 : .085) * waveSwing * Math.sin(waveOsc)
+        + (kurisu ? .89 : .91) * waveEl + (kurisu ? .104 : .085) * waveSwing * Math.sin(waveOsc)
         - (chest ? chest.flex : .98) * heartEl + (chest ? 0 : .1) * heartArcIn + (chest ? .012 : .035) * heartHold * breathePulse
         - (chestPray ? chestPray.flex : kurisu ? .74 : .94) * prayEl + (kurisu ? 0 : .1) * prayArcIn + (kurisu ? .012 : .03) * prayHold * breathePulse
         + (kurisu ? .92 : .84) * cheerEl + (kurisu ? .06 : .14) * cheerPump
@@ -875,7 +875,7 @@
       // Reduce outward reach while the elbow is still trailing.
       const reachScale = rich && !chestPose ? 1 - .55 * smooth(upper.x / .45) * (1 - smooth(elbow.x / .8)) : 1;
       const depth = joint('Reach', reachScale * (rich ? (kurisu ? .38 : .09) * open + .96 * offer + .14 * bow
-        + .12 * waveUp + .07 * waveLift + .06 * waveDrop + .04 * waveSwing * Math.cos(waveOsc)
+        + .12 * waveUp + .07 * waveLift + .06 * waveDrop + (kurisu ? .006 : .04) * waveSwing * Math.cos(waveOsc)
         + (chest ? chest.reach : .94) * heartRe + (chest ? .012 : .035) * heartPress + (chest ? .012 : .055) * heartHold * breathePulse
         + (chestPray ? chestPray.reach : kurisu ? .46 : .95) * prayRe + (kurisu ? .012 : .05) * prayHold * breathePulse
         + (kurisu ? .18 : .34) * cheerUp + (kurisu ? .04 : .08) * cheerPump
@@ -884,7 +884,7 @@
       const softWrist = isHeart || isPray || isGiggle;
       const wrist = joint('Wrist', (rich ? (kurisu ? .16 : .84) * open + (kurisu ? .27 : .92) * offer - (kurisu ? .12 : .22) * bow - .16 * returning
         + idle * (.035 * level * Math.sin(phase) - .065 * elbow.v)
-        + (kurisu ? -.14 : .42) * waveWr + (kurisu ? .55 : .54) * waveSwing * Math.sin(waveOsc - .85) - .28 * waveLift + .2 * waveDrop
+        + (kurisu ? -.14 : .42) * waveWr + (kurisu ? .435 : .54) * waveSwing * Math.sin(waveOsc - .85) - .28 * waveLift + .2 * waveDrop
         + (chest ? chest.wrist : -.2) * heartWr - .04 * heartPress + (chest ? .1 : .22) * heartArcIn - (chest ? .06 : .16) * heartArcOut - .045 * heartHold * breathePulse
         + (chestPray ? chestPray.wrist * .92 : kurisu ? -.48 : -.22) * prayWr + (kurisu ? .08 : .2) * prayArcIn - (kurisu ? .05 : .15) * prayArcOut - .04 * prayHold * breathePulse
         + (kurisu ? -.08 : .58) * cheerEl + (kurisu ? .16 : .24) * cheerPump
@@ -961,6 +961,33 @@
     };
   }
 
+  // The exported coat rounds the outside of a flexed elbow into a semicircle.
+  // Shape only its outer seam, keeping the inner fold and cuff attached.
+  function waveSleeve(core, side) {
+    const d = core.drawables, id = d.ids.indexOf('ArtMeshLayer' + side);
+    if (id < 0) return;
+    const uv = d.vertexUvs[id], edits = [];
+    // Kurisu atlas: elbow at v=.906, mirrored sleeves, 4096px texture.
+    for (let i = 0; i < uv.length; i += 2) {
+      const outer = smooth((side === 'R' ? uv[i] - .959 : .915 - uv[i]) / .03);
+      const distance = Math.abs(uv[i+1] - .906) * 4096;
+      if (!outer || distance >= 128) continue;
+      const tip = 28 * Math.max(0, 1 - distance / 47);
+      const taper = 15 * smooth(distance / 46) * smooth((128 - distance) / 72);
+      edits.push([i + 1, outer * (taper - tip) / core.canvasinfo.PixelsPerUnit, 0]);
+    }
+    let applied = false;
+    return weight => {
+      const v = d.vertexPositions[id];
+      if (applied) for (const edit of edits) v[edit[0]] = edit[2];
+      applied = weight > 0;
+      if (applied) for (const edit of edits) {
+        edit[2] = v[edit[0]];
+        v[edit[0]] += weight * edit[1];
+      }
+    };
+  }
+
   function bind(model, settings, state, clock = () => performance.now()) {
     const rig = model.internalModel;
     const put = (key, value) => rig.coreModel.setParameterValueById('Param' + key, value);
@@ -968,6 +995,21 @@
     const folded = !!settings.folded;
     const rich = !!settings.rich;
     const kurisu = rich && settings.persona === 'kurisu';
+    if (kurisu && !folded && rig.coreModel.getModel) {
+      const core = rig.coreModel.getModel();
+      const sleeves = ['R', 'L'].map(side => waveSleeve(core, side));
+      const blend = [0, 0];
+      // Restore Cubism's unmodified vertices before its next evaluation.
+      rig.waveSeam = draw => {
+        for (let i = 0; i < sleeves.length; i++) {
+          const waving = current === 'waveBoth' || (!i && current === 'wave');
+          // Fade out if a second gesture interrupts a raised arm.
+          if (draw) blend[i] = quiet ? 0 : clamp(blend[i] + (waving ? 1 : -1) * dt / .18, 0, 1);
+          const bend = draw && blend[i] ? rig.coreModel.getParameterValueById('ParamEchoElbow' + (i ? 'L' : 'R')) : 0;
+          sleeves[i]?.(smooth(blend[i]) * smooth((bend - .48) / .32));
+        }
+      };
+    }
     const heartRig = kurisu && !folded && solveChest(settings.heart);
     const arms = settings.arms && !folded ? ['R', 'L'].map(side => armChain(put, side, rich, kurisu, heartRig)) : [];
     const available = (rich ? richActions : actions).concat(
@@ -1467,5 +1509,5 @@
       renderer.resize(width, height);
     };
   }
-  root.EchoOriginal = { claudeReaction, kurisuReaction, solveChest, gestureSampling, japanesePhonemes, buildMouthTimeline, actions, armActions, foldedActions, richActions, richArmActions, emotions, bind };
+  root.EchoOriginal = { waveSleeve, claudeReaction, kurisuReaction, solveChest, gestureSampling, japanesePhonemes, buildMouthTimeline, actions, armActions, foldedActions, richActions, richArmActions, emotions, bind };
 })(globalThis);

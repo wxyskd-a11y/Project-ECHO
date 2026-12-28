@@ -196,6 +196,44 @@ module.exports = function checkSleeve(stage) {
     assert.ok(d.opacities[lining] < .001, 'underarm panel visible after return');
     assert.ok(contactFrames > 0, 'missing visible chest contact');
     assert.ok(min > .82 && max < 1.2, 'sleeve pinched or ballooned during heart');
+    stage.advance(1);
+    const sleeves = ['R','L'].map(side => {
+      const mesh = d.ids.indexOf('ArtMeshLayer' + side);
+      const v = d.vertexPositions[mesh], ix = d.indices[mesh];
+      const seam = globalThis.EchoOriginal.waveSleeve(model, side);
+      const area = (a, b, c) => (v[b]-v[a])*(v[c+1]-v[a+1]) - (v[b+1]-v[a+1])*(v[c]-v[a]);
+      return {side, check(weight) {
+        const original = v.slice(), areas = [];
+        for (let j=0; j<ix.length; j+=3) areas.push(area(ix[j]*2,ix[j+1]*2,ix[j+2]*2));
+        seam(weight);
+        let tip = 0;
+        for (let j=0; j<v.length; j+=2) {
+          assert.equal(v[j], original[j]);
+          tip = Math.max(tip, (original[j+1]-v[j+1])*PixelsPerUnit);
+        }
+        for (let j=0; j<ix.length; j+=3) {
+          const next = area(ix[j]*2,ix[j+1]*2,ix[j+2]*2);
+          assert.ok(next * areas[j/3] >= 0, 'folded triangle ' + side + ' ' + j);
+        }
+        seam(0);
+        assert.deepEqual(v, original);
+        return tip;
+      }};
+    });
+    for (const name of ['wave','waveBoth']) {
+      stage.driver.play(name);
+      const peaks = {R:0,L:0};
+      stage.advance(3.6, values => {
+        channels.forEach((key, j) => { if (key in values) p.values[j] = values[key]; });
+        model.update();
+        for (const {side, check} of sleeves) {
+          const x = Math.max(0, Math.min(1, (values['EchoElbow'+side]-.48)/.32));
+          if (x) peaks[side] = Math.max(peaks[side], check(x*x*(3-2*x)));
+        }
+      });
+      assert.ok(peaks.R > 15 && (name === 'wave' ? peaks.L === 0 : peaks.L > 15));
+    }
+    console.log('Kurisu wave elbow seam, triangle orientation and recovery OK');
   } finally {
     model.release();
     moc._release();

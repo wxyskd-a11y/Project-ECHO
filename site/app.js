@@ -583,7 +583,7 @@
     // Live2D iframe lifecycle & cross-frame controls
     if (iframe && window.location.protocol !== 'file:') {
       archFrame?.classList.add('is-live2d-loading');
-      iframe.src = `live2d/stage.html?persona=${activePersona}&v=echo-ja-24`;
+      iframe.src = `live2d/stage.html?persona=${activePersona}&v=echo-ja-25`;
 
       window.addEventListener('message', (event) => {
         const msg = event.data;

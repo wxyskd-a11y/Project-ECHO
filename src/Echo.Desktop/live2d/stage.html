@@ -27,7 +27,7 @@
 <script src="https://echo.vendor/pixi-live2d-display-cubism4.min.js"></script>
 <script src="claude-cubism.js"></script>
 <script src="claude-portrait.js"></script>
-<script src="claude-original.js?v=echo-ja-16"></script>
+<script src="claude-original.js?v=echo-ja-25"></script>
 </head>
 <body>
 <script>
@@ -460,7 +460,9 @@
   // each rig (including its native physics) advances exactly once per step.
   function stepRig(target, ms) {
     target.update(ms);
+    target.internalModel.waveSeam?.(false);
     target.internalModel.update(target.deltaTime, target.elapsedTime);
+    target.internalModel.waveSeam?.(true);
     target.deltaTime = 0;
   }
 
