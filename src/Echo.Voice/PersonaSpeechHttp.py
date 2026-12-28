@@ -1,4 +1,4 @@
-"""Lightweight local HTTP bridge for Project ECHO dual-persona Japanese TTS (Claude 1.15x / Kurisu 1.0x).
+"""Lightweight local HTTP bridge for Project ECHO dual-persona Japanese TTS (Claude 1.08x / Kurisu 1.0x).
 
 Exposes GPT-SoVITS v2 (`POST /tts`), OpenAI TTS (`POST /v1/audio/speech`), and `GET /health`
 over localhost (127.0.0.1) with CORS + Private Network Access headers for https://project-echo-254.pages.dev,

@@ -1367,7 +1367,7 @@
       try {
         const result = await fetchBlob(job.controller.signal);
         const blob = result.blob || result;
-        if (result.echoPersona) playbackRate = rate = result.echoPersona === 'claude' ? 1.15 : 1;
+        if (result.echoPersona) playbackRate = rate = result.echoPersona === 'claude' ? 1.08 : 1;
         if (playback !== job) return;
         // Do not hold the first audible sample behind the lip analysis.
         let levels = null;
@@ -1410,7 +1410,7 @@
     }
 
     async function speakStaticAudio(url, text, button, persona) {
-      const rate = persona === 'kurisu' ? 1.0 : 1.15;
+      const rate = persona === 'kurisu' ? 1.0 : 1.08;
       return playFetchedAudio(async (signal) => {
         const ready = await primed.get(url);
         if (ready) return ready;
@@ -1421,7 +1421,7 @@
     }
 
     async function speakCloudTts(text, button, persona) {
-      const rate = persona === 'kurisu' ? 1.0 : 1.15;
+      const rate = persona === 'kurisu' ? 1.0 : 1.08;
       gsv('status').textContent = '角色语音合成中…';
       return playFetchedAudio(async (signal) => {
         const resp = await fetch('/api/tts', {
@@ -1524,7 +1524,7 @@
         } else {
           voiceHint('未检测到浏览器日语女声（建议使用 Edge 浏览器，或在「语音设置」接入本机 GPT-SoVITS 角色音色）。');
         }
-        next.rate = activePersona === 'claude' ? 1.15 : 1.0;
+        next.rate = activePersona === 'claude' ? 1.08 : 1.0;
         next.pitch = activePersona === 'claude' ? 1.06 : 0.98;
       }
       utterance = next;

@@ -34,7 +34,7 @@ if ($DryRun) {
 }
 
 $accel=if ($pack.Accelerator -eq 'gpu') { 'GPU 加速 (CUDA)' } else { 'CPU' }
-Write-Host "Project ECHO 双角色日语语音服务（Claude 早见沙织 1.15x / 牧濑红莉栖 原速）" -ForegroundColor Cyan
+Write-Host "Project ECHO 双角色日语语音服务（Claude 早见沙织 1.08x / 牧濑红莉栖 原速）" -ForegroundColor Cyan
 Write-Host "  目录: $($pack.RootDir)"
 Write-Host "  引擎: $accel ($($pack.PythonExe))"
 Write-Host "  地址: http://${BindHost}:${Port}"

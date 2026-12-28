@@ -172,12 +172,12 @@ try {
     Check-VoiceUI ($uiCfg.Provider -eq 'persona_ja' -and (Get-DeskPart VoicePersonaPanel).IsVisible -and
         (Get-DeskPart VoiceFallbackSystem).IsVisible -and !(Get-DeskPart VoiceSelect).IsVisible -and
         !(Get-DeskPart VoiceGsvPanel).IsVisible -and (Get-DeskPart VoicePersonaInfo).Text.Contains('Claude') -and
-        (Get-DeskPart VoicePersonaInfo).Text.Contains('1.15')) 'persona_ja drawer layout'
+        (Get-DeskPart VoicePersonaInfo).Text.Contains('1.08')) 'persona_ja drawer layout'
     (Get-DeskPart VoiceTtsEnabled).IsChecked=$true
     (Get-DeskPart VoiceAutoSpeak).IsChecked=$true
     Press-Chat VoiceTestBtn
     Check-VoiceUI ((Test-EchoVoiceSpeaking) -and $voiceMock.SpeakingPersonaId -eq 'claude' -and
-        $voiceMock.MockPersonaRequests[-1].PersonaId -eq 'claude' -and $voiceMock.MockPersonaRequests[-1].Speed -eq 1.15 -and
+        $voiceMock.MockPersonaRequests[-1].PersonaId -eq 'claude' -and $voiceMock.MockPersonaRequests[-1].Speed -eq 1.08 -and
         $voiceMock.MockPersonaRequests[-1].Text -eq (Format-EchoSpeechText $state.Persona.welcome)) 'persona_ja audition uses active persona welcome'
     $beforeSwitchCancels=$voiceMock.MockCancels
     Press-Chat Change
@@ -191,7 +191,7 @@ try {
     Press-Chat Change
     Check-VoiceUI ($state.Persona.id -eq 'claude' -and $voiceMock.MockCancels -ge ($beforeReturnCancels + 1) -and
         $voiceMock.CurrentPersonaId -eq 'claude' -and $voiceMock.SpeakingPersonaId -eq 'claude' -and
-        $voiceMock.MockPersonaRequests[-1].PersonaId -eq 'claude' -and $voiceMock.MockPersonaRequests[-1].Speed -eq 1.15 -and
+        $voiceMock.MockPersonaRequests[-1].PersonaId -eq 'claude' -and $voiceMock.MockPersonaRequests[-1].Speed -eq 1.08 -and
         (Get-DeskPart VoicePersonaInfo).Text.Contains('Claude')) 'switch back to claude stops kurisu and restores voice'
     $kurisuReadBtn=(Get-DeskPart Messages).Children[$kurisuTurnIndex].Children[1].Children[1]
     $kurisuReadBtn.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))

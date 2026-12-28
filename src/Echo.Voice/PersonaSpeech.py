@@ -394,7 +394,7 @@ def desktop_audio(who, data):
             r = np.linspace(0, 1, n)
             x = np.r_[x[:i], x[i:i+n]*(1-r)+x[j:j+n]*r, x[j+n:]]
     raw = subprocess.run([str(runtime.FFMPEG_EXE), '-loglevel','error','-f','f32le',
-        '-ar',str(sr),'-ac','1','-i','pipe:0','-af','atempo=1.15','-f','s16le','pipe:1'],
+        '-ar',str(sr),'-ac','1','-i','pipe:0','-af','atempo=1.08','-f','s16le','pipe:1'],
         input=x.astype('<f4').tobytes(), stdout=subprocess.PIPE, check=True, timeout=30,
         creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0)).stdout
     buf = io.BytesIO()
@@ -402,7 +402,7 @@ def desktop_audio(who, data):
     return buf.getvalue()
 
 def prepare_desktop_line(path):
-    target = path.with_name('desktop115-' + path.name)
+    target = path.with_name('desktop108-' + path.name)
     if not target.exists() or target.stat().st_mtime_ns < path.stat().st_mtime_ns:
         tmp = target.with_suffix('.tmp')
         tmp.write_bytes(desktop_audio('claude',path.read_bytes()))
