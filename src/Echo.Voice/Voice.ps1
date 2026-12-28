@@ -396,6 +396,10 @@ function Find-EchoPersonaCachedLine([string]$RootDir,[string]$PersonaId,[string]
     foreach ($candidate in $candidates) {
         $hash=Get-EchoPersonaLineHash $candidate
         $path=Join-Path $linesDir "v1-$hash.wav"
+        if ($who -eq 'claude') {
+            $fast=Join-Path $linesDir "desktop115-v1-$hash.wav"
+            if ([IO.File]::Exists($fast) -and [IO.File]::GetLastWriteTimeUtc($fast) -ge [IO.File]::GetLastWriteTimeUtc($path) -and [IO.FileInfo]::new($fast).Length -gt 44) { return $fast }
+        }
         if ([IO.File]::Exists($path)) {
             try {
                 if ([IO.FileInfo]::new($path).Length -gt 44) { return $path }

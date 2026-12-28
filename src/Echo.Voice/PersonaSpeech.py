@@ -53,7 +53,11 @@ def _load_ref_pair(who,variant='default'):
             return str(wav),txt.read_text(encoding='utf-8-sig').strip()
     return str(ref/'reference.wav'),(ref/'reference.txt').read_text(encoding='utf-8-sig').strip()
 
-def _primary_ref(who):
+def _primary_ref(who,style='neutral'):
+    if who=='claude' and style=='comfort':
+        return (*_load_ref_pair(who,'warm'),[])
+    if who=='kurisu' and style=='care':
+        return (*_load_ref_pair(who),[])
     if who=='claude':
         wav,prompt=_load_ref_pair('claude','bright')
         warm_wav,_=_load_ref_pair('claude','warm')
@@ -145,37 +149,45 @@ _KURISU_CARE_KEYS=(
     '急ぐことは','ふう','コーヒー','お疲れ','無理','深呼吸','大丈夫','おやすみ',
 )
 
-def _select_voice_style(who,text):
-    # Emotion-adaptive prosody profiles calibrated by ear for natural human realism.
-    if who=='claude':
-        if any(k in text for k in _CLAUDE_COMFORT_KEYS):
-            return 'comfort',dict(
+_PROFILES={
+    ('claude','comfort'): dict(
                 speed_factor=0.97,temperature=0.86,top_p=0.88,top_k=14,
                 repetition_penalty=1.24,sample_steps=4,gap_sec=0.27,
-            )
-        if any(k in text for k in _CLAUDE_JOY_KEYS):
-            return 'joy',dict(
+            ),
+    ('claude','joy'): dict(
                 speed_factor=1.03,temperature=0.92,top_p=0.91,top_k=17,
                 repetition_penalty=1.22,sample_steps=4,gap_sec=0.21,
-            )
-        return 'neutral',dict(
+            ),
+    ('claude','neutral'): dict(
             speed_factor=1.00,temperature=0.89,top_p=0.90,top_k=15,
             repetition_penalty=1.24,sample_steps=4,gap_sec=0.24,
-        )
-    if any(k in text for k in _KURISU_SHY_KEYS):
-        return 'shy',dict(
+        ),
+    ('kurisu','shy'): dict(
             speed_factor=1.01,temperature=0.95,top_p=0.92,top_k=18,
-            repetition_penalty=1.20,sample_steps=8,gap_sec=0.24,
-        )
-    if any(k in text for k in _KURISU_CARE_KEYS):
-        return 'care',dict(
+            repetition_penalty=1.20,sample_steps=4,gap_sec=0.24,
+        ),
+    ('kurisu','care'): dict(
             speed_factor=0.97,temperature=0.91,top_p=0.91,top_k=15,
-            repetition_penalty=1.22,sample_steps=8,gap_sec=0.28,
-        )
-    return 'neutral',dict(
+            repetition_penalty=1.22,sample_steps=4,gap_sec=0.28,
+        ),
+    ('kurisu','neutral'): dict(
         speed_factor=1.00,temperature=0.91,top_p=0.90,top_k=15,
-        repetition_penalty=1.23,sample_steps=8,gap_sec=0.24,
-    )
+        repetition_penalty=1.23,sample_steps=4,gap_sec=0.24,
+    ),
+}
+
+def _select_voice_style(who,text):
+    if who=='claude':
+        if any(k in text for k in _CLAUDE_COMFORT_KEYS):
+            return 'comfort'
+        if any(k in text for k in _CLAUDE_JOY_KEYS):
+            return 'joy'
+        return 'neutral'
+    if any(k in text for k in _KURISU_SHY_KEYS):
+        return 'shy'
+    if any(k in text for k in _KURISU_CARE_KEYS):
+        return 'care'
+    return 'neutral'
 
 def _split_long_clause(sentence,limit=56):
     if len(sentence)<=limit:
@@ -292,57 +304,66 @@ def _join_chunks(chunks,sr,gap_sec):
             out.append(gap)
     return np.concatenate(out)
 
-def _synthesize_uncached(who,text):
-    ref_wav,prompt,aux_refs=_primary_ref(who)
+# Repeated greetings and common phrases are reusable across longer replies.
+# The cache is process-local and includes both identity and delivery style.
+@lru_cache(maxsize=48)
+def _render_clause(who,style,s):
+    ref_wav,prompt,aux_refs=_primary_ref(who,style)
     tts=load_voice(who)
+    cfg=_PROFILES[who,style]
+    base_seed=101+(int(hashlib.sha256(f'{who}:{style}:{s}'.encode('utf-8')).hexdigest()[:8],16)%9000)
+    best_arr=None
+    best_pen=1e9
+    for offset in (0,37):
+        params=dict(
+            text=s,
+            text_lang='all_ja',
+            ref_audio_path=ref_wav,
+            prompt_text=prompt,
+            prompt_lang='all_ja',
+            aux_ref_audio_paths=aux_refs,
+            text_split_method='cut0',
+            speed_factor=cfg['speed_factor'],
+            top_k=cfg['top_k'],
+            top_p=cfg['top_p'],
+            temperature=cfg['temperature'],
+            repetition_penalty=cfg['repetition_penalty'],
+            seed=base_seed+offset,
+            sample_steps=cfg['sample_steps'],
+            parallel_infer=False,
+            batch_size=1,
+        )
+        with torch.inference_mode():
+            frames=list(tts.run(params))
+        if not frames:
+            continue
+        sr=frames[0][0]
+        arr=np.concatenate([v for _,v in frames])
+        if arr.dtype==np.int16:
+            arr=arr.astype(np.float32)/32768.0
+        else:
+            arr=arr.astype(np.float32)
+        arr=_trim_silence(arr,sr)
+        ok,pen=_chunk_health_score(arr,sr,s)
+        if pen<best_pen:
+            best_pen=pen
+            best_arr=arr
+        if ok:
+            break
+    if best_arr is None or len(best_arr)==0:
+        raise ValueError('empty synthesis')
+    return sr,best_arr
+
+def _synthesize_uncached(who,text):
     spoken=_normalize_ja_readings(text)
-    style,cfg=_select_voice_style(who,spoken)
+    style=_select_voice_style(who,spoken)
+    cfg=_PROFILES[who,style]
     sentences=_split_sentences_natural(spoken)
     chunks=[]
     sr=32000
     for s in sentences:
-        base_seed=101+(int(hashlib.sha256(f'{who}:{style}:{s}'.encode('utf-8')).hexdigest()[:8],16)%9000)
-        best_arr=None
-        best_pen=1e9
-        for attempt,offset in enumerate((0,37,79)):
-            params=dict(
-                text=s,
-                text_lang='all_ja',
-                ref_audio_path=ref_wav,
-                prompt_text=prompt,
-                prompt_lang='all_ja',
-                aux_ref_audio_paths=aux_refs,
-                text_split_method='cut0',
-                speed_factor=cfg['speed_factor'],
-                top_k=cfg['top_k'],
-                top_p=cfg['top_p'],
-                temperature=cfg['temperature'],
-                repetition_penalty=cfg['repetition_penalty'],
-                seed=base_seed+offset,
-                sample_steps=cfg['sample_steps'],
-                parallel_infer=False,
-                batch_size=1,
-            )
-            with torch.inference_mode():
-                frames=list(tts.run(params))
-            if not frames:
-                continue
-            sr=frames[0][0]
-            arr=np.concatenate([v for _,v in frames])
-            if arr.dtype==np.int16:
-                arr=arr.astype(np.float32)/32768.0
-            else:
-                arr=arr.astype(np.float32)
-            arr=_trim_silence(arr,sr)
-            ok,pen=_chunk_health_score(arr,sr,s)
-            if pen<best_pen:
-                best_pen=pen
-                best_arr=arr
-            if ok:
-                break
-        if best_arr is None or len(best_arr)==0:
-            raise ValueError('empty synthesis')
-        chunks.append(best_arr)
+        sr,chunk=_render_clause(who,style,s)
+        chunks.append(chunk)
     out=_join_chunks(chunks,sr,cfg['gap_sec'])
     if not np.isfinite(out).all() or not np.any(out):
         raise ValueError('empty synthesis')
@@ -356,6 +377,36 @@ def _synthesize_uncached(who,text):
     return buf.getvalue()
 
 _warmed=set()
+
+def desktop_audio(who, data):
+    # Shared HTTP and source files stay at native speed. SoundPlayer needs
+    # the tempo baked into PCM, unlike HTMLAudioElement on the web.
+    if who != 'claude':
+        return data
+    import subprocess
+    x, sr = sf.read(io.BytesIO(data), dtype='float32')
+    n = sr // 100
+    quiet = np.max(abs(x[:len(x)//n*n].reshape(-1, n)), axis=1) < .009
+    edges = np.where(np.diff(np.r_[False, quiet, False].astype(int)))[0].reshape(-1, 2)
+    for a, b in edges[::-1]:
+        if b-a > 32:
+            i, j = (a+16)*n, (b-16)*n
+            r = np.linspace(0, 1, n)
+            x = np.r_[x[:i], x[i:i+n]*(1-r)+x[j:j+n]*r, x[j+n:]]
+    raw = subprocess.run([str(runtime.FFMPEG_EXE), '-loglevel','error','-f','f32le',
+        '-ar',str(sr),'-ac','1','-i','pipe:0','-af','atempo=1.15','-f','s16le','pipe:1'],
+        input=x.astype('<f4').tobytes(), stdout=subprocess.PIPE, check=True, timeout=30,
+        creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0)).stdout
+    buf = io.BytesIO()
+    sf.write(buf,np.frombuffer(raw,dtype='<i2'),sr,format='WAV',subtype='PCM_16')
+    return buf.getvalue()
+
+def prepare_desktop_line(path):
+    target = path.with_name('desktop115-' + path.name)
+    if not target.exists() or target.stat().st_mtime_ns < path.stat().st_mtime_ns:
+        tmp = target.with_suffix('.tmp')
+        tmp.write_bytes(desktop_audio('claude',path.read_bytes()))
+        tmp.replace(target)
 
 def warm_voice(who):
     load_voice(who)
@@ -396,7 +447,10 @@ def _collect_prepare_lines(lines_json=None):
 
 if __name__=='__main__':
     args=sys.argv[1:]
-    if args and args[0]=='--prepare':
+    if args == ['--desktop-cache']:
+        for path in (root/'claude'/'lines').glob('v1-*.wav'):
+            prepare_desktop_line(path)
+    elif args and args[0]=='--prepare':
         # Only shipped persona / built-in lines are cached. Never persist conversation text.
         lines_json=None
         force='--force' in args
@@ -410,11 +464,13 @@ if __name__=='__main__':
                 path=root/who/'lines'/('v1-'+hashlib.sha256(text.encode('utf-8')).hexdigest()+'.wav')
                 path.parent.mkdir(exist_ok=True)
                 if path.exists() and not force:
+                    if who=='claude': prepare_desktop_line(path)
                     skipped+=1
                     continue
                 tmp=path.with_suffix('.tmp')
                 tmp.write_bytes(_synthesize_uncached(who,text))
                 tmp.replace(path)
+                if who=='claude': prepare_desktop_line(path)
                 built+=1
                 print(f'built {who}: {text[:24]}',flush=True)
         print(f'prepare done: built={built} skipped={skipped}',flush=True)
@@ -433,7 +489,7 @@ if __name__=='__main__':
                     reply=b'OK'
                 else:
                     audio=speak(cmd,base64.b64decode(arg).decode('utf-8'))
-                    reply=base64.b64encode(audio)
+                    reply=base64.b64encode(desktop_audio(cmd,audio))
             except Exception as exc:
                 print(f'PersonaSpeech error: {exc}',file=sys.stderr,flush=True)
                 reply=b'ERROR'

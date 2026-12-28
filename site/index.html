@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="preload" href="audio/manifest.json?v=20" as="fetch" crossorigin>
   <title>Project ECHO · 回响计划 — Windows 桌面个人陪伴助手</title>
   <meta name="description" content="Project ECHO（回响计划）是一款从 Windows 桌面起步的个人陪伴助手。默认离线运行，内置暮色电台与信号站双视图、专注计时、今日计划表、可选模型流式对话与 Live2D 舞台。">
   <meta property="og:title" content="Project ECHO · 回响计划">
@@ -11,7 +12,7 @@
   <meta property="og:image" content="assets/desktop.png">
   <meta name="theme-color" content="#131210">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <link rel="stylesheet" href="styles.css?v=echo-ja-16">
+  <link rel="stylesheet" href="styles.css?v=echo-ja-20">
 </head>
 <body>
   <canvas id="dust-canvas" aria-hidden="true"></canvas>
@@ -77,7 +78,7 @@
               </div>
               <div class="fact-item">
                 <strong>默认完全离线</strong>
-                <span>聊天不落盘，默认关闭麦克风与朗读</span>
+                <span>聊天不落盘，轻点角色听日语，麦克风默认关闭</span>
               </div>
               <div class="fact-item">
                 <strong>模型与舞台可选</strong>
@@ -111,6 +112,7 @@
               <button type="button" data-persona="kurisu" aria-pressed="false">牧濑红莉栖</button>
             </div>
 
+            <button type="button" class="meta-action-btn" id="stage-voice" aria-pressed="true">角色朗读：开</button>
             <div class="mood-bar" role="group" aria-label="切换三档陪伴氛围">
               <span class="mood-label">陪伴氛围</span>
               <div class="mood-pills">
@@ -216,7 +218,7 @@
                         <button type="button" data-persona="kurisu" aria-pressed="false">牧濑红莉栖</button>
                       </div>
                       <button type="button" class="meta-action-btn" id="chat-clear-btn" title="清空当前网页会话">新对话</button>
-                      <button type="button" class="meta-action-btn" id="voice-tts-btn" aria-pressed="false">朗读：关</button>
+                      <button type="button" class="meta-action-btn" id="voice-tts-btn" aria-pressed="true">朗读：开</button>
                       <button type="button" class="meta-action-btn" id="voice-stop-btn" hidden>停止朗读</button>
                       <button type="button" class="meta-action-btn" id="voice-mic-btn" aria-pressed="false" title="默认关闭麦克风，开启后可使用按键说话">麦克风：关</button>
                       <button type="button" class="meta-action-btn" id="voice-settings-btn" aria-controls="voice-settings-panel" aria-expanded="false">语音设置 ▾</button>
@@ -662,6 +664,6 @@ powershell -NoProfile -STA -ExecutionPolicy Bypass -File tests\Run.ps1</code></p
     </footer>
   </div>
 
-  <script src="app.js?v=echo-ja-19"></script>
+  <script src="app.js?v=echo-ja-20"></script>
 </body>
 </html>

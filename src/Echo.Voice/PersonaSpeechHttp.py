@@ -147,6 +147,7 @@ def make_handler(token: str, extra_origins: set[str], rate_limit: int, allow_loc
                 self.send_header(k, v)
             self.send_header('Content-Type', 'audio/wav')
             self.send_header('Cache-Control', 'no-store')
+            self.send_header('Access-Control-Expose-Headers', 'X-Echo-Persona')
             self.send_header('X-Echo-Persona', persona)
             self.send_header('X-Echo-Cached', '1' if cached else '0')
             self.send_header('Content-Length', str(len(data)))

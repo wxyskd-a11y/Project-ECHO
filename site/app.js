@@ -562,6 +562,7 @@
       const list = companion().moodWhispers[activeMood];
       whisperIdx = (whisperIdx + 1) % list.length;
       showWhisper(list[whisperIdx]);
+      speakAutoWhisper?.(list[whisperIdx]);
     }
 
     if (archFrame) {
@@ -1102,14 +1103,17 @@
       }
     }
 
-    // Voice switches last only for this page. Only a PTT gesture can open the mic.
+    // Remember explicit muting. A fresh visit stays quiet until interaction.
+    const stageVoice = document.getElementById('stage-voice');
+    const mutedKey = 'echo_voice_muted';
     const ttsBtn = document.getElementById('voice-tts-btn');
     const micBtn = document.getElementById('voice-mic-btn');
     const stopBtn = document.getElementById('voice-stop-btn');
     const pttBtn = document.getElementById('voice-ptt-btn');
     const voiceStatus = document.getElementById('voice-status');
     const micTitle = pttBtn.title;
-    let ttsEnabled = false;
+    let ttsEnabled = true;
+    try { ttsEnabled = localStorage.getItem(mutedKey) !== '1'; } catch { /* Session only. */ }
     let micEnabled = false;
     let utterance = null;
     let readingBtn = null;
@@ -1137,9 +1141,21 @@
     let audioManifest = null;
     let cloudTtsAvailable = false;
 
-    fetch('audio/manifest.json', { cache: 'default' })
+    let voiceGeneration = 0;
+    const primed = new Map();
+    const manifestReady = fetch('audio/manifest.json?v=20', { cache: 'default' })
       .then((res) => (res.ok ? res.json() : null))
-      .then((data) => { if (data && typeof data === 'object') audioManifest = data; })
+      .then((data) => {
+        if (!data || typeof data !== 'object') return;
+        audioManifest = data;
+        if (!ttsEnabled || navigator.connection?.saveData) return;
+        for (const [who, p] of Object.entries(PERSONAS)) {
+          for (const line of [p.lines.welcome, p.lines.greeting, p.tapWhispers.pet[0]]) {
+            const url = findStaticAudioUrl(line, who);
+            if (url) primed.set(url, fetch(url).then(r => r.ok ? r.blob() : null).catch(() => null));
+          }
+        }
+      })
       .catch(() => {});
 
     fetch('/api/tts', { method: 'GET', cache: 'no-store' })
@@ -1158,7 +1174,7 @@
       const table = audioManifest[who];
       if (!table) return '';
       const norm = text.replace(/\s+/g, ' ').trim();
-      if (table[norm]) return table[norm];
+      if (table[norm]) return table[norm] + '?v=20';
       const planWrap = norm.match(/^已为你开启「.+?」专注（\d+ 分钟）。(.+)$/);
       if (planWrap && table[planWrap[1].trim()]) return table[planWrap[1].trim()];
       return '';
@@ -1310,13 +1326,13 @@
       };
     }
 
-    async function speechLevels(blob) {
+    async function speechLevels(blob, playbackRate) {
       // Match the desktop's 25 ms PCM windows. Decoding must never block
       // playback on browsers that can play but cannot decode the clip.
       try {
         const context = new OfflineAudioContext(1, 1, 32000);
         const audio = await context.decodeAudioData(await blob.arrayBuffer());
-        const width = Math.round(audio.sampleRate / 40);
+        const width = Math.round(audio.sampleRate * playbackRate / 40);
         const channels = Array.from({ length: audio.numberOfChannels }, (_, i) => audio.getChannelData(i));
         const levels = [];
         for (let i = 0; i < audio.length; i += width) {
@@ -1331,7 +1347,7 @@
       } catch { return null; }
     }
 
-    async function playFetchedAudio(fetchBlob, text, button, rate, onFallback) {
+    async function playFetchedAudio(fetchBlob, text, button, rate, onFallback, playbackRate = rate) {
       const job = { controller: new AbortController() };
       playback = job;
       live2dBridge.speechPending = true;
@@ -1349,15 +1365,28 @@
         }
       };
       try {
-        const blob = await fetchBlob(job.controller.signal);
+        const result = await fetchBlob(job.controller.signal);
+        const blob = result.blob || result;
+        if (result.echoPersona) playbackRate = rate = result.echoPersona === 'claude' ? 1.15 : 1;
         if (playback !== job) return;
-        const levels = await speechLevels(blob);
+        // Do not hold the first audible sample behind the lip analysis.
+        let levels = null;
+        speechLevels(blob, playbackRate).then(result => {
+          if (playback !== job || !result) return;
+          levels = result;
+          if (live2dBridge.mouthTrack && isTtsSpeaking) {
+            live2dBridge.mouthTrack.levels = levels;
+            live2dBridge.syncState();
+          }
+        });
         if (playback !== job) return;
         job.url = URL.createObjectURL(blob);
         const audio = job.audio = new Audio(job.url);
+        audio.preservesPitch = true;
+        audio.playbackRate = playbackRate;
         audio.onplaying = () => {
           if (playback !== job) return;
-          const startedMs = Date.now() - audio.currentTime * 1000;
+          const startedMs = Date.now() - audio.currentTime * 1000 / playbackRate;
           live2dBridge.mouthTrack = levels
             ? { text, levels, startedMs, rate: rate || 1 }
             : { text, startedMs, rate: rate || 1 };
@@ -1383,6 +1412,8 @@
     async function speakStaticAudio(url, text, button, persona) {
       const rate = persona === 'kurisu' ? 1.0 : 1.15;
       return playFetchedAudio(async (signal) => {
+        const ready = await primed.get(url);
+        if (ready) return ready;
         const resp = await fetch(url, { signal, cache: 'default' });
         if (!resp.ok) throw Object.assign(new Error(), { echoMsg: '加载角色原声音频失败。' });
         return resp.blob();
@@ -1418,8 +1449,11 @@
           signal, redirect: 'error', credentials: 'omit'
         });
         if (!response.ok) throw Object.assign(new Error(), { echoMsg: '合成失败，HTTP ' + response.status });
-        return response.blob();
-      }, text, button, cfg.speed || 1, onFallback);
+        // Only the ECHO bridge sends native-speed audio with this header.
+        const echoPersona = response.headers.get('X-Echo-Persona');
+        if (echoPersona && echoPersona !== persona) throw new Error('Voice identity mismatch');
+        return { blob: await response.blob(), echoPersona };
+      }, text, button, cfg.speed || 1, onFallback, 1);
     }
 
     function finishSpeech() {
@@ -1447,6 +1481,7 @@
     }
 
     function stopSpeech() {
+      voiceGeneration++;
       live2dBridge.afterSpeech = '';
       clearTimeout(live2dBridge.gestureTimer);
       finishSpeech();
@@ -1489,7 +1524,7 @@
         } else {
           voiceHint('未检测到浏览器日语女声（建议使用 Edge 浏览器，或在「语音设置」接入本机 GPT-SoVITS 角色音色）。');
         }
-        next.rate = activePersona === 'claude' ? 1.08 : 1.0;
+        next.rate = activePersona === 'claude' ? 1.15 : 1.0;
         next.pitch = activePersona === 'claude' ? 1.06 : 0.98;
       }
       utterance = next;
@@ -1530,12 +1565,15 @@
       }
     }
 
-    function speak(rawText, button, personaOverride) {
+    async function speak(rawText, button, personaOverride) {
       const text = speechMainText(rawText);
       if (!text) return;
       const persona = personaOverride || activePersona;
       stopSpeech();
       abortListening();
+      const generation = voiceGeneration;
+      if (!audioManifest) await manifestReady;
+      if (generation !== voiceGeneration) return;
       const staticUrl = findStaticAudioUrl(text, persona);
       if (staticUrl) return speakStaticAudio(staticUrl, text, button, persona);
       const isJa = /[ぁ-ゖァ-ヺ]/.test(text);
@@ -1555,7 +1593,7 @@
     }
 
     speakAutoWhisper = (rawText) => {
-      if (ttsEnabled && !recognition) speak(rawText, null, activePersona);
+      if (ttsEnabled && !recognition && activeMood !== 'silent' && !document.hidden) speak(rawText, null, activePersona);
     };
 
     function addReadButton(parent, text, autoRead, persona = activePersona) {
@@ -1619,7 +1657,12 @@
       }
     }
 
-    function setTts(enabled) {
+    function setTts(enabled, persist = true) {
+      if (persist) {
+        try { localStorage.setItem(mutedKey, enabled ? '0' : '1'); } catch { /* Session only. */ }
+      }
+      stageVoice.textContent = enabled ? '角色朗读：开' : '角色朗读：关';
+      stageVoice.setAttribute('aria-pressed', String(enabled));
       ttsEnabled = enabled;
       ttsBtn.textContent = enabled ? '朗读：开' : '朗读：关';
       ttsBtn.setAttribute('aria-pressed', String(enabled));
@@ -1635,6 +1678,11 @@
       voiceHint(enabled ? '按键说话时才会请求麦克风权限。浏览器可能使用在线识别服务。' : '已关闭麦克风。');
     }
 
+    setTts(ttsEnabled, false);
+    stageVoice.addEventListener('click', () => {
+      setTts(!ttsEnabled);
+      if (ttsEnabled) speak(companion().lines.welcome, null, activePersona);
+    });
     ttsBtn.addEventListener('click', () => setTts(!ttsEnabled));
     micBtn.addEventListener('click', () => setMic(!micEnabled));
     stopBtn.addEventListener('click', stopSpeech);
@@ -2178,7 +2226,10 @@
 
     function applyPersona(personaId, notify) {
       const next = personaId === 'kurisu' ? 'kurisu' : 'claude';
-      if (notify && next === activePersona) return;
+      if (notify && next === activePersona) {
+        speakAutoWhisper(companion().lines.welcome);
+        return;
+      }
       if (notify) {
         interruptVoice();
         resetStream();
@@ -2220,7 +2271,10 @@
       live2dBridge.syncPersona();
       live2dBridge.emotion = live2dBridge.mood === 'focus' ? 'focus' : 'smile';
       live2dBridge.syncState();
-      if (notify) showWhisper(profile.lines.greeting);
+      if (notify) {
+        showWhisper(profile.lines.greeting);
+        speakAutoWhisper(profile.lines.greeting);
+      }
       else {
         const wEl = document.getElementById('arch-whisper');
         if (wEl) renderWhisperContent(wEl, profile.moodWhispers[activeMood][0]);

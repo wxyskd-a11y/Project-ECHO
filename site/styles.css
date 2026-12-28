@@ -609,7 +609,8 @@ input:focus-visible {
   font-size: 14px;
 }
 
-.hero-stage .persona-switch + .mood-bar { margin-top: 10px; }
+#stage-voice { margin: 9px 0 0; padding: 5px 14px; }
+#stage-voice + .mood-bar { margin-top: 8px; }
 
 .mood-bar {
   margin-top: 16px;
