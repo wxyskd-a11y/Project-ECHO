@@ -107,7 +107,7 @@ try {
         $cfErrLog=Join-Path $cfLogDir 'web-tunnel.err.log'
         $cfOutLog=Join-Path $cfLogDir 'web-tunnel.out.log'
         foreach ($f in $cfErrLog,$cfOutLog) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue } }
-        $tunnelProc=Start-Process -FilePath $cf.Source -ArgumentList @('tunnel','--url',"http://${BindHost}:${Port}",'--no-autoupdate') -WindowStyle Hidden -RedirectStandardOutput $cfOutLog -RedirectStandardError $cfErrLog -PassThru
+        $tunnelProc=Start-Process -FilePath $cf.Source -ArgumentList @('tunnel','--url',"http://${BindHost}:${Port}",'--no-autoupdate','--protocol','http2') -WindowStyle Hidden -RedirectStandardOutput $cfOutLog -RedirectStandardError $cfErrLog -PassThru
         $deadline=(Get-Date).AddSeconds(25)
         while ((Get-Date) -lt $deadline -and !$tunnelProc.HasExited) {
             if (Test-Path -LiteralPath $cfErrLog) {
