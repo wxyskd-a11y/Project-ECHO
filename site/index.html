@@ -12,7 +12,7 @@
   <meta property="og:image" content="assets/desktop.png">
   <meta name="theme-color" content="#131210">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <link rel="stylesheet" href="styles.css?v=echo-ja-20">
+  <link rel="stylesheet" href="styles.css?v=echo-ja-22">
 </head>
 <body>
   <canvas id="dust-canvas" aria-hidden="true"></canvas>
@@ -112,7 +112,10 @@
               <button type="button" data-persona="kurisu" aria-pressed="false">牧濑红莉栖</button>
             </div>
 
-            <button type="button" class="meta-action-btn" id="stage-voice" aria-pressed="true">角色朗读：开</button>
+            <div class="stage-audio">
+              <button type="button" class="meta-action-btn" id="stage-sample" title="每次点击播放下一条">▶ 日语试听</button>
+              <button type="button" class="meta-action-btn" id="stage-voice" aria-pressed="true">角色朗读：开</button>
+            </div>
             <div class="mood-bar" role="group" aria-label="切换三档陪伴氛围">
               <span class="mood-label">陪伴氛围</span>
               <div class="mood-pills">
@@ -664,6 +667,6 @@ powershell -NoProfile -STA -ExecutionPolicy Bypass -File tests\Run.ps1</code></p
     </footer>
   </div>
 
-  <script src="app.js?v=echo-ja-21"></script>
+  <script src="app.js?v=echo-ja-22"></script>
 </body>
 </html>

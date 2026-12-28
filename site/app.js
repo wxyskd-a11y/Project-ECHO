@@ -1143,19 +1143,36 @@
 
     let voiceGeneration = 0;
     const primed = new Map();
-    const manifestReady = fetch('audio/manifest.json?v=20', { cache: 'default' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!data || typeof data !== 'object') return;
-        audioManifest = data;
-        if (!ttsEnabled || navigator.connection?.saveData) return;
-        for (const [who, p] of Object.entries(PERSONAS)) {
-          for (const line of [p.lines.welcome, p.lines.greeting, p.tapWhispers.pet[0]]) {
-            const url = findStaticAudioUrl(line, who);
-            if (url) primed.set(url, fetch(url).then(r => r.ok ? r.blob() : null).catch(() => null));
-          }
+    // These six clips can play even before the full library loads.
+    const sampleFiles = {
+      "claude": [
+        "audio/claude/1d2306b52378.mp3",
+        "audio/claude/9e60a87ef810.mp3",
+        "audio/claude/5a33b98758ab.mp3"
+      ],
+      "kurisu": [
+        "audio/kurisu/5a5875e6d153.mp3",
+        "audio/kurisu/584c9c860e42.mp3",
+        "audio/kurisu/016e57115a8d.mp3"
+      ]
+    };
+    const samples = new Map();
+    const sampleIndex = new Map();
+    for (const [who, files] of Object.entries(sampleFiles)) {
+      const p = PERSONAS[who];
+      const lines = [p.lines.welcome, p.lines.greeting, p.tapWhispers.pet[0]];
+      samples.set(who, lines);
+      lines.forEach((line, i) => {
+        const url = files[i] + '?v=22';
+        sampleIndex.set(who + ':' + line.replace(/\s+/g, ' ').trim(), url);
+        if (ttsEnabled && !navigator.connection?.saveData) {
+          primed.set(url, fetch(url).then(r => r.ok ? r.blob() : null).catch(() => null));
         }
-      })
+      });
+    }
+    const manifestReady = fetch('audio/manifest.json?v=20', { cache: 'default' })
+      .then(res => res.ok ? res.json() : null)
+      .then(data => { if (data && typeof data === 'object') audioManifest = data; })
       .catch(() => {});
 
     fetch('/api/tts', { method: 'GET', cache: 'no-store' })
@@ -1572,6 +1589,8 @@
       stopSpeech();
       abortListening();
       const generation = voiceGeneration;
+      const sample = sampleIndex.get(persona + ':' + text.replace(/\s+/g, ' ').trim());
+      if (sample) return speakStaticAudio(sample, text, button, persona);
       if (!audioManifest) await manifestReady;
       if (generation !== voiceGeneration) return;
       const staticUrl = findStaticAudioUrl(text, persona);
@@ -1679,6 +1698,14 @@
     }
 
     setTts(ttsEnabled, false);
+    const nextSample = new Map();
+    document.getElementById('stage-sample').addEventListener('click', () => {
+      const lines = samples.get(activePersona);
+      const i = nextSample.get(activePersona) || 0;
+      nextSample.set(activePersona, (i + 1) % lines.length);
+      showWhisper(lines[i]);
+      speak(lines[i], null, activePersona);
+    });
     stageVoice.addEventListener('click', () => {
       setTts(!ttsEnabled);
       if (ttsEnabled) speak(companion().lines.welcome, null, activePersona);

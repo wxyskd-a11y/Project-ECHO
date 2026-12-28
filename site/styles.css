@@ -609,8 +609,9 @@ input:focus-visible {
   font-size: 14px;
 }
 
-#stage-voice { margin: 9px 0 0; padding: 5px 14px; }
-#stage-voice + .mood-bar { margin-top: 8px; }
+.stage-audio { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.stage-audio .meta-action-btn { margin: 9px 0 0; padding: 5px 14px; }
+.stage-audio + .mood-bar { margin-top: 8px; }
 
 .mood-bar {
   margin-top: 16px;
