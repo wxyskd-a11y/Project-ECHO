@@ -360,7 +360,7 @@ try {
 } finally {
     if (Test-Path -LiteralPath $tmpPersonaCfg) { Remove-Item -LiteralPath $tmpPersonaCfg }
 }
-Confirm-Voice ((Get-EchoPersonaVoiceSpec 'claude').Speed -eq 1.08 -and (Get-EchoPersonaVoiceSpec 'kurisu').Speed -eq 1.0 -and $null -eq (Get-EchoPersonaVoiceSpec 'other')) 'persona voice specs'
+Confirm-Voice ((Get-EchoPersonaVoiceSpec 'claude').Speed -eq 0.95 -and (Get-EchoPersonaVoiceSpec 'kurisu').Speed -eq 1.0 -and $null -eq (Get-EchoPersonaVoiceSpec 'other')) 'persona voice specs'
 
 $fakePack=Join-Path ([IO.Path]::GetTempPath()) "echo-voice-ja-$([guid]::NewGuid())"
 try {
@@ -406,11 +406,11 @@ try {
         $localSession.PersonaVoiceDirOverride=$fakePack
         $rClaude=Start-EchoSpeech $localSession $claudeRaw -PersonaId 'claude'
         Confirm-Voice ($rClaude.OK -and $localSession.Synthesizing -and $localSession.MockPersonaRequests[-1].Cached -and
-            $localSession.MockPersonaRequests[-1].PersonaId -eq 'claude' -and $localSession.MockPersonaRequests[-1].Speed -eq 1.08) 'claude cached playback start'
+            $localSession.MockPersonaRequests[-1].PersonaId -eq 'claude' -and $localSession.MockPersonaRequests[-1].Speed -eq 0.95) 'claude cached playback start'
         Wait-EchoTestSpeech $localSession
         $mtClaude=Get-EchoMouthTrack $localSession
         Confirm-Voice ($localSession.Speaking -and $localSession.SpeakingPersonaId -eq 'claude' -and
-            $mtClaude -and $mtClaude.rate -eq 1.08 -and $mtClaude.levels[0] -eq 200) 'claude cached lip sync and speed'
+            $mtClaude -and $mtClaude.rate -eq 0.95 -and $mtClaude.levels[0] -eq 200) 'claude cached lip sync and speed'
 
         # Switching persona interrupts previous persona immediately and routes next utterance to kurisu.
         $switched=Set-EchoVoicePersona $localSession 'kurisu'

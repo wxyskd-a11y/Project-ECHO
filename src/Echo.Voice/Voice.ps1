@@ -362,7 +362,7 @@ public static class EchoSpeechEvents {
 
 function Get-EchoPersonaVoiceSpec([string]$PersonaId='') {
     switch ($PersonaId.Trim().ToLowerInvariant()) {
-        'claude' { return [pscustomobject]@{ PersonaId='claude'; DisplayName='Claude'; VoiceLabel='早见沙织声线 · 1.08×'; Speed=1.08 } }
+        'claude' { return [pscustomobject]@{ PersonaId='claude'; DisplayName='Claude'; VoiceLabel='早见沙织声线 · 0.95×'; Speed=0.95 } }
         'kurisu' { return [pscustomobject]@{ PersonaId='kurisu'; DisplayName='牧濑红莉栖'; VoiceLabel='原版声线 · 原速'; Speed=1.0 } }
         default { return $null }
     }
@@ -397,7 +397,7 @@ function Find-EchoPersonaCachedLine([string]$RootDir,[string]$PersonaId,[string]
         $hash=Get-EchoPersonaLineHash $candidate
         $path=Join-Path $linesDir "v1-$hash.wav"
         if ($who -eq 'claude') {
-            $fast=Join-Path $linesDir "desktop108-v1-$hash.wav"
+            $fast=Join-Path $linesDir "desktop095-v1-$hash.wav"
             if ([IO.File]::Exists($fast) -and [IO.File]::GetLastWriteTimeUtc($fast) -ge [IO.File]::GetLastWriteTimeUtc($path) -and [IO.FileInfo]::new($fast).Length -gt 44) { return $fast }
         }
         if ([IO.File]::Exists($path)) {
@@ -1415,7 +1415,7 @@ function Invoke-EchoVoiceCommand($Session,[string]$Message,[string]$LastReply=''
             $cfg.Provider='persona_ja'
             $cfg.TtsEnabled=$cfg.AutoSpeak=$changed=$true
             $action='provider_persona_ja'
-            $text='已切换到角色日语语音（Claude 1.08× / 红莉栖 原速），切换角色时会自动换音色。'
+            $text='已切换到角色日语语音（Claude 0.95× / 红莉栖 原速），切换角色时会自动换音色。'
             break
         }
         '^(?:切换|使用)(?:gsv|gpt-?sovits|早见沙织)(?:语音)?$' {
