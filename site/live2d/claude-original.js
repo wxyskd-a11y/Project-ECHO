@@ -1079,13 +1079,16 @@
       return chat.emotion;
     }
 
-    function play(name) {
-      if (swapReady || automatic(state()) || !available.includes(name)) return;
+    let manualGesture = false;
+    function play(name, manual = false) {
+      if (swapReady || state().reducedMotion || !available.includes(name)) return;
+      if (!manual && (manualGesture || automatic(state()))) return;
       if (name === 'pet') {
         affection = elapsed - lastPet <= 6.5 ? Math.min(3, affection + 1) : 1;
         lastPet = elapsed;
-      } else if (name === requested && elapsed - since < 0.7) return;
+      } else if (!manual && name === requested && elapsed - since < 0.7) return;
       if (chat) chat.playing = chat.pending = false;
+      manualGesture = manual;
       requested = name;
       since = elapsed;
     }
@@ -1127,18 +1130,19 @@
       else if (elapsed - lastPet >= 8) affection = Math.min(2, affection);
       const active = automatic(s);
       const short = actions.includes(requested) || (kurisu && requested === 'heart');
-      if (active || elapsed - since > (short ? 2.7 : 3.48)) requested = '';
+      if (s.reducedMotion || (active && !manualGesture) || elapsed - since > (short ? 2.7 : 3.48)) requested = '';
+      if (!requested) manualGesture = false;
       const emotion = rich && chatFace(s, active);
       if (emotion) s = { ...s, emotion };
       const reacting = chat?.playing && !!requested;
-      const action = active || requested || 'rest';
+      const action = requested || active || 'rest';
       if (action !== current) {
         current = action;
         since = elapsed;
       }
       const t = elapsed - since;
       const focus = action === 'focus';
-      const speak = action === 'speak';
+      const speak = active === 'speak';
       const redirect = action === 'think' || action === 'listen';
       const lively = rich && s.mode === 'active' && !focus;
       const level = follow('level', focus || s.mode === 'silent' ? 0.2 : lively ? 1.14 : 1, 7);

@@ -583,7 +583,7 @@
     // Live2D iframe lifecycle & cross-frame controls
     if (iframe && window.location.protocol !== 'file:') {
       archFrame?.classList.add('is-live2d-loading');
-      iframe.src = `live2d/stage.html?persona=${activePersona}&v=echo-ja-16`;
+      iframe.src = `live2d/stage.html?persona=${activePersona}&v=echo-ja-24`;
 
       window.addEventListener('message', (event) => {
         const msg = event.data;
@@ -674,7 +674,7 @@
     document.querySelectorAll('[data-action]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const action = btn.dataset.action;
-        live2dBridge.post({ type: 'play', action });
+        live2dBridge.post({ type: 'play', action, manual: true });
         const pool = companion().tapWhispers[action];
         if (pool && pool.length) {
           showWhisper(pool[0]);

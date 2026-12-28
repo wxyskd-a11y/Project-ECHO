@@ -961,3 +961,32 @@ for (const folded of [true,false]) {
   assert.ok(cr.values.Cheek > .7, 'Claude chatTurn triggers shy blush and gesture');
   console.log('Claude upgraded lips, 13-channel expressions and chat reactions OK');
 }
+if (process.argv.includes('--web')) {
+  const markup = require('node:fs').readFileSync(require('node:path').join(__dirname, '../site/index.html'), 'utf8');
+  const buttons = [...markup.matchAll(/data-action="([^"]+)"/g)].map(m => m[1]);
+  assert.ok(buttons.length >= 12);
+  for (const who of ['claude', 'kurisu']) {
+    const {driver, advance, set} = richStage(60, false, who);
+    for (const name of buttons) {
+      driver.play(name, true);
+      advance(.1);
+      set({speaking: true});
+      let peak = 0;
+      advance(.65, v => { peak = Math.max(peak, v.MouthOpenY); });
+      assert.equal(driver.action, name, who + ' ' + name);
+      assert.ok(peak > .02, who + ' mouth ' + name);
+    }
+    advance(4);
+    assert.equal(driver.action, 'speak');
+    set({thinking:true});
+    driver.play('wave', true);
+    driver.play('wink', true);
+    advance(.2);
+    assert.equal(driver.action, 'wink');
+    set({reducedMotion:true});
+    driver.play('wave', true);
+    advance(.2);
+    assert.equal(driver.action, 'rest');
+  }
+  console.log('Manual actions during speech, rapid clicks and reduced motion OK');
+}

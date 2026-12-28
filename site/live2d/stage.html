@@ -26,7 +26,7 @@
 <script src="vendor/live2dcubismcore.min.js"></script>
 <script src="vendor/pixi.min.js"></script>
 <script src="vendor/pixi-live2d-display-cubism4.min.js"></script>
-<script src="claude-original.js?v=echo-ja-16"></script>
+<script src="claude-original.js?v=echo-ja-24"></script>
 </head>
 <body>
 <script>
@@ -155,9 +155,9 @@
     }
   }
 
-  function play(name, tap) {
+  function play(name, tap, manual = tap) {
     if (!controller || !name) return;
-    controller.play(name);
+    controller.play(name, manual);
     if (tap || ['pet', 'happy', 'shy', 'welcome', 'wave', 'waveBoth', 'heart', 'pray', 'cheer', 'giggle', 'joy'].includes(name)) {
       spawnSparkles(name, name === 'pet' || name === 'wink' || name === 'tilt' || name === 'giggle' || name === 'peek');
     }
@@ -310,7 +310,7 @@
     }
   }
 
-  async function switchStance(stanceKey, playAfter, persona = requestedPersona) {
+  async function switchStance(stanceKey, playAfter, persona = requestedPersona, manual = false) {
     if (!app || !['claude', 'kurisu'].includes(persona) || !['folded', 'relaxed'].includes(stanceKey)) return;
     requestedPersona = persona;
     const request = ++loadId;
@@ -318,7 +318,7 @@
     clearTimeout(playAfterTimer);
     const samePersona = config.Persona === persona;
     if (samePersona && stanceKey === currentStance && model) {
-      if (playAfter) play(playAfter, true);
+      if (playAfter) play(playAfter, true, manual);
       postParent({ type: 'stance', persona, stance: currentStance, label: controller.actionLabel });
       return;
     }
@@ -426,10 +426,10 @@
       if (playAfter) {
         if (crossfade || single) {
           playAfterTimer = setTimeout(() => {
-            if (request === loadId) play(playAfter, true);
+            if (request === loadId) play(playAfter, true, manual);
           }, single ? 430 : 150);
         } else {
-          play(playAfter, true);
+          play(playAfter, true, manual);
         }
       }
       postParent({ type: samePersona ? 'stance' : 'persona', persona, stance: currentStance });
@@ -531,12 +531,16 @@
           switchStance(msg.stance, msg.playAfter);
         } else if (msg.type === 'play') {
           const armOnly = ['wave', 'waveBoth', 'heart', 'welcome', 'offerR', 'offerL'].includes(msg.action);
-          if (armOnly && (currentStance !== 'relaxed' || requestedPersona !== config.Persona)) {
+          if (msg.manual) {
+            // Supersede any pending stance load or delayed gesture on rapid clicks.
+            const needsArms = armOnly || ['pray', 'cheer', 'giggle', 'peek', 'sigh'].includes(msg.action);
+            switchStance(needsArms ? 'relaxed' : currentStance, msg.action, requestedPersona, true);
+          } else if (armOnly && (currentStance !== 'relaxed' || requestedPersona !== config.Persona)) {
             switchStance('relaxed', msg.action);
           } else if (msg.action === 'settle' && (currentStance !== 'folded' || requestedPersona !== config.Persona)) {
             switchStance('folded', 'settle');
           } else {
-            play(msg.action, true);
+            play(msg.action, true, false);
           }
         }
       });
