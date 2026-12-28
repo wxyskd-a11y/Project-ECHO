@@ -259,7 +259,16 @@ const { pathToFileURL } = require('node:url');
     const bi = resolveSubtitle('おはよう。\n[ZH] 早安。');
     assert.equal(bi.main, 'おはよう。');
     assert.equal(bi.zh, '早安。');
+    assert.equal(bi.emotion, '');
     assert.equal(speechMainText('おはよう。\n[ZH] 早安。'), 'おはよう。');
+    const emoBi = resolveSubtitle('[EMO:comfort]\nこんばんは。ゆっくり休んでね。\n[ZH] 晚上好，好好休息吧。');
+    assert.equal(emoBi.emotion, 'comfort');
+    assert.equal(emoBi.main, 'こんばんは。ゆっくり休んでね。');
+    assert.equal(emoBi.zh, '晚上好，好好休息吧。');
+    assert.equal(speechMainText('[EMO:shy]\nな、何よ！\n[ZH] 干、干嘛啦！'), 'な、何よ！');
+    const emoPartial = resolveSubtitle('[EMO:comf');
+    assert.equal(emoPartial.main, '');
+    assert.equal(emoPartial.emotion, '');
     const part = resolveSubtitle('おはよう。\n[Z');
     assert.equal(part.main, 'おはよう。');
     assert.equal(part.zh, '');
@@ -311,19 +320,35 @@ const { pathToFileURL } = require('node:url');
     let seenUrl = '', seenAuth = '', seenBody = null;
     globalThis.fetch = async (url, init) => {
       seenUrl = url;
+      if (url.endsWith('/health')) {
+        return new Response(JSON.stringify({ ok: true, device: 'cuda' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        });
+      }
       seenAuth = init.headers.Authorization || '';
       seenBody = JSON.parse(init.body);
       return new Response(new Uint8Array([82, 73, 70, 70, 0, 0, 0, 0]), {
         status: 200,
-        headers: { 'Content-Type': 'audio/wav' }
+        headers: { 'Content-Type': 'audio/wav', 'X-Echo-Tempo': 'native', 'X-Echo-Emotion': 'shy' }
       });
     };
     try {
+      const probeOn = await ttsMod.onRequestGet({
+        request: new Request('https://project-echo-254.pages.dev/api/tts?probe=1'),
+        env: { ECHO_GSV_URL: 'https://demo.trycloudflare.com' },
+        waitUntil() {}
+      });
+      const probeOnJson = await probeOn.json();
+      assert.equal(probeOnJson.online, true);
+      assert.equal(probeOnJson.available, true);
+      assert.equal(probeOnJson.device, 'cuda');
+
       const okRes = await ttsMod.onRequestPost({
         request: new Request('https://project-echo-254.pages.dev/api/tts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Origin: 'https://project-echo-254.pages.dev', 'CF-Connecting-IP': '198.51.100.77' },
-          body: JSON.stringify({ text: '実験開始よ。', persona: 'kurisu' })
+          body: JSON.stringify({ text: '実験開始よ。', persona: 'kurisu', emotion: 'shy' })
         }),
         env: { ECHO_GSV_URL: 'https://demo.trycloudflare.com', ECHO_GSV_TOKEN: 'secret-tok' },
         waitUntil() {}
@@ -332,7 +357,22 @@ const { pathToFileURL } = require('node:url');
       assert.equal(seenUrl, 'https://demo.trycloudflare.com/tts');
       assert.equal(seenAuth, 'Bearer secret-tok');
       assert.equal(seenBody.persona, 'kurisu');
+      assert.equal(seenBody.emotion, 'shy');
       assert.equal(okRes.headers.get('X-Echo-Persona'), 'kurisu');
+      assert.equal(okRes.headers.get('X-Echo-Tempo'), 'native');
+      assert.equal(okRes.headers.get('X-Echo-Emotion'), 'shy');
+
+      // Offline upstream probe returns available=false instead of misleading available=true
+      globalThis.fetch = async () => { throw new Error('ECONNREFUSED'); };
+      const probeOff = await ttsMod.onRequestGet({
+        request: new Request('https://project-echo-254.pages.dev/api/tts?probe=1'),
+        env: { ECHO_GSV_URL: 'https://offline-demo.trycloudflare.com' },
+        waitUntil() {}
+      });
+      const probeOffJson = await probeOff.json();
+      assert.equal(probeOffJson.configured, true);
+      assert.equal(probeOffJson.online, false);
+      assert.equal(probeOffJson.available, false);
     } finally {
       globalThis.fetch = origFetch;
     }

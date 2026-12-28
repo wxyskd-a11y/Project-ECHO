@@ -17,11 +17,15 @@ Confirm-Sub ($s2.Main -ceq '少し休もうか。' -and $s2.Zh -ceq '要不要�
 $s3=Resolve-EchoSubtitle "ノートを見せて。`n中文：把笔记给我看看。"
 Confirm-Sub ($s3.Main -ceq 'ノートを見せて。' -and $s3.Zh -ceq '把笔记给我看看。') 'explicit 中文： tag'
 
-# 2. Partial streaming tag at tail should never flash raw "[Z" or "[ZH"
+# 2. Partial streaming tag at tail should never flash raw "[Z" or "[ZH", and leading [EMO:...] parses cleanly
 $sPart1=Resolve-EchoSubtitle "おはよう。`n[Z"
 Confirm-Sub ($sPart1.Main -ceq 'おはよう。' -and $sPart1.Zh -ceq '') 'streaming partial [Z hidden'
 $sPart2=Resolve-EchoSubtitle "おはよう。`n[ZH"
 Confirm-Sub ($sPart2.Main -ceq 'おはよう。' -and $sPart2.Zh -ceq '') 'streaming partial [ZH hidden'
+$sEmo=Split-EchoBilingualText "[EMO:comfort]`nゆっくり休んでね。`n[ZH] 好好休息吧。"
+Confirm-Sub ($sEmo.Emotion -ceq 'comfort' -and $sEmo.Main -ceq 'ゆっくり休んでね。' -and $sEmo.Zh -ceq '好好休息吧。') 'leading [EMO:...] parsed and stripped'
+$sEmoPart=Split-EchoBilingualText "[EMO:comf"
+Confirm-Sub ($sEmoPart.Main -ceq '' -and $sEmoPart.Emotion -ceq '') 'streaming partial [EMO hidden'
 
 # 3. Pure Chinese system text produces no duplicate Chinese subtitle
 $sZh=Resolve-EchoSubtitle '已锁定鼠标穿透，可在右下角系统托盘双击解除。'

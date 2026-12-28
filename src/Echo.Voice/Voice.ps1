@@ -233,7 +233,9 @@ function Write-EchoVoiceConfig([string]$Path="$env:LOCALAPPDATA\EchoDesktop\voic
 
 function Format-EchoSpeechText([string]$Text,[int]$MaxLength=600) {
     if (!$Text -or $MaxLength -le 0) { return '' }
-    $clean=$Text.Replace("`r`n","`n").Replace("`r","`n")
+    $clean=$Text.Replace("`r`n","`n").Replace("`r","`n").Trim()
+    # Strip optional leading emotion tag "[EMO:xxx]" so TTS never reads it aloud.
+    $clean=$clean -replace '(?si)^\[EMO\s*:\s*[a-z]+\]\s*',''
     # Strip trailing bilingual Chinese translation block so Japanese TTS only reads the main text.
     if ($clean -match '(?s)^(?<main>.+?)\n+\s*(?:\[ZH\]|【中文】|中文[:：]).*$') {
         $clean=$Matches['main']

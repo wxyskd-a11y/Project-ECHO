@@ -54,15 +54,14 @@ def _load_ref_pair(who,variant='default'):
     return str(ref/'reference.wav'),(ref/'reference.txt').read_text(encoding='utf-8-sig').strip()
 
 def _primary_ref(who,style='neutral'):
-    if who=='claude' and style=='comfort':
-        return (*_load_ref_pair(who,'warm'),[])
-    if who=='kurisu' and style=='care':
-        return (*_load_ref_pair(who),[])
     if who=='claude':
+        # Fuse crisp conversational rhythm (ref_bright) with velvety warm timbre (ref_warm)
+        # across all Claude styles so comfort lines stay intimate without dropped clauses or gasps.
         wav,prompt=_load_ref_pair('claude','bright')
         warm_wav,_=_load_ref_pair('claude','warm')
         aux=[warm_wav] if warm_wav!=wav and Path(warm_wav).is_file() else []
         return wav,prompt,aux
+    # Kurisu uses ref_tight (1.0s dead gap compressed to 0.25s natural breath) across all styles.
     wav,prompt=_load_ref_pair('kurisu','tight')
     return wav,prompt,[]
 
@@ -124,6 +123,7 @@ _JA_READINGS=(
 )
 
 def _normalize_ja_readings(text):
+    text=re.sub(r'(?si)^\[EMO\s*:\s*[a-z]+\]\s*','',text.strip())
     for src,dst in _JA_READINGS:
         text=text.replace(src,dst)
     # Collapse full-width spaces so GPT-SoVITS does not insert robotic gaps.
@@ -151,32 +151,48 @@ _KURISU_CARE_KEYS=(
 
 _PROFILES={
     ('claude','comfort'): dict(
-                speed_factor=0.97,temperature=0.86,top_p=0.88,top_k=14,
-                repetition_penalty=1.24,sample_steps=4,gap_sec=0.27,
-            ),
+        speed_factor=0.96,temperature=0.86,top_p=0.88,top_k=14,
+        repetition_penalty=1.24,sample_steps=4,gap_sec=0.27,
+    ),
     ('claude','joy'): dict(
-                speed_factor=1.03,temperature=0.92,top_p=0.91,top_k=17,
-                repetition_penalty=1.22,sample_steps=4,gap_sec=0.21,
-            ),
+        speed_factor=1.03,temperature=0.92,top_p=0.91,top_k=17,
+        repetition_penalty=1.22,sample_steps=4,gap_sec=0.21,
+    ),
     ('claude','neutral'): dict(
-            speed_factor=1.00,temperature=0.89,top_p=0.90,top_k=15,
-            repetition_penalty=1.24,sample_steps=4,gap_sec=0.24,
-        ),
+        speed_factor=1.00,temperature=0.89,top_p=0.90,top_k=15,
+        repetition_penalty=1.24,sample_steps=4,gap_sec=0.24,
+    ),
     ('kurisu','shy'): dict(
-            speed_factor=1.01,temperature=0.95,top_p=0.92,top_k=18,
-            repetition_penalty=1.20,sample_steps=4,gap_sec=0.24,
-        ),
+        speed_factor=1.01,temperature=0.95,top_p=0.92,top_k=18,
+        repetition_penalty=1.20,sample_steps=8,gap_sec=0.24,
+    ),
     ('kurisu','care'): dict(
-            speed_factor=0.97,temperature=0.91,top_p=0.91,top_k=15,
-            repetition_penalty=1.22,sample_steps=4,gap_sec=0.28,
-        ),
+        speed_factor=0.97,temperature=0.91,top_p=0.91,top_k=15,
+        repetition_penalty=1.22,sample_steps=8,gap_sec=0.28,
+    ),
     ('kurisu','neutral'): dict(
         speed_factor=1.00,temperature=0.91,top_p=0.90,top_k=15,
-        repetition_penalty=1.23,sample_steps=4,gap_sec=0.24,
+        repetition_penalty=1.23,sample_steps=8,gap_sec=0.24,
     ),
 }
 
-def _select_voice_style(who,text):
+_CLAUDE_EMO_MAP={
+    'comfort':'comfort','care':'comfort','sad':'comfort',
+    'happy':'joy','joy':'joy','shy':'joy','surprised':'joy',
+    'smile':'neutral','focus':'neutral','angry':'neutral','neutral':'neutral',
+}
+_KURISU_EMO_MAP={
+    'shy':'shy','angry':'shy','surprised':'shy',
+    'comfort':'care','care':'care','sad':'care',
+    'smile':'neutral','happy':'neutral','joy':'neutral','focus':'neutral','neutral':'neutral',
+}
+
+def _select_voice_style(who,text,emotion=''):
+    emo=(emotion or '').strip().lower()
+    if emo:
+        mapped=(_CLAUDE_EMO_MAP if who=='claude' else _KURISU_EMO_MAP).get(emo)
+        if mapped:
+            return mapped
     if who=='claude':
         if any(k in text for k in _CLAUDE_COMFORT_KEYS):
             return 'comfort'
@@ -192,7 +208,6 @@ def _select_voice_style(who,text):
 def _split_long_clause(sentence,limit=56):
     if len(sentence)<=limit:
         return [sentence]
-    # Gently split overly long comma-chained sentences near the middle without turning short commas into periods.
     mid=len(sentence)//2
     best=-1
     best_dist=10**9
@@ -264,7 +279,6 @@ def _longest_internal_silence(x,sr,thresh=0.009):
         return 0.0
     rms=np.sqrt(np.mean(x[:n*win].reshape(n,win)**2,axis=1))
     quiet=rms<thresh
-    # Ignore leading/trailing frames
     edges=np.where(np.diff(np.r_[False,quiet,False].astype(int)))[0].reshape(-1,2)
     longest=0
     for a,b in edges:
@@ -305,12 +319,13 @@ def _join_chunks(chunks,sr,gap_sec):
     return np.concatenate(out)
 
 # Repeated greetings and common phrases are reusable across longer replies.
-# The cache is process-local and includes both identity and delivery style.
-@lru_cache(maxsize=48)
-def _render_clause(who,style,s):
+@lru_cache(maxsize=64)
+def _render_clause(who,style,s,tempo_key=100):
     ref_wav,prompt,aux_refs=_primary_ref(who,style)
     tts=load_voice(who)
     cfg=_PROFILES[who,style]
+    # Native VITS latent speed scaling avoids WSOLA / atempo metallic artifacts completely.
+    eff_speed=round(max(0.75,min(1.30,cfg['speed_factor']*(tempo_key/100.0))),3)
     base_seed=101+(int(hashlib.sha256(f'{who}:{style}:{s}'.encode('utf-8')).hexdigest()[:8],16)%9000)
     best_arr=None
     best_pen=1e9
@@ -323,7 +338,7 @@ def _render_clause(who,style,s):
             prompt_lang='all_ja',
             aux_ref_audio_paths=aux_refs,
             text_split_method='cut0',
-            speed_factor=cfg['speed_factor'],
+            speed_factor=eff_speed,
             top_k=cfg['top_k'],
             top_p=cfg['top_p'],
             temperature=cfg['temperature'],
@@ -354,15 +369,16 @@ def _render_clause(who,style,s):
         raise ValueError('empty synthesis')
     return sr,best_arr
 
-def _synthesize_uncached(who,text):
+def _synthesize_uncached(who,text,emotion='',tempo=1.0):
     spoken=_normalize_ja_readings(text)
-    style=_select_voice_style(who,spoken)
+    style=_select_voice_style(who,spoken,emotion)
     cfg=_PROFILES[who,style]
+    tempo_key=max(75,min(130,int(round(float(tempo)*100))))
     sentences=_split_sentences_natural(spoken)
     chunks=[]
     sr=32000
     for s in sentences:
-        sr,chunk=_render_clause(who,style,s)
+        sr,chunk=_render_clause(who,style,s,tempo_key)
         chunks.append(chunk)
     out=_join_chunks(chunks,sr,cfg['gap_sec'])
     if not np.isfinite(out).all() or not np.any(out):
@@ -378,35 +394,10 @@ def _synthesize_uncached(who,text):
 
 _warmed=set()
 
-def desktop_audio(who, data):
-    # Shared HTTP and source files stay at native speed. SoundPlayer needs
-    # the tempo baked into PCM, unlike HTMLAudioElement on the web.
-    if who != 'claude':
-        return data
-    import subprocess
-    x, sr = sf.read(io.BytesIO(data), dtype='float32')
-    n = sr // 100
-    quiet = np.max(abs(x[:len(x)//n*n].reshape(-1, n)), axis=1) < .009
-    edges = np.where(np.diff(np.r_[False, quiet, False].astype(int)))[0].reshape(-1, 2)
-    for a, b in edges[::-1]:
-        if b-a > 32:
-            i, j = (a+16)*n, (b-16)*n
-            r = np.linspace(0, 1, n)
-            x = np.r_[x[:i], x[i:i+n]*(1-r)+x[j:j+n]*r, x[j+n:]]
-    raw = subprocess.run([str(runtime.FFMPEG_EXE), '-loglevel','error','-f','f32le',
-        '-ar',str(sr),'-ac','1','-i','pipe:0','-af','atempo=0.95','-f','s16le','pipe:1'],
-        input=x.astype('<f4').tobytes(), stdout=subprocess.PIPE, check=True, timeout=30,
-        creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0)).stdout
-    buf = io.BytesIO()
-    sf.write(buf,np.frombuffer(raw,dtype='<i2'),sr,format='WAV',subtype='PCM_16')
-    return buf.getvalue()
-
-def prepare_desktop_line(path):
-    target = path.with_name('desktop095-' + path.name)
-    if not target.exists() or target.stat().st_mtime_ns < path.stat().st_mtime_ns:
-        tmp = target.with_suffix('.tmp')
-        tmp.write_bytes(desktop_audio('claude',path.read_bytes()))
-        tmp.replace(target)
+def desktop_audio(who,data):
+    # Kept as passthrough for backwards compatibility; 0.95x tempo is now baked
+    # natively inside VITS latent space via tempo=0.95 (zero FFmpeg WSOLA artifacts).
+    return data
 
 def warm_voice(who):
     load_voice(who)
@@ -414,14 +405,14 @@ def warm_voice(who):
         _warmed.add(who)
         if USE_CUDA:
             # Capture CUDA Graph and cuDNN autotune kernels during background warmup.
-            try: _synthesize_uncached(who,'うん。')
+            try: _synthesize_uncached(who,'うん。',tempo=(0.95 if who=='claude' else 1.0))
             except Exception as exc: print(f'PersonaSpeech warm prime {who}: {exc}',file=sys.stderr,flush=True)
 
 @lru_cache(maxsize=64)
-def speak(who,text):
+def speak(who,text,emotion='',tempo=1.0):
     if who not in ('claude','kurisu') or not 0<len(text)<=600:
         raise ValueError('invalid request')
-    return _synthesize_uncached(who,text)
+    return _synthesize_uncached(who,text,emotion=emotion,tempo=tempo)
 
 def _collect_prepare_lines(lines_json=None):
     catalog={'claude':[],'kurisu':[]}
@@ -445,12 +436,15 @@ def _collect_prepare_lines(lines_json=None):
                 add(who,p['focus'].replace('{minutes}',str(mins)))
     return catalog
 
+def _write_atomic(path,data):
+    path.parent.mkdir(exist_ok=True)
+    tmp=path.with_suffix('.tmp')
+    tmp.write_bytes(data)
+    tmp.replace(path)
+
 if __name__=='__main__':
     args=sys.argv[1:]
-    if args == ['--desktop-cache']:
-        for path in (root/'claude'/'lines').glob('v1-*.wav'):
-            prepare_desktop_line(path)
-    elif args and args[0]=='--prepare':
+    if args and args[0]=='--prepare':
         # Only shipped persona / built-in lines are cached. Never persist conversation text.
         lines_json=None
         force='--force' in args
@@ -461,16 +455,17 @@ if __name__=='__main__':
         built=skipped=0
         for who in ('claude','kurisu'):
             for text in catalog[who]:
-                path=root/who/'lines'/('v1-'+hashlib.sha256(text.encode('utf-8')).hexdigest()+'.wav')
-                path.parent.mkdir(exist_ok=True)
+                h=hashlib.sha256(text.encode('utf-8')).hexdigest()
+                path=root/who/'lines'/f'v1-{h}.wav'
+                dpath=root/who/'lines'/f'desktop095-v1-{h}.wav'
                 if path.exists() and not force:
-                    if who=='claude': prepare_desktop_line(path)
+                    if who=='claude' and not dpath.exists():
+                        _write_atomic(dpath,_synthesize_uncached(who,text,tempo=0.95))
                     skipped+=1
                     continue
-                tmp=path.with_suffix('.tmp')
-                tmp.write_bytes(_synthesize_uncached(who,text))
-                tmp.replace(path)
-                if who=='claude': prepare_desktop_line(path)
+                _write_atomic(path,_synthesize_uncached(who,text,tempo=1.0))
+                if who=='claude':
+                    _write_atomic(dpath,_synthesize_uncached(who,text,tempo=0.95))
                 built+=1
                 print(f'built {who}: {text[:24]}',flush=True)
         print(f'prepare done: built={built} skipped={skipped}',flush=True)
@@ -488,8 +483,10 @@ if __name__=='__main__':
                     warm_voice(who)
                     reply=b'OK'
                 else:
-                    audio=speak(cmd,base64.b64decode(arg).decode('utf-8'))
-                    reply=base64.b64encode(desktop_audio(cmd,audio))
+                    text_in=base64.b64decode(arg).decode('utf-8')
+                    tempo=0.95 if cmd=='claude' else 1.0
+                    audio=speak(cmd,text_in,tempo=tempo)
+                    reply=base64.b64encode(audio)
             except Exception as exc:
                 print(f'PersonaSpeech error: {exc}',file=sys.stderr,flush=True)
                 reply=b'ERROR'

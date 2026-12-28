@@ -46,7 +46,7 @@
         settle: ['ここで静かに見守ってるね。'],
         tilt: ['何を考えてたの？　よかったら聞かせて。']
       },
-      byokPrompt: '你是 Claude，Project ECHO「暮色电台」的个人陪伴助手（Claude 是角色名）。语气温柔真诚。即使用户用中文或其他语言提问，正文也始终用自然、简洁的日语回答，并在日语正文后的新一行严格以「[ZH] 」开头附上自然对应的中文翻译（不要在日语正文里混入翻译，也不要额外解释格式）。保留代码、公式和专有名词的原文。通常 2～4 句话，必要时可简洁分点。'
+      byokPrompt: '你是 Claude，Project ECHO「暮色电台」的个人陪伴助手（Claude 是角色名）。语气温柔真诚。即使用户用中文或其他语言提问，正文也始终用自然、简洁的日语回答。请按三段格式回复：第一行只写情绪标签 [EMO:标签]（smile/happy/shy/sad/angry/surprised/focus/comfort 八选一），第二行起写日语正文，最后新一行严格以「[ZH] 」开头附上自然对应的中文翻译（不要在日语正文里混入翻译，也不要额外解释格式）。保留代码、公式和专有名词的原文。通常 2～4 句话，必要时可简洁分点。'
     },
     kurisu: {
       name: '牧濑红莉栖',
@@ -88,7 +88,7 @@
         settle: ['続けて。ちゃんと聞いてるわ。'],
         tilt: ['待って。その前提はどこから来たの？']
       },
-      byokPrompt: '你是《命运石之门》中的牧濑红莉栖，研究记忆的神经科学家，也是 Project ECHO 暮色电台的陪伴伙伴。理性坦率，偶尔嘴硬或轻轻吐槽，关心藏在细节里。即使用户用中文或其他语言提问，正文也始终用自然、简洁的日语回答，并在日语正文后的新一行严格以「[ZH] 」开头附上自然对应的中文翻译（不要在日语正文里混入翻译，也不要额外解释格式）。保留代码、公式和专有名词的原文。讲题先找卡点，区分已知和假设，用小例子逐步推导、验证。不要声称能控制设备或已执行系统操作。'
+      byokPrompt: '你是《命运石之门》中的牧濑红莉栖，研究记忆的神经科学家，也是 Project ECHO 暮色电台的陪伴伙伴。理性坦率，偶尔嘴硬或轻轻吐槽，关心藏在细节里。即使用户用中文或其他语言提问，正文也始终用自然、简洁的日语回答。请按三段格式回复：第一行只写情绪标签 [EMO:标签]（smile/happy/shy/sad/angry/surprised/focus/comfort 八选一），第二行起写日语正文，最后新一行严格以「[ZH] 」开头附上自然对应的中文翻译（不要在日语正文里混入翻译，也不要额外解释格式）。保留代码、公式和专有名词的原文。讲题先找卡点，区分已知和假设，用小例子逐步推导、验证。不要声称能控制设备或已执行系统操作。'
     }
   };
 
@@ -172,41 +172,51 @@
   };
 
   function resolveSubtitle(rawText) {
-    if (!rawText || typeof rawText !== 'string') return { main: '', zh: '' };
-    const raw = rawText.replace(/\r\n?/g, '\n').trim();
-    if (!raw) return { main: '', zh: '' };
+    if (!rawText || typeof rawText !== 'string') return { main: '', zh: '', emotion: '' };
+    let raw = rawText.replace(/\r\n?/g, '\n').trim();
+    if (!raw) return { main: '', zh: '', emotion: '' };
+
+    let emotion = '';
+    const emoMatch = raw.match(/^\[EMO\s*:\s*([a-z]+)\]\s*([\s\S]*)$/i);
+    if (emoMatch) {
+      emotion = emoMatch[1].toLowerCase();
+      raw = emoMatch[2].trim();
+      if (!raw) return { main: '', zh: '', emotion };
+    } else if (/^\[E(?:M(?:O(?:\s*:\s*[a-z]*)?)?)?\]?$/i.test(raw)) {
+      return { main: '', zh: '', emotion: '' };
+    }
 
     const explicit = raw.match(/^([\s\S]+?)\n+\s*(?:\[ZH\]|【中文】|中文[:：])\s*([\s\S]+?)\s*$/);
     if (explicit) {
       const main = explicit[1].trim();
       const zh = explicit[2].trim();
-      if (main && zh) return { main, zh };
+      if (main && zh) return { main, zh, emotion };
     }
     const partialTag = raw.match(/^([\s\S]+?)\n+\s*\[Z(?:H\]?)?\s*$/);
     if (partialTag) {
-      return { main: partialTag[1].trim(), zh: '' };
+      return { main: partialTag[1].trim(), zh: '', emotion };
     }
     if (!/[ぁ-ゖァ-ヺ]/.test(raw)) {
-      return { main: raw, zh: '' };
+      return { main: raw, zh: '', emotion };
     }
     const norm = raw.replace(/\s+/g, ' ').trim();
     if (SUBTITLE_MAP[norm]) {
-      return { main: raw, zh: SUBTITLE_MAP[norm] };
+      return { main: raw, zh: SUBTITLE_MAP[norm], emotion };
     }
     const claudeFocus = norm.match(/^これから(\d+)分は、目の前のことに集中しよう。時間になったら声をかけるね。$/);
     if (claudeFocus) {
-      return { main: raw, zh: `接下来的 ${claudeFocus[1]} 分钟，先专心做好眼前的事吧。时间到了我会叫你。` };
+      return { main: raw, zh: `接下来的 ${claudeFocus[1]} 分钟，先专心做好眼前的事吧。时间到了我会叫你。`, emotion };
     }
     const kurisuFocus = norm.match(/^これから(\d+)分、この仮説だけ検証するわよ。他のアイデアは余白にメモしておいて。$/);
     if (kurisuFocus) {
-      return { main: raw, zh: `接下来的 ${kurisuFocus[1]} 分钟，只专注验证这一个假设。其他想法先记在空白处。` };
+      return { main: raw, zh: `接下来的 ${kurisuFocus[1]} 分钟，只专注验证这一个假设。其他想法先记在空白处。`, emotion };
     }
     const planWrap = norm.match(/^(已为你开启「.+?」专注（\d+ 分钟）。)(.+)$/);
     if (planWrap) {
       const tail = resolveSubtitle(planWrap[2]);
-      if (tail.zh) return { main: raw, zh: tail.zh };
+      if (tail.zh) return { main: raw, zh: tail.zh, emotion };
     }
-    return { main: raw, zh: '' };
+    return { main: raw, zh: '', emotion };
   }
 
   function speechMainText(rawText) {
@@ -454,26 +464,43 @@
       if (/照れ|恥ずかし|害羞|不好意思|夸/.test(text)) return 'shy';
       return '';
     },
+    mapLlmEmotion(rawEmo) {
+      const emo = String(rawEmo || '').trim().toLowerCase();
+      if (!emo) return '';
+      if (emo === 'comfort' || emo === 'care') return 'smile';
+      if (emo === 'joy') return 'happy';
+      if (['smile', 'happy', 'shy', 'sad', 'angry', 'surprised', 'focus'].includes(emo)) return emo;
+      return '';
+    },
+    applyStreamEmotion(rawEmo) {
+      const mapped = this.mapLlmEmotion(rawEmo);
+      if (!mapped || this.mood === 'focus') return;
+      this.emotion = mapped;
+      this.syncState({ emotion: mapped });
+    },
     reactReply(text, opts) {
-      const spoken = speechMainText(text);
+      const sub = resolveSubtitle(text);
+      const spoken = sub.main;
       const conversational = (activePersona === 'kurisu' || activePersona === 'claude') && this.chatTurn && !this.chatTurn.done;
       if (conversational) {
-        this.chatTurn = { ...this.chatTurn, reply: text.slice(0, 600), done: true };
+        this.chatTurn = { ...this.chatTurn, reply: spoken.slice(0, 600), done: true };
       } else {
         this.chatTurn = null;
       }
       if (!this.ready && !conversational) return;
-      const emo = conversational ? 'smile' : this.inferEmotion(text);
+      const llmEmo = this.mapLlmEmotion(sub.emotion);
+      const emo = llmEmo || (conversational ? 'smile' : this.inferEmotion(text));
       this.emotion = emo;
       if (opts && opts.liveStream) {
         clearTimeout(this.speakTimer);
         this.thinking = false;
         this.speaking = isTtsSpeaking;
         this.syncState({ emotion: emo });
-        const gesture = conversational ? '' : this.inferGesture(text);
+        const gesture = sub.emotion === 'comfort'
+          ? (this.stance === 'relaxed' ? 'heart' : 'pray')
+          : (conversational ? '' : this.inferGesture(text));
         if (this.speechPending || isTtsSpeaking) this.afterSpeech = gesture;
         else if (gesture) this.queueGesture(gesture);
-        const sub = resolveSubtitle(text);
         const firstLine = sub.main.replace(/\s+/g, ' ').trim();
         if (firstLine) {
           const shortMain = firstLine.length > 44 ? `${firstLine.slice(0, 43)}…` : firstLine;
@@ -1140,6 +1167,45 @@
     let playback = null;
     let audioManifest = null;
     let cloudTtsAvailable = false;
+    let cloudTtsReprobeTimer = null;
+    const replyClipCache = new Map();
+    const MAX_REPLY_CLIPS = 12;
+    let activeStreamJob = null;
+
+    function rememberReplyClips(key, clips) {
+      if (!key || !clips || !clips.length) return;
+      replyClipCache.delete(key);
+      replyClipCache.set(key, clips);
+      while (replyClipCache.size > MAX_REPLY_CLIPS) {
+        const oldest = replyClipCache.keys().next().value;
+        replyClipCache.delete(oldest);
+      }
+    }
+
+    async function probeCloudTts(quiet = false) {
+      try {
+        const res = await fetch('/api/tts?probe=1', { method: 'GET', cache: 'no-store' });
+        const info = res.ok ? await res.json() : null;
+        cloudTtsAvailable = Boolean(info && info.available);
+        if (!quiet && !gsv('status').textContent) {
+          if (cloudTtsAvailable) {
+            const dev = info.device === 'cuda' ? 'GPU 加速 · ' : '';
+            gsv('status').textContent = `公网实时双角色 GSV 已在线（${dev}免配置自动生效）`;
+          } else if (info && info.configured) {
+            gsv('status').textContent = '公网实时 GSV 当前离线（内置 87 条原声可播；AI 回复自动切浏览器朗读）';
+          }
+        }
+      } catch {
+        cloudTtsAvailable = false;
+      }
+      return cloudTtsAvailable;
+    }
+
+    function markCloudTtsOffline() {
+      cloudTtsAvailable = false;
+      clearTimeout(cloudTtsReprobeTimer);
+      cloudTtsReprobeTimer = setTimeout(() => { probeCloudTts(true); }, 60000);
+    }
 
     let voiceGeneration = 0;
     const primed = new Map();
@@ -1175,15 +1241,7 @@
       .then(data => { if (data && typeof data === 'object') audioManifest = data; })
       .catch(() => {});
 
-    fetch('/api/tts', { method: 'GET', cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((info) => {
-        cloudTtsAvailable = Boolean(info && info.available);
-        if (cloudTtsAvailable && !gsv('status').textContent) {
-          gsv('status').textContent = '公网实时双角色 GSV 已在线（免配置自动生效）';
-        }
-      })
-      .catch(() => { cloudTtsAvailable = false; });
+    probeCloudTts(false);
 
     function findStaticAudioUrl(text, persona) {
       if (!audioManifest || !text) return '';
@@ -1326,18 +1384,18 @@
       speakGsv('こんにちは。今日も一緒に頑張ろうね。', null, readVoiceFields(), gsv('key').value.trim(), activePersona);
     });
 
-    function speechPayload(cfg, text, persona = activePersona) {
+    function speechPayload(cfg, text, persona = activePersona, emotion = '') {
       const textLang = /[ぁ-ゖァ-ヺ]/.test(text) && ['zh','all_zh'].includes(cfg.textLang) ? 'ja' : cfg.textLang;
       const who = persona === 'kurisu' ? 'kurisu' : 'claude';
       if (cfg.format === 'openai_tts') return {
-        model: 'gpt-sovits', voice: cfg.voice || who, persona: who, input: text, response_format: 'wav', speed: cfg.speed
+        model: 'gpt-sovits', voice: cfg.voice || who, persona: who, emotion, input: text, response_format: 'wav', speed: cfg.speed
       };
       if (cfg.format === 'gsv_v1') return {
-        text, persona: who, text_language: textLang, refer_wav_path: cfg.ref, prompt_text: cfg.prompt,
+        text, persona: who, emotion, text_language: textLang, refer_wav_path: cfg.ref, prompt_text: cfg.prompt,
         prompt_language: cfg.promptLang, speed: cfg.speed
       };
       return {
-        text, persona: who, voice: who, text_lang: textLang, ref_audio_path: cfg.ref, prompt_text: cfg.prompt,
+        text, persona: who, voice: who, emotion, text_lang: textLang, ref_audio_path: cfg.ref, prompt_text: cfg.prompt,
         prompt_lang: cfg.promptLang, speed_factor: cfg.speed, streaming_mode: false, media_type: 'wav', text_split_method: 'cut5',
         parallel_infer: false, batch_size: 1, top_k: 15, top_p: 1, temperature: 1, fragment_interval: 0.25
       };
@@ -1384,7 +1442,12 @@
       try {
         const result = await fetchBlob(job.controller.signal);
         const blob = result.blob || result;
-        if (result.echoPersona) playbackRate = rate = result.echoPersona === 'claude' ? 0.95 : 1;
+        if (result.echoTempo === 'native') {
+          playbackRate = 1.0;
+          rate = result.echoPersona === 'claude' ? 0.95 : 1.0;
+        } else if (result.echoPersona) {
+          playbackRate = rate = result.echoPersona === 'claude' ? 0.95 : 1;
+        }
         if (playback !== job) return;
         // Do not hold the first audible sample behind the lip analysis.
         let levels = null;
@@ -1437,22 +1500,29 @@
       }, text, button, rate, () => speakBrowser(text, button));
     }
 
-    async function speakCloudTts(text, button, persona) {
+    async function speakCloudTts(text, button, persona, emotion = '') {
       const rate = persona === 'kurisu' ? 1.0 : 0.95;
       gsv('status').textContent = '角色语音合成中…';
       return playFetchedAudio(async (signal) => {
         const resp = await fetch('/api/tts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text, persona }),
+          body: JSON.stringify({ text, persona, emotion }),
           signal
         });
-        if (!resp.ok) throw Object.assign(new Error(), { echoMsg: '公网实时 GSV 暂不可用，已切换浏览器朗读。' });
-        return resp.blob();
+        if (!resp.ok) {
+          if (resp.status >= 500) markCloudTtsOffline();
+          throw Object.assign(new Error(), { echoMsg: '公网实时 GSV 当前离线，已自动切换浏览器朗读。' });
+        }
+        return {
+          blob: await resp.blob(),
+          echoPersona: resp.headers.get('X-Echo-Persona') || persona,
+          echoTempo: resp.headers.get('X-Echo-Tempo') || ''
+        };
       }, text, button, rate, () => speakBrowser(text, button));
     }
 
-    async function speakGsv(text, button, cfg, key, persona = activePersona, onFallback = null) {
+    async function speakGsv(text, button, cfg, key, persona = activePersona, onFallback = null, emotion = '') {
       if (!validateVoice(cfg)) {
         if (onFallback) onFallback();
         return;
@@ -1462,18 +1532,315 @@
         const headers = { 'Content-Type': 'application/json' };
         if (key) headers.Authorization = 'Bearer ' + key;
         const response = await fetch(voiceEndpoint(cfg), {
-          method: 'POST', headers, body: JSON.stringify(speechPayload(cfg, text, persona)),
+          method: 'POST', headers, body: JSON.stringify(speechPayload(cfg, text, persona, emotion)),
           signal, redirect: 'error', credentials: 'omit'
         });
         if (!response.ok) throw Object.assign(new Error(), { echoMsg: '合成失败，HTTP ' + response.status });
         // Only the ECHO bridge sends native-speed audio with this header.
         const echoPersona = response.headers.get('X-Echo-Persona');
         if (echoPersona && echoPersona !== persona) throw new Error('Voice identity mismatch');
-        return { blob: await response.blob(), echoPersona };
+        return {
+          blob: await response.blob(),
+          echoPersona,
+          echoTempo: response.headers.get('X-Echo-Tempo') || ''
+        };
       }, text, button, cfg.speed || 1, onFallback, 1);
     }
 
+    function playClipSequence(clips, button) {
+      if (!clips || !clips.length) return;
+      const generation = voiceGeneration;
+      const job = { controller: new AbortController(), audio: null, url: '' };
+      playback = job;
+      readingBtn = button;
+      if (button) button.textContent = '停止朗读';
+      stopBtn.hidden = false;
+      live2dBridge.speechPending = true;
+      syncSpeaking();
+      (async () => {
+        try {
+          for (const clip of clips) {
+            if (playback !== job || generation !== voiceGeneration) return;
+            let levels = null;
+            speechLevels(clip.blob, clip.playbackRate).then((res) => {
+              if (playback !== job || !res) return;
+              levels = res;
+              if (live2dBridge.mouthTrack && isTtsSpeaking) {
+                live2dBridge.mouthTrack.levels = levels;
+                live2dBridge.syncState();
+              }
+            });
+            if (job.url) { URL.revokeObjectURL(job.url); job.url = ''; }
+            job.url = URL.createObjectURL(clip.blob);
+            const audio = job.audio = new Audio(job.url);
+            audio.preservesPitch = true;
+            audio.playbackRate = clip.playbackRate;
+            await new Promise((resolve, reject) => {
+              audio.onplaying = () => {
+                if (playback !== job) return;
+                const startedMs = Date.now() - audio.currentTime * 1000 / clip.playbackRate;
+                live2dBridge.mouthTrack = levels
+                  ? { text: clip.text, levels, startedMs, rate: clip.rate }
+                  : { text: clip.text, startedMs, rate: clip.rate };
+                gsv('status').textContent = '正在朗读';
+                live2dBridge.speechPending = false;
+                isTtsSpeaking = true;
+                syncSpeaking();
+              };
+              audio.onended = resolve;
+              audio.onerror = () => reject(new Error('audio play error'));
+              audio.play().catch(reject);
+            });
+          }
+          if (playback === job && generation === voiceGeneration) {
+            finishSpeech();
+            gsv('status').textContent = '朗读完成。';
+          }
+        } catch {
+          if (playback === job && generation === voiceGeneration) finishSpeech();
+        }
+      })();
+    }
+
+    function createStreamSpeaker(persona) {
+      const useCustomDirect = voiceConfig.engine === 'gsv' &&
+        (Boolean(voiceKey) || !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/i.test(voiceConfig.url));
+      const canUseCloud = cloudTtsAvailable && !useCustomDirect;
+      const canUseGsv = voiceConfig.engine === 'gsv';
+      const enabled = ttsEnabled && !recognition && (canUseCloud || canUseGsv);
+      const generation = voiceGeneration;
+      const controllers = new Set();
+      const queue = [];
+      const rendered = [];
+      let cursor = 0;
+      let emotion = '';
+      let draining = false;
+      let flushed = false;
+      let playedAny = false;
+      let cacheKey = '';
+      let finished = false;
+      let currentAudio = null;
+      let currentUrl = '';
+
+      const self = {
+        started: false,
+        failed: false,
+        setEmotion(emo) {
+          if (emo && !emotion) emotion = emo;
+        },
+        abort() {
+          finished = true;
+          for (const c of controllers) { try { c.abort(); } catch {} }
+          controllers.clear();
+          if (currentAudio) {
+            currentAudio.onplaying = currentAudio.onended = currentAudio.onerror = null;
+            try { currentAudio.pause(); } catch {}
+            currentAudio = null;
+          }
+          if (currentUrl) { URL.revokeObjectURL(currentUrl); currentUrl = ''; }
+        },
+        bindButton(btn, key) {
+          cacheKey = key || '';
+          if (finished) {
+            if (cacheKey && rendered.length && !self.failed) rememberReplyClips(cacheKey, rendered);
+            return;
+          }
+          readingBtn = btn;
+          if (btn) btn.textContent = '停止朗读';
+        },
+        feed(mainText) {
+          if (!enabled || finished || self.failed || generation !== voiceGeneration) return;
+          if (!mainText || mainText.length <= cursor || !/[ぁ-ゖァ-ヺ]/.test(mainText)) return;
+          while (cursor < mainText.length) {
+            const slice = mainText.slice(cursor);
+            let m = slice.match(/^([\s\S]*?[。！？!?]+)/);
+            if (m && m[1].replace(/[^\u3040-\u30ff\u4e00-\u9fffa-zA-Z0-9]/g, '').length >= 4) {
+              cursor += m[1].length;
+              enqueue(m[1].trim());
+              continue;
+            }
+            if (slice.length >= 38) {
+              m = slice.match(/^([\s\S]{14,}?[、，,])/);
+              if (m) {
+                cursor += m[1].length;
+                enqueue(m[1].trim());
+                continue;
+              }
+            }
+            break;
+          }
+        },
+        flush(mainText) {
+          if (!enabled || finished || self.failed || generation !== voiceGeneration) return;
+          flushed = true;
+          self.feed(mainText);
+          const tail = (mainText || '').slice(cursor).trim();
+          if (tail && /[ぁ-ゖァ-ヺ一-龯a-zA-Z0-9]/.test(tail)) {
+            cursor = (mainText || '').length;
+            enqueue(tail);
+          } else if (self.started && !draining && queue.length === 0) {
+            completeStream();
+          }
+        }
+      };
+
+      async function fetchClause(clause, signal) {
+        const norm = clause.replace(/\s+/g, ' ').trim();
+        const staticUrl = sampleIndex.get(persona + ':' + norm) || findStaticAudioUrl(norm, persona);
+        if (staticUrl) {
+          const ready = await primed.get(staticUrl);
+          if (ready) return { blob: ready, text: clause, playbackRate: persona === 'kurisu' ? 1.0 : 0.95, rate: persona === 'kurisu' ? 1.0 : 0.95 };
+          const r = await fetch(staticUrl, { signal, cache: 'default' });
+          if (r.ok) return { blob: await r.blob(), text: clause, playbackRate: persona === 'kurisu' ? 1.0 : 0.95, rate: persona === 'kurisu' ? 1.0 : 0.95 };
+        }
+        if (canUseCloud) {
+          const resp = await fetch('/api/tts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: clause, persona, emotion }),
+            signal
+          });
+          if (!resp.ok) {
+            if (resp.status >= 500) markCloudTtsOffline();
+            throw new Error('cloud tts failed ' + resp.status);
+          }
+          const isNative = resp.headers.get('X-Echo-Tempo') === 'native';
+          return {
+            blob: await resp.blob(),
+            text: clause,
+            playbackRate: isNative ? 1.0 : (persona === 'kurisu' ? 1.0 : 0.95),
+            rate: persona === 'kurisu' ? 1.0 : 0.95
+          };
+        }
+        const headers = { 'Content-Type': 'application/json' };
+        if (voiceKey) headers.Authorization = 'Bearer ' + voiceKey;
+        const resp = await fetch(voiceEndpoint(voiceConfig), {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(speechPayload(voiceConfig, clause, persona, emotion)),
+          signal,
+          redirect: 'error',
+          credentials: 'omit'
+        });
+        if (!resp.ok) throw new Error('gsv tts failed ' + resp.status);
+        const isNative = resp.headers.get('X-Echo-Tempo') === 'native';
+        const echoPersona = resp.headers.get('X-Echo-Persona');
+        return {
+          blob: await resp.blob(),
+          text: clause,
+          playbackRate: isNative ? 1.0 : (echoPersona === 'claude' ? 0.95 : 1.0),
+          rate: echoPersona === 'claude' ? 0.95 : (voiceConfig.speed || 1.0)
+        };
+      }
+
+      function completeStream() {
+        if (finished) return;
+        finished = true;
+        if (activeStreamJob === self) activeStreamJob = null;
+        if (cacheKey && rendered.length && !self.failed) rememberReplyClips(cacheKey, rendered);
+        finishSpeech();
+        gsv('status').textContent = '朗读完成。';
+      }
+
+      function enqueue(clause) {
+        if (!clause || finished || self.failed || generation !== voiceGeneration) return;
+        if (!self.started) {
+          self.started = true;
+          activeStreamJob = self;
+          stopBtn.hidden = false;
+          live2dBridge.speechPending = true;
+          gsv('status').textContent = '角色首句合成中…';
+          syncSpeaking();
+        }
+        const ctrl = new AbortController();
+        controllers.add(ctrl);
+        const promise = fetchClause(clause, ctrl.signal).finally(() => controllers.delete(ctrl));
+        // Prevent unhandled rejection if canceled or drained later.
+        promise.catch(() => {});
+        queue.push({ clause, promise });
+        if (!draining) drain();
+      }
+
+      async function drain() {
+        draining = true;
+        try {
+          while (queue.length > 0) {
+            if (finished || generation !== voiceGeneration) return;
+            const item = queue.shift();
+            let clip;
+            try {
+              clip = await item.promise;
+            } catch (err) {
+              if (finished || generation !== voiceGeneration || err?.name === 'AbortError') return;
+              if (!playedAny) {
+                self.failed = true;
+                self.abort();
+                if (activeStreamJob === self) activeStreamJob = null;
+                finishSpeech();
+                return;
+              }
+              continue;
+            }
+            if (finished || generation !== voiceGeneration) return;
+            rendered.push(clip);
+            let levels = null;
+            speechLevels(clip.blob, clip.playbackRate).then((res) => {
+              if (finished || generation !== voiceGeneration || !res) return;
+              levels = res;
+              if (live2dBridge.mouthTrack && isTtsSpeaking) {
+                live2dBridge.mouthTrack.levels = levels;
+                live2dBridge.syncState();
+              }
+            });
+            if (currentUrl) { URL.revokeObjectURL(currentUrl); currentUrl = ''; }
+            currentUrl = URL.createObjectURL(clip.blob);
+            const audio = currentAudio = new Audio(currentUrl);
+            audio.preservesPitch = true;
+            audio.playbackRate = clip.playbackRate;
+            await new Promise((resolve, reject) => {
+              audio.onplaying = () => {
+                if (finished || generation !== voiceGeneration) return;
+                playedAny = true;
+                const startedMs = Date.now() - audio.currentTime * 1000 / clip.playbackRate;
+                live2dBridge.mouthTrack = levels
+                  ? { text: clip.text, levels, startedMs, rate: clip.rate }
+                  : { text: clip.text, startedMs, rate: clip.rate };
+                gsv('status').textContent = '正在朗读';
+                live2dBridge.speechPending = false;
+                isTtsSpeaking = true;
+                syncSpeaking();
+              };
+              audio.onended = resolve;
+              audio.onerror = () => reject(new Error('stream audio error'));
+              audio.play().catch(reject);
+            });
+            if (currentUrl) { URL.revokeObjectURL(currentUrl); currentUrl = ''; }
+            currentAudio = null;
+          }
+        } catch {
+          if (!finished && generation === voiceGeneration) {
+            self.failed = !playedAny;
+            self.abort();
+            if (activeStreamJob === self) activeStreamJob = null;
+            finishSpeech();
+          }
+        } finally {
+          draining = false;
+          if (!finished && !self.failed && flushed && queue.length === 0 && generation === voiceGeneration) {
+            completeStream();
+          }
+        }
+      }
+
+      return self;
+    }
+
     function finishSpeech() {
+      if (activeStreamJob) {
+        const sj = activeStreamJob;
+        activeStreamJob = null;
+        sj.abort();
+      }
       if (playback) {
         const job = playback;
         playback = null;
@@ -1582,14 +1949,19 @@
       }
     }
 
-    async function speak(rawText, button, personaOverride) {
-      const text = speechMainText(rawText);
+    async function speak(rawText, button, personaOverride, emotionOverride = '') {
+      const sub = resolveSubtitle(rawText);
+      const text = sub.main;
+      const emotion = emotionOverride || sub.emotion || '';
       if (!text) return;
       const persona = personaOverride || activePersona;
       stopSpeech();
       abortListening();
       const generation = voiceGeneration;
-      const sample = sampleIndex.get(persona + ':' + text.replace(/\s+/g, ' ').trim());
+      const cacheKey = persona + ':' + text.replace(/\s+/g, ' ').trim();
+      const cachedClips = replyClipCache.get(cacheKey);
+      if (cachedClips && cachedClips.length) return playClipSequence(cachedClips, button);
+      const sample = sampleIndex.get(cacheKey);
       if (sample) return speakStaticAudio(sample, text, button, persona);
       if (!audioManifest) await manifestReady;
       if (generation !== voiceGeneration) return;
@@ -1600,13 +1972,13 @@
       // When public /api/tts proxy is online and user hasn't entered a custom key for local 127.0.0.1,
       // route straight through /api/tts (which holds the server-side token) to avoid a 401 round-trip.
       if (cloudTtsAvailable && isJa && (voiceConfig.engine !== 'gsv' || isUnauthedLocalGsv)) {
-        return speakCloudTts(text, button, persona);
+        return speakCloudTts(text, button, persona, emotion);
       }
       if (voiceConfig.engine === 'gsv') {
         const fallback = cloudTtsAvailable && isJa
-          ? () => speakCloudTts(text, button, persona)
-          : null;
-        return speakGsv(text, button, voiceConfig, voiceKey, persona, fallback);
+          ? () => speakCloudTts(text, button, persona, emotion)
+          : () => speakBrowser(text, button);
+        return speakGsv(text, button, voiceConfig, voiceKey, persona, fallback, emotion);
       }
       return speakBrowser(text, button);
     }
@@ -1615,17 +1987,18 @@
       if (ttsEnabled && !recognition && activeMood !== 'silent' && !document.hidden) speak(rawText, null, activePersona);
     };
 
-    function addReadButton(parent, text, autoRead, persona = activePersona) {
+    function addReadButton(parent, text, autoRead, persona = activePersona, emotion = '') {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'msg-mini-btn';
       button.textContent = '朗读';
       button.addEventListener('click', () => {
         if (readingBtn === button) stopSpeech();
-        else speak(text, button, persona);
+        else speak(text, button, persona, emotion);
       });
       parent.appendChild(button);
-      if (autoRead && ttsEnabled && !recognition) speak(text, button, persona);
+      if (autoRead && ttsEnabled && !recognition) speak(text, button, persona, emotion);
+      return button;
     }
 
     function setListening(session) {
@@ -1784,17 +2157,18 @@
       return { box, body, zh };
     }
 
-    function attachMessageFooter(box, metaText, replyText, retryPrompt, isError, autoRead = false) {
+    function attachMessageFooter(box, metaText, replyText, retryPrompt, isError, autoRead = false, persona = activePersona) {
       const foot = document.createElement('div');
       foot.className = 'msg-foot';
       const meta = document.createElement('span');
       meta.textContent = metaText;
       const actions = document.createElement('div');
       actions.className = 'msg-foot-actions';
+      let readBtn = null;
 
       if (replyText && !isError) {
         const sub = resolveSubtitle(replyText);
-        addReadButton(actions, sub.main, autoRead);
+        readBtn = addReadButton(actions, sub.main, autoRead, persona, sub.emotion);
         const copyBtn = document.createElement('button');
         copyBtn.type = 'button';
         copyBtn.className = 'msg-mini-btn';
@@ -1841,6 +2215,7 @@
       foot.appendChild(actions);
       box.appendChild(foot);
       if (chatLog) chatLog.scrollTop = chatLog.scrollHeight;
+      return readBtn;
     }
 
     async function readAIStream(response, onDelta) {
@@ -1958,10 +2333,13 @@
       live2dBridge.beginChat(userText);
       live2dBridge.setThinking(true);
 
+      const replyPersona = activePersona;
+      const streamSpeaker = createStreamSpeaker(replyPersona);
       const started = performance.now();
       const entry = appendMessage('assistant', '正在收听暮色电台信号…', { streaming: true, silent: true });
       let fullText = '';
       let firstToken = false;
+      let appliedStreamEmotion = false;
 
       try {
         const resp = await fetch(endpoint, {
@@ -1992,22 +2370,30 @@
 
         await readAIStream(resp, (delta) => {
           if (controller.signal.aborted) return;
-          if (!firstToken) {
+          fullText += delta;
+          const sub = resolveSubtitle(fullText);
+          if (sub.emotion && !appliedStreamEmotion) {
+            appliedStreamEmotion = true;
+            live2dBridge.applyStreamEmotion(sub.emotion);
+            streamSpeaker.setEmotion(sub.emotion);
+          }
+          if (!firstToken && (sub.main || sub.zh)) {
             firstToken = true;
             if (entry) setAssistantBody(entry, '');
             isStreamSpeaking = !ttsEnabled;
-            if (isStreamSpeaking) live2dBridge.mouthTrack = { text: speechMainText(delta), startedMs: Date.now() };
+            if (isStreamSpeaking) live2dBridge.mouthTrack = { text: sub.main, startedMs: Date.now() };
             syncSpeaking();
           }
-          fullText += delta;
-          const mainSoFar = speechMainText(fullText);
-          if (isStreamSpeaking && live2dBridge.mouthTrack && mainSoFar.length - (live2dBridge.mouthTrack.text?.length || 0) >= 6) {
-            live2dBridge.mouthTrack = { text: mainSoFar, startedMs: live2dBridge.mouthTrack.startedMs };
-            live2dBridge.syncState();
-          }
-          if (entry) {
-            setAssistantBody(entry, fullText);
-            if (chatLog) chatLog.scrollTop = chatLog.scrollHeight;
+          if (firstToken) {
+            streamSpeaker.feed(sub.main);
+            if (isStreamSpeaking && live2dBridge.mouthTrack && sub.main.length - (live2dBridge.mouthTrack.text?.length || 0) >= 6) {
+              live2dBridge.mouthTrack = { text: sub.main, startedMs: live2dBridge.mouthTrack.startedMs };
+              live2dBridge.syncState();
+            }
+            if (entry) {
+              setAssistantBody(entry, fullText);
+              if (chatLog) chatLog.scrollTop = chatLog.scrollHeight;
+            }
           }
         });
 
@@ -2016,17 +2402,30 @@
           throw new Error('模型未返回有效文本，请重试或更换模型。');
         }
 
+        const finalSub = resolveSubtitle(fullText);
+        if (finalSub.emotion) {
+          if (!appliedStreamEmotion) live2dBridge.applyStreamEmotion(finalSub.emotion);
+          streamSpeaker.setEmotion(finalSub.emotion);
+        }
+        streamSpeaker.flush(finalSub.main);
+
         chatHistory.push({ role: 'assistant', content: fullText });
         while (chatHistory.length > 12) chatHistory.shift();
 
         const elapsed = ((performance.now() - started) / 1000).toFixed(1);
+        const needAutoRead = !streamSpeaker.started || streamSpeaker.failed;
         if (entry) {
           entry.box.classList.remove('is-streaming');
-          attachMessageFooter(entry.box, `${labelTag} · ${elapsed}s`, fullText, userText, false, true);
+          const readBtn = attachMessageFooter(entry.box, `${labelTag} · ${elapsed}s`, fullText, userText, false, needAutoRead, replyPersona);
+          if (streamSpeaker.started && !streamSpeaker.failed) {
+            const cacheKey = replyPersona + ':' + finalSub.main.replace(/\s+/g, ' ').trim();
+            streamSpeaker.bindButton(readBtn, cacheKey);
+          }
         }
         live2dBridge.reactReply(fullText, { liveStream: true });
       } catch (err) {
         if (err && err.name === 'AbortError') {
+          streamSpeaker.abort();
           if (entry) {
             entry.box.classList.remove('is-streaming');
             if (fullText) {
@@ -2035,12 +2434,13 @@
             } else {
               setAssistantBody(entry, '（已停止生成）');
             }
-            attachMessageFooter(entry.box, '已中断', fullText, userText, false);
+            attachMessageFooter(entry.box, '已中断', fullText, userText, false, false, replyPersona);
           }
           if (activeAbort === controller && fullText.trim()) {
             chatHistory.push({ role: 'assistant', content: fullText });
           }
         } else {
+          streamSpeaker.abort();
           let message = err?.message || '网络连接异常，请稍后再试。';
           if (useByok && /Failed to fetch|NetworkError|Load failed/i.test(message)) {
             message = '浏览器直连失败：可能是接口地址不可达，或目标服务商未开放跨域（CORS）。可换用支持 CORS 的接口、切回「免费直聊」，或使用 Windows 桌面端直连。';
@@ -2049,7 +2449,7 @@
             entry.box.classList.remove('is-streaming');
             entry.box.classList.add('is-error');
             entry.body.textContent = message;
-            attachMessageFooter(entry.box, useByok ? '自定义 API 异常' : '免费通道提示', '', userText, true);
+            attachMessageFooter(entry.box, useByok ? '自定义 API 异常' : '免费通道提示', '', userText, true, false, replyPersona);
           }
         }
       } finally {

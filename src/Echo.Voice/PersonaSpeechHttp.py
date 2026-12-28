@@ -1,8 +1,8 @@
-"""Lightweight local HTTP bridge for Project ECHO dual-persona Japanese TTS (Claude 0.95x / Kurisu 1.0x).
+"""Lightweight local HTTP bridge for Project ECHO dual-persona Japanese TTS (Claude 0.95x native / Kurisu 1.0x).
 
 Exposes GPT-SoVITS v2 (`POST /tts`), OpenAI TTS (`POST /v1/audio/speech`), and `GET /health`
 over localhost (127.0.0.1) with CORS + Private Network Access headers for https://project-echo-254.pages.dev,
-optional Bearer token auth, and per-IP rate limiting for safe Cloudflare Tunnel exposure.
+optional Bearer token auth, emotion-adaptive voice synthesis, and per-IP rate limiting.
 """
 import argparse
 import hashlib
@@ -38,14 +38,25 @@ _ORIGIN_RE = re.compile(
     r'^https?://(127\.0\.0\.1|localhost)(:\d+)?$'
     r'|^https://[a-z0-9-]+\.project-echo-254\.pages\.dev$'
 )
+_EMO_HEAD_RE = re.compile(r'^(?:\[EMO\s*:\s*([a-z]+)\]\s*)+', re.I)
 _ZH_SPLIT_RE = re.compile(r'^(?P<main>.+?)\n+\s*(?:\[ZH\]|【中文】|中文[:：]).*$', re.S)
 _ZH_TAIL_RE = re.compile(r'^(?P<main>.+?)\n+\s*\[Z(?:H\]?)?\s*$', re.S)
+_ALLOWED_EMOTIONS = {
+    'smile', 'happy', 'joy', 'shy', 'sad', 'angry', 'surprised', 'focus', 'comfort', 'care', 'neutral'
+}
 
 
-def _clean_text(raw: str) -> str:
+def _clean_text(raw: str) -> tuple[str, str]:
     if not isinstance(raw, str):
-        return ''
+        return '', ''
     text = raw.replace('\r\n', '\n').replace('\r', '\n').strip()
+    inline_emo = ''
+    em = _EMO_HEAD_RE.match(text)
+    if em:
+        cand = (em.group(1) or '').lower()
+        if cand in _ALLOWED_EMOTIONS:
+            inline_emo = cand
+        text = text[em.end():].strip()
     m = _ZH_SPLIT_RE.match(text) or _ZH_TAIL_RE.match(text)
     if m:
         text = m.group('main')
@@ -54,7 +65,7 @@ def _clean_text(raw: str) -> str:
     text = re.sub(r'https?://[^\s<>，。！？；、]+', ' ', text)
     text = re.sub(r'[`*]+|__', '', text)
     text = re.sub(r'\s+', ' ', text).strip()
-    return text[:600]
+    return text[:600], inline_emo
 
 
 def _resolve_persona(payload: dict) -> str:
@@ -67,20 +78,24 @@ def _resolve_persona(payload: dict) -> str:
     return 'claude'
 
 
-def _find_cached_wav(who: str, raw_text: str, clean_text: str) -> bytes | None:
+def _find_cached_wav(who: str, raw_text: str, clean_text: str) -> tuple[bytes | None, str]:
     lines_dir = ps.root / who / 'lines'
     if not lines_dir.is_dir():
-        return None
+        return None, ''
     seen = []
     for cand in (raw_text.strip(), clean_text.strip()):
         if cand and cand not in seen:
             seen.append(cand)
     for cand in seen:
         h = hashlib.sha256(cand.encode('utf-8')).hexdigest()
+        if who == 'claude':
+            dp = lines_dir / f'desktop095-v1-{h}.wav'
+            if dp.is_file() and dp.stat().st_size > 44:
+                return dp.read_bytes(), 'native'
         p = lines_dir / f'v1-{h}.wav'
         if p.is_file() and p.stat().st_size > 44:
-            return p.read_bytes()
-    return None
+            return p.read_bytes(), ('native' if who != 'claude' else '')
+    return None, ''
 
 
 def _allow_origin(origin: str, extra_origins: set[str]) -> bool:
@@ -119,6 +134,7 @@ def make_handler(token: str, extra_origins: set[str], rate_limit: int, allow_loc
                 headers['Vary'] = 'Origin'
                 headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
                 headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization'
+                headers['Access-Control-Expose-Headers'] = 'X-Echo-Persona, X-Echo-Tempo, X-Echo-Emotion, X-Echo-Cached'
                 if self.headers.get('Access-Control-Request-Private-Network', '').lower() == 'true':
                     headers['Access-Control-Allow-Private-Network'] = 'true'
             return headers
@@ -141,15 +157,18 @@ def make_handler(token: str, extra_origins: set[str], rate_limit: int, allow_loc
             self.end_headers()
             self.wfile.write(body)
 
-        def _send_wav(self, data: bytes, persona: str, cached: bool):
+        def _send_wav(self, data: bytes, persona: str, cached: bool, tempo_hdr: str = 'native', emotion: str = ''):
             self.send_response(200)
             for k, v in self._cors_headers().items():
                 self.send_header(k, v)
             self.send_header('Content-Type', 'audio/wav')
             self.send_header('Cache-Control', 'no-store')
-            self.send_header('Access-Control-Expose-Headers', 'X-Echo-Persona')
             self.send_header('X-Echo-Persona', persona)
             self.send_header('X-Echo-Cached', '1' if cached else '0')
+            if tempo_hdr:
+                self.send_header('X-Echo-Tempo', tempo_hdr)
+            if emotion:
+                self.send_header('X-Echo-Emotion', emotion)
             self.send_header('Content-Length', str(len(data)))
             self.end_headers()
             self.wfile.write(data)
@@ -188,6 +207,7 @@ def make_handler(token: str, extra_origins: set[str], rate_limit: int, allow_loc
                     'half': bool(ps.USE_HALF),
                     'personas': ['claude', 'kurisu'],
                     'auth_required': bool(token),
+                    'features': ['emotion', 'native_tempo'],
                 })
                 return
             self._send_json(404, {'error': 'not found'})
@@ -226,27 +246,32 @@ def make_handler(token: str, extra_origins: set[str], rate_limit: int, allow_loc
                 return
 
             raw_text = str(payload.get('text') if 'text' in payload else payload.get('input') or '')
-            clean = _clean_text(raw_text)
+            clean, inline_emo = _clean_text(raw_text)
             if not clean:
                 self._send_json(400, {'error': 'empty text'})
                 return
             who = _resolve_persona(payload)
+            req_emo = str(payload.get('emotion') or '').strip().lower()
+            emotion = req_emo if req_emo in _ALLOWED_EMOTIONS else inline_emo
 
-            cached = _find_cached_wav(who, raw_text, clean)
-            if cached is not None:
-                self._send_wav(cached, who, True)
-                return
+            if not emotion:
+                cached, tempo_hdr = _find_cached_wav(who, raw_text, clean)
+                if cached is not None:
+                    self._send_wav(cached, who, True, tempo_hdr=tempo_hdr)
+                    return
 
+            tempo = 0.95 if who == 'claude' else 1.0
+            style = ps._select_voice_style(who, ps._normalize_ja_readings(clean), emotion)
             t0 = time.perf_counter()
             try:
                 with _SYNTH_LOCK:
-                    wav = ps.speak(who, clean)
+                    wav = ps.speak(who, clean, emotion=emotion, tempo=tempo)
             except Exception as exc:
                 self._send_json(500, {'error': f'synthesis failed: {exc}'})
                 return
             dt = time.perf_counter() - t0
-            print(f'[EchoWebVoice] synth {who} ({len(clean)}ch) in {dt:.2f}s', flush=True)
-            self._send_wav(wav, who, False)
+            print(f'[EchoWebVoice] synth {who}/{style} ({len(clean)}ch) in {dt:.2f}s', flush=True)
+            self._send_wav(wav, who, False, tempo_hdr='native', emotion=style)
 
     return EchoVoiceHandler
 
@@ -256,7 +281,7 @@ def main():
     parser.add_argument('-a', '--host', default='127.0.0.1', choices=('127.0.0.1', 'localhost', '::1'))
     parser.add_argument('-p', '--port', type=int, default=9880)
     parser.add_argument('--token', default=os.environ.get('ECHO_WEB_VOICE_TOKEN', ''))
-    parser.add_argument('--rate-limit', type=int, default=20, help='Max requests per minute per IP (0 = unlimited)')
+    parser.add_argument('--rate-limit', type=int, default=40, help='Max requests per minute per IP (0 = unlimited)')
     parser.add_argument('--allow-origin', action='append', default=[])
     parser.add_argument('--allow-local-no-auth', action='store_true', default=True, help='Allow direct same-PC loopback requests without Bearer token')
     parser.add_argument('--strict-local-auth', action='store_true', help='Require Bearer token even on direct loopback requests')

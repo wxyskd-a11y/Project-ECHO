@@ -90,8 +90,16 @@ function Normalize-EchoSubtitleKey([string]$Text) {
 }
 
 function Split-EchoBilingualText([string]$Text) {
-    if (!$Text) { return [pscustomobject]@{ Main=''; Zh=''; HasExplicitZh=$false } }
+    if (!$Text) { return [pscustomobject]@{ Main=''; Zh=''; Emotion=''; HasExplicitZh=$false } }
     $raw=$Text.Replace("`r`n","`n").Replace("`r","`n").Trim()
+    $emotion=''
+    # Strip optional leading emotion tag "[EMO:comfort]" (or partial streaming prefix "[EMO...")
+    if ($raw -match '(?si)^\[EMO\s*:\s*([a-z]+)\]\s*(.*)$') {
+        $emotion=$Matches[1].ToLowerInvariant()
+        $raw=$Matches[2].Trim()
+    } elseif ($raw -match '(?i)^\[E(?:M(?:O(?::[a-z]*)?)?)?\]?$') {
+        return [pscustomobject]@{ Main=''; Zh=''; Emotion=''; HasExplicitZh=$false }
+    }
     # Explicit bilingual marker emitted by online AI model:
     #   <Japanese text>
     #   [ZH] <Chinese translation>
@@ -100,14 +108,14 @@ function Split-EchoBilingualText([string]$Text) {
         $main=$Matches['main'].Trim()
         $zh=$Matches['zh'].Trim()
         if ($main -and $zh) {
-            return [pscustomobject]@{ Main=$main; Zh=$zh; HasExplicitZh=$true }
+            return [pscustomobject]@{ Main=$main; Zh=$zh; Emotion=$emotion; HasExplicitZh=$true }
         }
     }
     # Handle streaming partial tag "[ZH" at the very tail so raw tag never flashes during streaming.
     if ($raw -match '(?s)^(?<main>.+?)\n+\s*\[Z(?:H\]?)?\s*$') {
-        return [pscustomobject]@{ Main=$Matches['main'].Trim(); Zh=''; HasExplicitZh=$false }
+        return [pscustomobject]@{ Main=$Matches['main'].Trim(); Zh=''; Emotion=$emotion; HasExplicitZh=$false }
     }
-    return [pscustomobject]@{ Main=$raw; Zh=''; HasExplicitZh=$false }
+    return [pscustomobject]@{ Main=$raw; Zh=''; Emotion=$emotion; HasExplicitZh=$false }
 }
 
 function Resolve-EchoSubtitle([string]$Text) {
