@@ -106,18 +106,24 @@ try {
         [void][IO.Directory]::CreateDirectory($cfLogDir)
         $cfErrLog=Join-Path $cfLogDir 'web-tunnel.err.log'
         $cfOutLog=Join-Path $cfLogDir 'web-tunnel.out.log'
-        foreach ($f in $cfErrLog,$cfOutLog) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue } }
-        $tunnelProc=Start-Process -FilePath $cf.Source -ArgumentList @('tunnel','--url',"http://${BindHost}:${Port}",'--no-autoupdate','--protocol','http2') -WindowStyle Hidden -RedirectStandardOutput $cfOutLog -RedirectStandardError $cfErrLog -PassThru
-        $deadline=(Get-Date).AddSeconds(25)
-        while ((Get-Date) -lt $deadline -and !$tunnelProc.HasExited) {
-            if (Test-Path -LiteralPath $cfErrLog) {
-                $raw=Get-Content -LiteralPath $cfErrLog -Raw -ErrorAction SilentlyContinue
-                if ($raw -match 'https://[a-z0-9-]+\.trycloudflare\.com') {
-                    $resolvedPublic=$Matches[0]
-                    break
+        for ($try=1; $try -le 2 -and !$resolvedPublic; $try++) {
+            foreach ($f in $cfErrLog,$cfOutLog) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue } }
+            $tunnelProc=Start-Process -FilePath $cf.Source -ArgumentList @('tunnel','--url',"http://${BindHost}:${Port}",'--no-autoupdate') -WindowStyle Hidden -RedirectStandardOutput $cfOutLog -RedirectStandardError $cfErrLog -PassThru
+            $deadline=(Get-Date).AddSeconds(20)
+            while ((Get-Date) -lt $deadline -and !$tunnelProc.HasExited) {
+                if (Test-Path -LiteralPath $cfErrLog) {
+                    $raw=Get-Content -LiteralPath $cfErrLog -Raw -ErrorAction SilentlyContinue
+                    if ($raw -match 'https://[a-z0-9-]+\.trycloudflare\.com') {
+                        $resolvedPublic=$Matches[0]
+                        break
+                    }
                 }
+                Start-Sleep -Milliseconds 300
             }
-            Start-Sleep -Milliseconds 300
+            if (!$resolvedPublic -and $tunnelProc -and !$tunnelProc.HasExited) {
+                try { $tunnelProc.Kill() } catch {}
+                $tunnelProc=$null
+            }
         }
         if ($resolvedPublic) {
             Write-Host ""
