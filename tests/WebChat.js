@@ -274,11 +274,16 @@ const { pathToFileURL } = require('node:url');
     assert.equal(part.zh, '');
     assert.equal(resolveSubtitle('已结束这次专注计时。').zh, '');
 
-    // Verify site/audio/manifest.json covers all built-in web lines and every MP3 exists on disk
+    // Verify site/audio/manifest.json covers all built-in web lines for Claude & Kurisu (GPT has no static MP3 pack yet)
     const manifestPath = path.resolve(__dirname, '../site/audio/manifest.json');
     assert.ok(fs.existsSync(manifestPath), 'site/audio/manifest.json present');
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
     for (const [id, p] of Object.entries(PERSONAS)) {
+      if (id === 'gpt') {
+        assert.ok(resolveSubtitle(p.lines.welcome).zh.length > 2, 'gpt welcome zh subtitle present');
+        assert.ok(resolveSubtitle(p.lines.focus(25)).zh.includes('25'), 'gpt focus zh template works');
+        continue;
+      }
       const table = manifest[id] || {};
       const expected = [];
       for (const v of Object.values(p.lines)) {
@@ -361,6 +366,20 @@ const { pathToFileURL } = require('node:url');
       assert.equal(okRes.headers.get('X-Echo-Persona'), 'kurisu');
       assert.equal(okRes.headers.get('X-Echo-Tempo'), 'native');
       assert.equal(okRes.headers.get('X-Echo-Emotion'), 'shy');
+
+      // GPT persona proxies cleanly with dedicated persona='gpt' (Sawashiro Miyuki fine-tuned voice!)
+      const gptTtsRes = await ttsMod.onRequestPost({
+        request: new Request('https://project-echo-254.pages.dev/api/tts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Origin: 'https://project-echo-254.pages.dev', 'CF-Connecting-IP': '198.51.100.78' },
+          body: JSON.stringify({ text: '月下の雲海、綺麗ね。', persona: 'gpt', emotion: 'gentle' })
+        }),
+        env: { ECHO_GSV_URL: 'https://demo.trycloudflare.com', ECHO_GSV_TOKEN: 'secret-tok' },
+        waitUntil() {}
+      });
+      assert.equal(gptTtsRes.status, 200);
+      assert.equal(seenBody.persona, 'gpt');
+      assert.equal(seenBody.emotion, 'gentle');
 
       // Offline upstream probe returns available=false instead of misleading available=true
       globalThis.fetch = async () => { throw new Error('ECONNREFUSED'); };

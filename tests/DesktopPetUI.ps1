@@ -3,11 +3,13 @@
 }
 Check-PetUI ($TestUI -and $null -ne (Get-DeskPart PetModeBtn) -and $null -ne ($window.FindName('StationPetBtn'))) 'pet mode buttons present'
 
-# Verify transparent PNG alpha mask extraction on both shipped cutouts.
+# Verify transparent PNG alpha mask extraction on all three shipped cutouts.
 $claudeMask=Get-EchoPetPngMask 'claude' $state.Personas[0].ImagePath
 $kurisuMask=Get-EchoPetPngMask 'kurisu' $state.Personas[1].ImagePath
+$gptMask=Get-EchoPetPngMask 'gpt' $state.Personas[2].ImagePath
 Check-PetUI ($claudeMask -and $claudeMask.Length -eq (48*64) -and $claudeMask[0] -eq 0 -and (Test-EchoPetAlphaHit $claudeMask 48 64 0.5 0.5 20)) 'claude png alpha mask'
 Check-PetUI ($kurisuMask -and $kurisuMask.Length -eq (48*64) -and $kurisuMask[0] -eq 0 -and (Test-EchoPetAlphaHit $kurisuMask 48 64 0.5 0.5 20)) 'kurisu png alpha mask'
+Check-PetUI ($gptMask -and $gptMask.Length -eq (48*64) -and $gptMask[0] -eq 0 -and (Test-EchoPetAlphaHit $gptMask 48 64 0.5 0.5 20)) 'gpt png alpha mask'
 
 # Enter Desktop Pet mode from Lounge via button.
 Press-Control OpenLounge
@@ -45,7 +47,9 @@ Check-PetUI (!$pet.Config.Locked) 'pet unlock click-through'
 $petCm=Build-EchoPetContextMenu
 Check-PetUI ($petCm.Items.Count -ge 8) 'context menu items built'
 
-# Switch back to Claude and exit Pet mode cleanly via chat command.
+# Switch through GPT Dragon Girl and back to Claude, then exit Pet mode cleanly via chat command.
+Submit-Message '切换角色'
+Check-PetUI ($state.Persona.id -eq 'gpt' -and $pet.BubbleParts['PetBubbleSpeaker'].Text.Contains('GPT 龙娘') -and $pet.PortraitImg.Source -eq $portraits['gpt']) 'switch to gpt in pet mode'
 Submit-Message '切换角色'
 Check-PetUI ($state.Persona.id -eq 'claude' -and $voice.Session.SpeakingPersonaId -eq 'claude') 'switch back to claude in pet mode'
 Submit-Message '返回电台'

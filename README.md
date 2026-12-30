@@ -1,8 +1,8 @@
 # Project ECHO
 
-回响计划是一款从 Windows 桌面起步的个人陪伴助手。默认离线运行，支持专注计时、本地规则和可选的模型对话。内置 Claude（默认）和牧濑红莉栖。点击角色切换按钮或输入「切换角色」，正在运行或暂停的专注计时都会保留。角色与对话模型可分别选择。
+回响计划是一款从 Windows 桌面起步的个人陪伴助手。默认离线运行，支持专注计时、本地规则和可选的模型对话。内置 **Claude（默认 · 暮色电台）**、**牧濑红莉栖（夜间实验室）** 与 **GPT 龙娘（月下拾光）** 三位常驻角色。点击角色切换按钮或输入「切换角色」，正在运行或暂停的专注计时都会保留。角色与对话模型可分别选择。
 
-[English](README_EN.md) · [线上官网与 Live2D 预览](https://project-echo-254.pages.dev) · [架构与实施顺序](docs/architecture.md) · [运行与测试规范](docs/spec.md) · [自动测试](https://github.com/wxyskd-a11y/Project-ECHO/actions)
+[English](README_EN.md) · [线上官网与 Live2D 预览](https://project-echo-254.pages.dev) · [架构与实施顺序](docs/architecture.md) · [运行与测试规范](docs/spec.md) · [GPT 龙娘交付说明](docs/gpt-dragon-delivery.md) · [自动测试](https://github.com/wxyskd-a11y/Project-ECHO/actions)
 
 ## 快速开始
 
@@ -27,10 +27,10 @@
 
 ## 线上官网与网页端 Live2D 舞台
 
-无需下载安装即可在浏览器直接体验 Project ECHO 暮色电台与双角色 Live2D 舞台。
+无需下载安装即可在浏览器直接体验 Project ECHO 三场景主题与三位常驻角色 Live2D 舞台。
 
 - **在线预览**：https://project-echo-254.pages.dev （由 Cloudflare Pages 直接从本仓库 `site/` 目录自动构建部署）
-- **实时 Live2D 交互舞台**（[site/live2d](site/live2d)）：支持全页鼠标视线跟随、镜头切换（近景 / 中景 / 全身）、Claude 的交叠与垂手、牧濑红莉栖的抱胸与垂手，以及「摸头 / 招手 / 扶胸 / 眨眼 / 开心」等动作与表情联动；开启系统减少动态效果时自动回退静帧立绘。
+- **实时 Live2D 交互舞台**（[site/live2d](site/live2d)）：支持全页鼠标视线跟随、镜头切换（近景 / 中景 / 全身）、三角色专属主题场景与转场（Claude 暮色电台 · ECHO 日轮、牧濑红莉栖夜间实验室 · Nixie 辉光管、GPT 龙娘月下拾光 · 天龙座星座图），以及摸头、招手、戳脸、轻触龙角/龙尾、互动小蓝云等动作与表情联动；开启系统减少动态效果时自动回退静帧立绘。
 - **浏览器互动试玩**支持免费 Workers AI、自定义 OpenAI 兼容接口和本地规则。舞台和聊天区的角色选择同步，浏览器会记住上次选择。切换角色会重开网页对话。网页记忆按角色分开，仅在当前页面内保留。首次访问默认开启角色朗读，点击角色、切换角色或聊天后播放，关闭后浏览器会记住静音选择。麦克风每次加载默认关闭。开启麦克风后按键才会请求权限，识别文字可先修改再发送。浏览器语音服务可能联网，在线对话会发送消息及已启用的记忆上下文。
 
 ## 项目架构
@@ -107,11 +107,12 @@ flowchart LR
 
 朗读时当前角色的 Live2D 口型随播放状态联动。点击「停止朗读」、按 Esc、按键说话或发送新消息都可立即打断。也可直接输入本地指令 `语音状态`、`开启朗读`、`关闭朗读`、`朗读 …`、`停止朗读`、`开启麦克风`、`关闭麦克风`。
 
-## 双角色全身 Cubism 舞台
+## 三角色全身 Live2D 舞台
 
-桌面版从 `runtime/live2d/model/` 读取本机 4K 模型包，网页版从 `site/live2d/model/` 读取 2K 模型包。桌面安装 Cubism 运行库后，把 `Claude` 和 `Kurisu` 目录放在模型根目录，保留各自的 `*.echo.json` 标记、贴图和物理文件。
+桌面版从 `runtime/live2d/model/` 读取本机模型包，网页版从 `site/live2d/model/` 读取网页模型包。桌面安装 Cubism 运行库后，将 `Claude`、`Kurisu` 与 `GptDragon` 目录放在模型根目录，保留各自的标记、贴图和物理文件。
 
-牧濑红莉栖使用 `Kurisu/Kurisu.model3.json`（自然垂手）和 `Kurisu/Folded/KurisuFolded.model3.json`（抱胸）。两种站姿齐备时默认抱胸中景。切换角色沿用当前站姿，桌面缺少红莉栖模型时显示 `assets/kurisu.png`。
+- **牧濑红莉栖**：使用 `Kurisu/Kurisu.model3.json`（自然垂手）和 `Kurisu/Folded/KurisuFolded.model3.json`（抱胸）。两种站姿齐备时默认抱胸中景。切换角色沿用当前站姿，桌面缺少红莉栖模型时显示 `assets/kurisu.png`。
+- **GPT 龙娘（月下拾光）**：使用 79 层精修网格骨骼模型（`GptDragon/`，含 4× 超采样手绘紫晶瞳孔、92px 原画级眼距、16 种傲娇清冷性格表情、0 穿模双臂动作、120Hz 丝绸衣裙流苏物理与独立生命系统小蓝云），配套「月下拾光」主题场景与专属本地语音扩展接口；桌面缺少模型时自动回退 `assets/gpt.png`。详见 [docs/gpt-dragon-delivery.md](docs/gpt-dragon-delivery.md)。
 
 ### Claude 模型兼容性
 

@@ -366,6 +366,7 @@ function Get-EchoPersonaVoiceSpec([string]$PersonaId='') {
     switch ($PersonaId.Trim().ToLowerInvariant()) {
         'claude' { return [pscustomobject]@{ PersonaId='claude'; DisplayName='Claude'; VoiceLabel='早见沙织声线 · 0.95×'; Speed=0.95 } }
         'kurisu' { return [pscustomobject]@{ PersonaId='kurisu'; DisplayName='牧濑红莉栖'; VoiceLabel='原版声线 · 原速'; Speed=1.0 } }
+        'gpt'    { return [pscustomobject]@{ PersonaId='gpt'; DisplayName='GPT 龙娘'; VoiceLabel='沢城みゆき声线 · 专属微调'; Speed=1.0 } }
         default { return $null }
     }
 }
@@ -380,7 +381,7 @@ function Get-EchoPersonaLineHash([string]$Text) {
 
 function Find-EchoPersonaCachedLine([string]$RootDir,[string]$PersonaId,[string]$RawText,[string]$CleanText='') {
     $who=$PersonaId.Trim().ToLowerInvariant()
-    if (!$RootDir -or $who -notin 'claude','kurisu') { return '' }
+    if (!$RootDir -or $who -notin 'claude','kurisu','gpt') { return '' }
     $linesDir=Join-Path (Join-Path $RootDir $who) 'lines'
     if (![IO.Directory]::Exists($linesDir)) { return '' }
     $rawMain=$RawText
@@ -456,7 +457,7 @@ function Resolve-EchoPersonaVoicePack([string]$RootDir='',[string]$PersonaId='')
     $result.PythonExe=$foundPython
     $result.Accelerator=if ($foundPython -like '*\gpu\Scripts\python.exe') { 'gpu' } else { 'cpu' }
     $ready=[Collections.Generic.List[string]]::new()
-    foreach ($who in 'claude','kurisu') {
+    foreach ($who in 'claude','kurisu','gpt') {
         $dir=Join-Path $foundRoot $who
         $refDir=Join-Path $dir 'reference'
         $hasCkpt=[IO.Directory]::Exists($dir) -and (@([IO.Directory]::GetFiles($dir,'*.ckpt')).Count -gt 0)
@@ -473,7 +474,7 @@ function Resolve-EchoPersonaVoicePack([string]$RootDir='',[string]$PersonaId='')
     $result.ReadyPersonas=@($ready.ToArray())
     if ($PersonaId -and $PersonaId.Trim()) {
         $who=$PersonaId.Trim().ToLowerInvariant()
-        if ($who -notin 'claude','kurisu') {
+        if ($who -notin 'claude','kurisu','gpt') {
             $result.Error='当前角色暂无本地日语语音模型。'
             return $result
         }
@@ -970,7 +971,7 @@ function Start-EchoVoiceWarmup($Session,[string]$PersonaId='') {
     $who=if ($PersonaId -and $PersonaId.Trim()) { $PersonaId.Trim().ToLowerInvariant() }
          elseif ($Session.CurrentPersonaId) { $Session.CurrentPersonaId.Trim().ToLowerInvariant() }
          else { 'claude' }
-    if ($who -notin 'claude','kurisu') { return $false }
+    if ($who -notin 'claude','kurisu','gpt') { return $false }
     $rootOverride=if ($Session.PersonaVoiceDirOverride) { $Session.PersonaVoiceDirOverride } else { $cfg.PersonaVoiceDir }
     $pack=Resolve-EchoPersonaVoicePack -RootDir $rootOverride -PersonaId $who
     if (!$pack.OK) { return $false }

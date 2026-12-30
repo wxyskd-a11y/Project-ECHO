@@ -42,8 +42,19 @@ _EMO_HEAD_RE = re.compile(r'^(?:\[EMO\s*:\s*([a-z]+)\]\s*)+', re.I)
 _ZH_SPLIT_RE = re.compile(r'^(?P<main>.+?)\n+\s*(?:\[ZH\]|【中文】|中文[:：]).*$', re.S)
 _ZH_TAIL_RE = re.compile(r'^(?P<main>.+?)\n+\s*\[Z(?:H\]?)?\s*$', re.S)
 _ALLOWED_EMOTIONS = {
-    'smile', 'happy', 'joy', 'shy', 'sad', 'angry', 'surprised', 'focus', 'comfort', 'care', 'neutral'
+    'smile', 'happy', 'joy', 'shy', 'sad', 'angry', 'surprised', 'focus', 'comfort', 'care', 'neutral',
+    'daily', 'proud', 'smirk', 'disdain', 'speechless', 'tsundere', 'puff', 'hurt', 'sleepy', 'serious', 'gentle', 'jealous',
 }
+
+
+def _installed_personas() -> list[str]:
+    out = []
+    for who in ('claude', 'kurisu', 'gpt'):
+        d = ps.root / who
+        ref = d / 'reference'
+        if d.is_dir() and any(d.glob('*.ckpt')) and any(d.glob('*.pth')) and (ref / 'reference.wav').is_file():
+            out.append(who)
+    return out or ['claude', 'kurisu']
 
 
 def _clean_text(raw: str) -> tuple[str, str]:
@@ -71,6 +82,10 @@ def _clean_text(raw: str) -> tuple[str, str]:
 def _resolve_persona(payload: dict) -> str:
     for key in ('persona', 'voice', 'speaker'):
         val = str(payload.get(key) or '').strip().lower()
+        if not val:
+            continue
+        if 'gpt' in val or '龙娘' in val or 'dragon' in val:
+            return 'gpt'
         if 'kurisu' in val or '红莉栖' in val or '紅莉栖' in val:
             return 'kurisu'
         if 'claude' in val or 'hayami' in val or '早见' in val:
@@ -205,7 +220,7 @@ def make_handler(token: str, extra_origins: set[str], rate_limit: int, allow_loc
                     'provider': 'echo_persona_ja',
                     'device': 'cuda' if ps.USE_CUDA else 'cpu',
                     'half': bool(ps.USE_HALF),
-                    'personas': ['claude', 'kurisu'],
+                    'personas': _installed_personas(),
                     'auth_required': bool(token),
                     'features': ['emotion', 'native_tempo'],
                 })
@@ -251,6 +266,9 @@ def make_handler(token: str, extra_origins: set[str], rate_limit: int, allow_loc
                 self._send_json(400, {'error': 'empty text'})
                 return
             who = _resolve_persona(payload)
+            if who not in _installed_personas():
+                self._send_json(422, {'error': f'persona voice model not installed: {who}', 'reason': 'persona_voice_unavailable'})
+                return
             req_emo = str(payload.get('emotion') or '').strip().lower()
             emotion = req_emo if req_emo in _ALLOWED_EMOTIONS else inline_emo
 
@@ -285,7 +303,7 @@ def main():
     parser.add_argument('--allow-origin', action='append', default=[])
     parser.add_argument('--allow-local-no-auth', action='store_true', default=True, help='Allow direct same-PC loopback requests without Bearer token')
     parser.add_argument('--strict-local-auth', action='store_true', help='Require Bearer token even on direct loopback requests')
-    parser.add_argument('--warm', default='claude', choices=('none', 'claude', 'kurisu', 'all'))
+    parser.add_argument('--warm', default='claude', choices=('none', 'claude', 'kurisu', 'gpt', 'all'))
     args = parser.parse_args()
 
     extra_origins = {o.strip() for o in args.allow_origin if o and o.strip()}
@@ -293,7 +311,7 @@ def main():
     server = ThreadingHTTPServer((args.host, args.port), make_handler(args.token.strip(), extra_origins, args.rate_limit, allow_local))
 
     def _bg_warm():
-        targets = ('claude', 'kurisu') if args.warm == 'all' else (() if args.warm == 'none' else (args.warm,))
+        targets = tuple(_installed_personas()) if args.warm == 'all' else (() if args.warm == 'none' else (args.warm,))
         for who in targets:
             try:
                 with _SYNTH_LOCK:

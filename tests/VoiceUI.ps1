@@ -189,10 +189,16 @@ try {
     $kurisuTurnIndex=(Get-DeskPart Messages).Children.Count - 2
     $beforeReturnCancels=$voiceMock.MockCancels
     Press-Chat Change
-    Check-VoiceUI ($state.Persona.id -eq 'claude' -and $voiceMock.MockCancels -ge ($beforeReturnCancels + 1) -and
+    Check-VoiceUI ($state.Persona.id -eq 'gpt' -and $voiceMock.MockCancels -ge ($beforeReturnCancels + 1) -and
+        $voiceMock.CurrentPersonaId -eq 'gpt' -and $voiceMock.SpeakingPersonaId -eq 'gpt' -and
+        $voiceMock.MockPersonaRequests[-1].PersonaId -eq 'gpt' -and $voiceMock.MockPersonaRequests[-1].Speed -eq 1.0 -and
+        $voiceMock.MockPersonaRequests[-1].Text -eq (Format-EchoSpeechText $state.Persona.greeting) -and
+        (Get-DeskPart VoicePersonaInfo).Text.Contains('GPT 龙娘')) 'switch to gpt stops kurisu and uses dedicated gpt voice'
+    Press-Chat Change
+    Check-VoiceUI ($state.Persona.id -eq 'claude' -and
         $voiceMock.CurrentPersonaId -eq 'claude' -and $voiceMock.SpeakingPersonaId -eq 'claude' -and
         $voiceMock.MockPersonaRequests[-1].PersonaId -eq 'claude' -and $voiceMock.MockPersonaRequests[-1].Speed -eq 0.95 -and
-        (Get-DeskPart VoicePersonaInfo).Text.Contains('Claude')) 'switch back to claude stops kurisu and restores voice'
+        (Get-DeskPart VoicePersonaInfo).Text.Contains('Claude')) 'switch back to claude restores voice'
     $kurisuReadBtn=(Get-DeskPart Messages).Children[$kurisuTurnIndex].Children[1].Children[1]
     $kurisuReadBtn.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
     Check-VoiceUI ($voiceMock.SpeakingPersonaId -eq 'kurisu' -and $voiceMock.MockPersonaRequests[-1].PersonaId -eq 'kurisu') 'turn read button keeps original persona voice'

@@ -15,11 +15,336 @@
     user-select: none;
     -webkit-user-select: none;
   }
+  body.theme-snowbound {
+    background: radial-gradient(circle at 50% 22%, #26334C 0%, #192238 54%, #101522 100%);
+  }
+  #backdropLayer {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+    display: none;
+  }
+  #backdropLayer img,
+  #backdropLayer video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 6% 48%;
+    filter: blur(1.4px) saturate(1.02) brightness(0.78);
+  }
+  #backdropScrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(16, 21, 34, 0.30) 0%, rgba(16, 21, 34, 0.18) 48%, rgba(16, 21, 34, 0.46) 100%);
+  }
   canvas {
+    position: relative;
+    z-index: 1;
     display: block;
     width: 100%;
     height: 100%;
     cursor: pointer;
+  }
+  #stage-transition-fx {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    overflow: hidden;
+    pointer-events: none;
+    opacity: 0;
+    isolation: isolate;
+    color: #ffdd9a;
+    font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif;
+    backdrop-filter: blur(8px) saturate(0.78);
+    background: radial-gradient(ellipse at 50% 48%, rgba(75, 33, 10, 0.88) 0%, rgba(52, 20, 5, 0.94) 42%, rgba(18, 9, 4, 0.97) 94%);
+  }
+  #stage-transition-fx:not([hidden]) {
+    display: grid;
+    place-items: center;
+  }
+  #stage-transition-fx::before,
+  #stage-transition-fx::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  #stage-transition-fx::before {
+    opacity: 0.32;
+    background: radial-gradient(ellipse at 50% 46%, #ffb440 0%, transparent 50%);
+  }
+  #stage-transition-fx::after {
+    inset: 4%;
+    border-block: 1px solid rgba(255, 221, 154, 0.28);
+    mask-image: linear-gradient(90deg, transparent, #000 22% 78%, transparent);
+  }
+  #stage-transition-fx .sfx-layer {
+    position: absolute;
+  }
+  #stage-transition-fx .sfx-silk {
+    inset: -50%;
+    opacity: 0.56;
+  }
+  #stage-transition-fx[data-target="claude"] .sfx-silk {
+    background: linear-gradient(116deg, transparent 31%, rgba(247, 166, 77, 0.16) 36%, rgba(255, 220, 166, 0.65) 36.1%, rgba(255, 151, 32, 0.10) 36.25%, transparent 42% 59%, rgba(249, 137, 52, 0.22) 64%, rgba(255, 206, 114, 0.58) 64.1%, transparent 64.3%);
+  }
+  #stage-transition-fx .sfx-crest {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    place-items: center;
+    gap: clamp(6px, 1.8vmin, 16px);
+    padding: 4vmin;
+    text-align: center;
+    text-shadow: 0 2px 13px rgba(0, 0, 0, 0.75), 0 0 26px currentColor;
+  }
+  #stage-transition-fx .sfx-crest small {
+    font: 600 clamp(9px, 2.2vmin, 15px)/1.45 "Cascadia Mono", Consolas, monospace;
+    letter-spacing: 0.20em;
+    padding-left: 0.20em;
+  }
+  #stage-transition-fx .sfx-crest strong {
+    font: 600 clamp(22px, 6.2vmin, 54px)/1.2 Georgia, "Source Han Serif SC", "Songti SC", serif;
+    color: #fffaf1;
+  }
+  #stage-transition-fx .sfx-hidden,
+  #stage-transition-fx .sfx-winter-map,
+  #stage-transition-fx .sfx-solar-disc,
+  #stage-transition-fx .sfx-corona,
+  #stage-transition-fx .sfx-scope,
+  #stage-transition-fx .sfx-raster,
+  #stage-transition-fx .sfx-solar-seal,
+  #stage-transition-fx .sfx-sun-word,
+  #stage-transition-fx .sfx-divergence,
+  #stage-transition-fx .sfx-moon-seal {
+    display: none;
+  }
+  #stage-transition-fx .sfx-sparks {
+    inset: 0;
+  }
+  #stage-transition-fx .sfx-sparks i {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 2px;
+    height: clamp(8px, 2.6vmin, 26px);
+    font-style: normal;
+    background: linear-gradient(transparent, currentColor);
+    box-shadow: 0 0 10px 1px rgba(255, 198, 84, 0.52);
+  }
+  #stage-transition-fx .sfx-sparks i:nth-child(3n) {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 14px 4px currentColor;
+  }
+  #stage-transition-fx[data-target="claude"] .sfx-solar-disc,
+  #stage-transition-fx[data-target="claude"] .sfx-corona,
+  #stage-transition-fx[data-target="claude"] .sfx-solar-seal,
+  #stage-transition-fx[data-target="claude"] .sfx-sun-word {
+    display: block;
+  }
+  #stage-transition-fx .sfx-corona {
+    inset: 0;
+    margin: auto;
+    width: 78vmin;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 1px solid #ffc261;
+    background: repeating-conic-gradient(rgba(255, 206, 112, 0.44) 0 0.22deg, transparent 0.30deg 3deg);
+    mask-image: radial-gradient(closest-side, transparent 66%, rgba(0, 0, 0, 0.48) 74%, #000 98%, transparent 99%);
+  }
+  #stage-transition-fx .sfx-solar-disc {
+    width: 88vmin;
+    height: 88vmin;
+    inset: 0;
+    margin: auto;
+    opacity: 0.94;
+    mask-image: radial-gradient(closest-side, transparent 44%, #000 63%);
+    filter: brightness(1.36) drop-shadow(0 0 8px #ffae46);
+  }
+  #stage-transition-fx .sfx-solar-seal {
+    width: clamp(54px, 16vmin, 138px);
+    height: auto;
+    filter: brightness(1.55) drop-shadow(0 0 10px #ff9824);
+  }
+  #stage-transition-fx .sfx-sun-word {
+    font: 500 clamp(34px, 10.2vmin, 92px)/1.04 Georgia, serif;
+    color: #fff1c7;
+    letter-spacing: 0.19em;
+    padding-left: 0.19em;
+  }
+  #stage-transition-fx[data-target="claude"] .sfx-crest strong {
+    font-size: clamp(18px, 4vmin, 36px);
+    font-style: italic;
+    letter-spacing: 0.04em;
+  }
+  #stage-transition-fx[data-target="claude"] .sfx-crest::before {
+    content: "";
+    position: absolute;
+    width: 62vmin;
+    aspect-ratio: 1;
+    z-index: -1;
+    border: 1px solid rgba(251, 182, 89, 0.56);
+    border-radius: 50%;
+    outline: 1px solid rgba(255, 223, 157, 0.26);
+    outline-offset: 8px;
+    background: radial-gradient(rgba(83, 35, 10, 0.68), rgba(52, 19, 5, 0.78));
+    box-shadow: inset 0 0 54px rgba(255, 167, 56, 0.16), 0 0 32px rgba(232, 129, 22, 0.28);
+  }
+  #stage-transition-fx[data-target="kurisu"] {
+    color: #9ef6e6;
+    background: repeating-linear-gradient(rgba(148, 255, 245, 0.05) 0 1px, transparent 1px 4px), radial-gradient(ellipse, rgba(9, 39, 39, 0.93), rgba(2, 14, 20, 0.97) 78%);
+  }
+  #stage-transition-fx[data-target="kurisu"]::before {
+    background: linear-gradient(rgba(97, 243, 255, 0.20) 1px, transparent 1px), linear-gradient(90deg, rgba(97, 243, 255, 0.20) 1px, transparent 1px);
+    background-size: 6vmin 6vmin;
+    mask-image: radial-gradient(ellipse, transparent 12%, #000 46%, transparent 94%);
+  }
+  #stage-transition-fx[data-target="kurisu"]::after {
+    border-color: rgba(158, 246, 230, 0.28);
+  }
+  #stage-transition-fx[data-target="kurisu"] .sfx-raster,
+  #stage-transition-fx[data-target="kurisu"] .sfx-scope {
+    display: block;
+  }
+  #stage-transition-fx .sfx-raster {
+    inset: 50% 0 auto;
+    height: 1px;
+    background: rgba(160, 255, 251, 0.68);
+    box-shadow: 0 0 20px 4px rgba(19, 255, 238, 0.36);
+  }
+  #stage-transition-fx .sfx-scope {
+    width: min(84vw, 94vh);
+    height: min(62vh, 72vw);
+    border: 1px solid rgba(129, 255, 229, 0.38);
+    outline: 3px solid #a1f9eb;
+    outline-offset: 5px;
+    mask-image: linear-gradient(90deg, #000 7%, transparent 7% 93%, #000 93%), linear-gradient(#000 10%, transparent 10% 90%, #000 90%);
+    mask-composite: intersect;
+  }
+  #stage-transition-fx[data-target="kurisu"] .sfx-silk {
+    background: linear-gradient(90deg, transparent 28%, rgba(54, 255, 240, 0.16) 34%, rgba(169, 255, 247, 0.68) 34.1%, transparent 34.25% 65%, rgba(255, 173, 99, 0.42) 65.1%, rgba(255, 141, 48, 0.12) 68%, transparent 72%);
+  }
+  #stage-transition-fx[data-target="kurisu"] .sfx-crest {
+    gap: clamp(10px, 2.4vmin, 22px);
+  }
+  #stage-transition-fx[data-target="kurisu"] .sfx-crest strong {
+    letter-spacing: 0.08em;
+    padding-left: 0.08em;
+  }
+  #stage-transition-fx[data-target="kurisu"] .sfx-divergence {
+    display: flex;
+    align-items: center;
+    gap: 0.105em;
+    color: #ffb165;
+    font: 500 min(11.5vw, 12.2vh)/1 "Cascadia Mono", Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 2px #ffefac, 0 0 0.13em #ff6013, 0 0 0.48em #ff4b00;
+  }
+  #stage-transition-fx .sfx-divergence i {
+    position: relative;
+    display: grid;
+    place-content: center;
+    width: 0.77em;
+    height: 1.35em;
+    font-style: normal;
+    border: 1px solid rgba(242, 176, 111, 0.62);
+    border-radius: 46% 46% 18% 18% / 25% 25% 12% 12%;
+    background: linear-gradient(104deg, transparent 10%, rgba(255, 241, 214, 0.28) 12%, transparent 18%), linear-gradient(90deg, rgba(255, 114, 35, 0.13), transparent 25% 82%, rgba(245, 114, 53, 0.18)), rgba(28, 17, 16, 0.94);
+    box-shadow: inset 0 -0.1em 0.14em rgba(255, 103, 0, 0.28), 0 0 0.25em rgba(255, 99, 0, 0.22), 0 0.05em #724934, 0 0.09em #151a1c;
+  }
+  #stage-transition-fx .sfx-divergence i::before {
+    content: "8";
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    opacity: 0.14;
+  }
+  #stage-transition-fx .sfx-divergence b {
+    font-size: 0.75em;
+    align-self: end;
+  }
+  #stage-transition-fx[data-target="kurisu"] .sfx-sparks i {
+    background: #73ffe4;
+    width: 2px;
+    box-shadow: 0 0 9px #41ffcc;
+  }
+  #stage-transition-fx[data-target="kurisu"] .sfx-sparks i:nth-child(3n+1) {
+    width: auto;
+    height: auto;
+    color: #ffac69;
+    background: none;
+    box-shadow: none;
+    font: clamp(10px, 1.8vmin, 15px) "Cascadia Mono", Consolas, monospace;
+    text-shadow: 0 0 8px #ef6a22;
+  }
+  #stage-transition-fx[data-target="gpt"] {
+    color: #d1e9ff;
+    background: radial-gradient(ellipse, rgba(22, 21, 54, 0.94) 10%, rgba(26, 36, 81, 0.94) 46%, rgba(7, 11, 32, 0.97));
+  }
+  #stage-transition-fx[data-target="gpt"]::before {
+    background: radial-gradient(ellipse at center, rgba(125, 116, 255, 0.48), transparent 60%);
+  }
+  #stage-transition-fx[data-target="gpt"]::after {
+    border-color: rgba(209, 233, 255, 0.28);
+  }
+  #stage-transition-fx[data-target="gpt"] .sfx-winter-map,
+  #stage-transition-fx[data-target="gpt"] .sfx-moon-seal {
+    display: block;
+  }
+  #stage-transition-fx .sfx-winter-map {
+    width: min(98vw, 96vh);
+    height: auto;
+    margin: auto;
+    inset: 0;
+    font: 15px "Cascadia Mono", Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+  #stage-transition-fx .sfx-trace {
+    stroke-width: 2.3;
+    stroke-linejoin: round;
+    stroke-dasharray: 1;
+    stroke: #bcdefe;
+    filter: drop-shadow(0 0 5px #89daff);
+  }
+  #stage-transition-fx .sfx-orbit-tail {
+    stroke: #ffffff;
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-dasharray: 0.055 1.1;
+    filter: drop-shadow(0 0 6px #89daff);
+  }
+  #stage-transition-fx[data-target="gpt"] .sfx-silk {
+    background: conic-gradient(from 214deg at 54% 72%, transparent, rgba(99, 239, 255, 0.16) 82deg, rgba(226, 220, 255, 0.28) 94deg, transparent 110deg, rgba(164, 138, 255, 0.28) 169deg, rgba(152, 238, 255, 0.28) 173deg, transparent 180deg);
+  }
+  #stage-transition-fx[data-target="gpt"] .sfx-crest {
+    background: radial-gradient(ellipse, #161a43 12%, rgba(20, 28, 65, 0.80) 40%, transparent 72%);
+  }
+  #stage-transition-fx .sfx-moon-seal {
+    width: clamp(44px, 10vmin, 88px);
+    height: auto;
+    filter: drop-shadow(0 0 8px #9cb6ff);
+  }
+  #stage-transition-fx[data-target="gpt"] .sfx-sparks i {
+    color: #d5c6ff;
+    box-shadow: 0 0 10px #83e9ff;
+  }
+  #stage-transition-fx[data-target="gpt"] .sfx-sparks i:nth-child(2n) {
+    width: 11px;
+    height: 11px;
+    background: currentColor;
+    clip-path: polygon(50% 0, 61% 38%, 100% 50%, 61% 62%, 50% 100%, 39% 62%, 0 50%, 39% 38%);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #stage-transition-fx {
+      display: none !important;
+    }
   }
 </style>
 <script src="https://echo.vendor/live2dcubismcore.min.js"></script>
@@ -28,8 +353,104 @@
 <script src="claude-cubism.js"></script>
 <script src="claude-portrait.js"></script>
 <script src="claude-original.js?v=echo-ja-25"></script>
+<script src="gpt-dragon-speech.js?v=echo-gpt-8.2"></script>
+<script src="gpt-dragon-cloud.js?v=echo-gpt-8.2"></script>
+<script src="gpt-dragon-behavior.js?v=echo-gpt-8.2"></script>
+<script src="gpt-dragon-rig.js?v=echo-gpt-8.2"></script>
 </head>
 <body>
+<div id="backdropLayer">
+  <img id="backdropPoster" alt="" style="display:none">
+  <video id="backdropVideo" muted loop playsinline style="display:none"></video>
+  <div id="backdropScrim"></div>
+</div>
+<div id="stage-transition-fx" aria-hidden="true" hidden>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <g id="sfx-sun-ray">
+        <ellipse cx="134.0" cy="112.0" rx="4" ry="3.7" fill="#EC904E"/>
+        <ellipse cx="144.2" cy="112.0" rx="4" ry="3.7" fill="#F9A767"/>
+        <ellipse cx="154.4" cy="106.9" rx="4" ry="3.7" fill="#F4A662"/>
+        <ellipse cx="154.4" cy="117.1" rx="4" ry="3.7" fill="#EC904E"/>
+        <ellipse cx="164.6" cy="106.9" rx="4" ry="3.7" fill="#EC904E"/>
+        <ellipse cx="164.6" cy="117.1" rx="4" ry="3.7" fill="#F9A767"/>
+        <ellipse cx="174.8" cy="106.9" rx="4" ry="3.7" fill="#F9A767"/>
+        <ellipse cx="174.8" cy="117.1" rx="4" ry="3.7" fill="#F4A662"/>
+        <ellipse cx="118" cy="112" rx="8" ry="1.65" fill="#FF934E"/>
+      </g>
+      <g id="sfx-sun-ray-long">
+        <use href="#sfx-sun-ray"/>
+        <ellipse cx="185.0" cy="106.9" rx="4" ry="3.7" fill="#EC904E"/>
+        <ellipse cx="185.0" cy="117.1" rx="4" ry="3.7" fill="#F9A767"/>
+        <ellipse cx="195.2" cy="106.9" rx="4" ry="3.7" fill="#F9A767"/>
+        <ellipse cx="195.2" cy="117.1" rx="4" ry="3.7" fill="#F4A662"/>
+      </g>
+      <g id="sfx-sun-axis">
+        <ellipse cx="134.0" cy="112.0" rx="4" ry="3.7" fill="#EC904E"/>
+        <ellipse cx="144.2" cy="112.0" rx="4" ry="3.7" fill="#F9A767"/>
+        <ellipse cx="154.4" cy="112.0" rx="4" ry="3.7" fill="#F4A662"/>
+        <ellipse cx="164.6" cy="112.0" rx="4" ry="3.7" fill="#EC904E"/>
+        <ellipse cx="174.8" cy="112.0" rx="4" ry="3.7" fill="#F9A767"/>
+        <ellipse cx="185.0" cy="112.0" rx="4" ry="3.7" fill="#F4A662"/>
+        <ellipse cx="195.2" cy="112.0" rx="4" ry="3.7" fill="#EC904E"/>
+        <ellipse cx="118" cy="112" rx="8" ry="1.65" fill="#FF934E"/>
+      </g>
+      <g id="sfx-echo-emblem">
+        <g transform="rotate(24 112 112)">
+          <use href="#sfx-sun-axis"/>
+          <use href="#sfx-sun-ray" transform="rotate(30 112 112)"/>
+          <use href="#sfx-sun-ray-long" transform="rotate(60 112 112)"/>
+          <use href="#sfx-sun-ray" transform="rotate(90 112 112)"/>
+          <use href="#sfx-sun-ray-long" transform="rotate(120 112 112)"/>
+          <use href="#sfx-sun-ray" transform="rotate(150 112 112)"/>
+          <use href="#sfx-sun-axis" transform="rotate(180 112 112)"/>
+          <use href="#sfx-sun-ray" transform="rotate(210 112 112)"/>
+          <use href="#sfx-sun-ray-long" transform="rotate(240 112 112)"/>
+          <use href="#sfx-sun-ray" transform="rotate(270 112 112)"/>
+          <use href="#sfx-sun-ray-long" transform="rotate(300 112 112)"/>
+          <use href="#sfx-sun-ray" transform="rotate(330 112 112)"/>
+        </g>
+        <circle cx="112" cy="112" r="102" fill="none" stroke="#906343" stroke-opacity="0.65" stroke-width="4.5" stroke-dasharray="1 13.8" stroke-linecap="round"/>
+      </g>
+      <path id="sfx-polar-star" d="M0-15 Q1-2 10 0 Q1 2 0 15 Q-1 2-10 0 Q-1-2 0-15" fill="#ffffff" stroke="none"/>
+      <radialGradient id="sfx-ice-halo"><stop stop-color="#ffffff"/><stop offset=".22" stop-color="#95deff" stop-opacity=".7"/><stop offset="1" stop-color="#c8baff" stop-opacity="0"/></radialGradient>
+    </defs>
+  </svg>
+  <div class="sfx-layer sfx-silk"></div>
+  <div class="sfx-layer sfx-corona"></div>
+  <div class="sfx-layer sfx-raster"></div>
+  <div class="sfx-layer sfx-scope"></div>
+  <svg class="sfx-layer sfx-solar-disc" viewBox="0 0 224 224"><use href="#sfx-echo-emblem"/></svg>
+  <svg class="sfx-layer sfx-winter-map" viewBox="-400 -400 800 800" fill="none" stroke="#cfefff">
+    <g opacity=".58">
+      <circle r="360"/><circle r="350" stroke-width="11" pathLength="360" stroke-dasharray=".14 .86"/>
+      <circle r="340" stroke-width="22" pathLength="360" stroke-dasharray=".25 9.75"/>
+      <circle r="324" stroke-dasharray="3 5"/><circle r="275" stroke="#c8baff"/>
+      <circle r="206" stroke-dasharray="7 5"/>
+      <g class="sfx-meridians" stroke="#c8baff" opacity=".45"/>
+    </g>
+    <g class="sfx-draco"/><g class="sfx-coordinates" fill="#cfefff" stroke="none" text-anchor="middle"/>
+  </svg>
+  <div class="sfx-layer sfx-sparks"></div>
+  <div class="sfx-crest">
+    <svg class="sfx-moon-seal" width="68" height="68" viewBox="-32 -32 64 64" fill="none" stroke="currentColor">
+      <circle r="30" stroke-dasharray="1 3"/><circle r="26"/>
+      <g>
+        <polyline points="-16,5 -7,-10 5,-6 14,-14 11,8 -3,15 -16,5 5,-6 11,8"/>
+        <use href="#sfx-polar-star" transform="translate(-16 5) scale(.35)"/>
+        <use href="#sfx-polar-star" transform="translate(-7 -10) scale(.45)"/>
+        <use href="#sfx-polar-star" transform="translate(5 -6) scale(.3)"/>
+        <use href="#sfx-polar-star" transform="translate(14 -14) scale(.28)"/>
+        <use href="#sfx-polar-star" transform="translate(11 8) scale(.48)"/>
+        <use href="#sfx-polar-star" transform="translate(-3 15) scale(.27)"/>
+      </g>
+    </svg>
+    <svg class="sfx-solar-seal" viewBox="0 0 224 224"><use href="#sfx-echo-emblem"/></svg>
+    <div class="sfx-sun-word">ECHO</div>
+    <div class="sfx-divergence"></div>
+    <small></small><strong></strong>
+  </div>
+</div>
 <script>
 (function () {
   const isPet = new URLSearchParams(location.search).get('pet') === '1';
@@ -42,9 +463,11 @@
   let lastMaskAt = -1000, lastMaskSig = 0, maskDirty = true;
 
   function emitAlphaMask(force = false) {
-    if (!isPet || !app || !app.view || !model) return;
+    if (!isPet || !app || !app.view || (!model && !gptRig)) return;
     const now = performance.now();
-    if (!force && !maskDirty && (now - lastMaskAt) < 320) return;
+    const minGap = gptRig ? 80 : 320;
+    if (!force && !maskDirty && (now - lastMaskAt) < minGap) return;
+    if (!force && (now - lastMaskAt) < 70) return;
     lastMaskAt = now;
     maskDirty = false;
     try {
@@ -117,12 +540,192 @@
   var controller = null;
   var app = null;
   var model = null;
+  var gptRig = null;
+  var gptOutgoing = null;
   var mouthPhase = 0;
   let manual = false, frameTime = 0, fade = null, glints;
   const particles = [];
-  const isOriginal = c => c.EchoClaude && c.Original;
-  const isRich = () => isOriginal(config) && config.Motion?.rich;
+  const isOriginal = c => c && c.EchoClaude && c.Original;
+  const isGptMesh = c => !!(c && (c.Renderer === 'mesh' || c.Persona === 'gpt'));
+  const isRich = () => (isOriginal(config) && config.Motion?.rich) || !!gptRig;
   const clock = () => frameTime;
+
+  const STAGE_FX_TITLES = {
+    claude: ['01 · TWILIGHT RADIO', 'Claude'],
+    kurisu: ['02 · FUTURE GADGET LAB', '牧濑红莉栖'],
+    gpt: ['03 · MOONLIT CLOUD SEA', 'GPT 龙娘']
+  };
+  const STAGE_FX_DURATION = 1320;
+  const stageFx = document.getElementById('stage-transition-fx');
+  const stageFxTracks = new Set();
+  const stageFxReduced = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  let stageFxMain = null;
+
+  (function initStageFxGeometry() {
+    if (!stageFx) return;
+    const meridians = stageFx.querySelector('.sfx-meridians');
+    const coords = stageFx.querySelector('.sfx-coordinates');
+    const draco = stageFx.querySelector('.sfx-draco');
+    const tubeLine = stageFx.querySelector('.sfx-divergence');
+    const chain = [[-223,187],[-275,94],[-257,5],[-309,-49],[-238,-134],[-181,-119],
+      [-154,-207],[-46,-264],[37,-236],[119,-258],[183,-184],[254,-150],
+      [286,-48],[232,19],[271,115],[201,183],[119,222],[31,193],
+      [-45,245],[-113,197],[-74,152],[31,193]];
+    const marks = new Map([[1,'ε'],[6,'δ'],[10,'γ'],[14,'β'],[18,'α']]);
+    if (meridians) {
+      meridians.innerHTML = Array.from({ length: 6 }, (_, i) =>
+        '<ellipse rx="124" ry="324" transform="rotate(' + i * 30 + ')"/>').join('');
+    }
+    if (coords) {
+      coords.innerHTML = [[0,-372],[378,5],[0,384],[-378,5]].map(([x,y], i) =>
+        '<text x="' + x + '" y="' + y + '">' + i * 90 + '°</text>').join('');
+    }
+    if (draco) {
+      draco.innerHTML = '<polyline class="sfx-trace" pathLength="1" points="' + chain.join(' ') + '"/>' +
+        '<polyline class="sfx-orbit-tail" pathLength="1" points="' + chain.join(' ') + '"/>' +
+        chain.slice(0, -1).map(([x, y], i) => {
+          const label = marks.get(i);
+          const size = label ? 1.35 : 0.42 + (i % 3) * 0.17;
+          return '<g transform="translate(' + x + ' ' + y + ')"><circle fill="url(#sfx-ice-halo)" stroke="none" r="' + size * 25 + '"/>' +
+            '<use href="#sfx-polar-star" transform="scale(' + size + ')"/><circle r="2" fill="#ffffff"/>' +
+            (label ? '<text stroke="none" fill="#ffffff" x="12" y="-20">' + label + ' DRA</text>' : '') + '</g>';
+        }).join('');
+    }
+    if (tubeLine) {
+      for (const ch of '1.048596') {
+        const cell = document.createElement(ch === '.' ? 'b' : 'i');
+        cell.textContent = ch;
+        tubeLine.append(cell);
+      }
+    }
+  })();
+
+  function resolvePersona(cfg, hasGpt) {
+    const raw = cfg && cfg.Persona ? String(cfg.Persona).toLowerCase() : '';
+    if (raw === 'claude' || raw === 'kurisu' || raw === 'gpt') return raw;
+    if (isGptMesh(cfg) || hasGpt) return 'gpt';
+    if (cfg && cfg.EchoClaude) return 'claude';
+    return '';
+  }
+
+  function resetStageTransition() {
+    stageFxMain = null;
+    stageFxTracks.forEach(a => { try { a.cancel(); } catch (_) {} });
+    stageFxTracks.clear();
+    if (stageFx) {
+      stageFx.hidden = true;
+      const sparks = stageFx.querySelector('.sfx-sparks');
+      if (sparks) sparks.replaceChildren();
+    }
+  }
+
+  function playStageFxTrack(el, frames, duration, delay = 0, easing = 'ease-out') {
+    if (!el || typeof el.animate !== 'function') return null;
+    const anim = el.animate(frames, { duration, delay, easing, fill: 'both' });
+    stageFxTracks.add(anim);
+    return anim;
+  }
+
+  function playStageTransition(id, farewell = false, force = false) {
+    resetStageTransition();
+    if (isPet || !stageFx || !stageFx.animate || !STAGE_FX_TITLES[id]) return 0;
+    if (!force && (manual || state.reducedMotion || stageFxReduced.matches)) return 0;
+    const delay = farewell ? 395 : 0;
+    const duration = STAGE_FX_DURATION;
+    stageFx.dataset.target = id;
+    const [label, name] = STAGE_FX_TITLES[id];
+    const smallEl = stageFx.querySelector('.sfx-crest small');
+    const strongEl = stageFx.querySelector('.sfx-crest strong');
+    if (smallEl) smallEl.textContent = label;
+    if (strongEl) strongEl.textContent = name;
+    stageFx.hidden = false;
+
+    const fxClock = stageFxMain = playStageFxTrack(stageFx, [
+      { opacity: 0, easing: 'cubic-bezier(.24,.54,.37,1)' },
+      { opacity: 1, offset: 0.16 },
+      { opacity: 1, offset: 0.62 },
+      { opacity: 0.65, offset: 0.89 },
+      { opacity: 0 }
+    ], duration, delay, 'linear');
+    if (fxClock && fxClock.finished) {
+      fxClock.finished.then(() => { if (stageFxMain === fxClock) resetStageTransition(); }, () => {});
+    }
+    playStageFxTrack(stageFx.querySelector('.sfx-silk'), [
+      { transform: 'translateX(-44%)' },
+      { transform: 'translateX(0)', offset: 0.39 },
+      { transform: 'translateX(48%)' }
+    ], duration, delay, 'cubic-bezier(.28,.08,.33,1)');
+    playStageFxTrack(stageFx.querySelector('.sfx-crest'), [
+      { opacity: 0.4, transform: 'translateY(12px) scale(.94)' },
+      { opacity: 1, transform: 'none', offset: 0.15 },
+      { opacity: 1, transform: 'none', offset: 0.79 },
+      { opacity: 0.7, transform: 'scale(1.045)' }
+    ], duration, delay, 'linear');
+
+    if (id === 'gpt') {
+      playStageFxTrack(stageFx.querySelector('.sfx-winter-map'), [
+        { transform: 'scale(.90) rotate(-5deg)' },
+        { transform: 'scale(1.02) rotate(2deg)' }
+      ], duration, delay);
+      playStageFxTrack(stageFx.querySelector('.sfx-trace'), [
+        { strokeDashoffset: 1 },
+        { strokeDashoffset: 0 }
+      ], 360, delay);
+      playStageFxTrack(stageFx.querySelector('.sfx-orbit-tail'), [
+        { strokeDashoffset: 1.15 },
+        { strokeDashoffset: 0 }
+      ], duration, delay, 'linear');
+    } else if (id === 'claude') {
+      playStageFxTrack(stageFx.querySelector('.sfx-solar-disc'), [
+        { transform: 'rotate(-10deg)' },
+        { transform: 'rotate(9deg)' }
+      ], duration, delay, 'linear');
+      playStageFxTrack(stageFx.querySelector('.sfx-corona'), [
+        { transform: 'scale(.87) rotate(7deg)' },
+        { transform: 'scale(1.03) rotate(-8deg)' }
+      ], duration, delay);
+    } else {
+      playStageFxTrack(stageFx.querySelector('.sfx-raster'), [
+        { transform: 'translateY(-48vh)' },
+        { transform: 'translateY(55vh)' }
+      ], duration, delay, 'linear');
+      stageFx.querySelectorAll('.sfx-divergence i').forEach((el, i) => {
+        playStageFxTrack(el, [
+          { opacity: 0.47, transform: 'translateY(-5px)' },
+          { opacity: 1, transform: 'none' }
+        ], 145, delay + i * 18);
+      });
+    }
+
+    const lab = id === 'kurisu';
+    const sparks = stageFx.querySelector('.sfx-sparks');
+    if (sparks) {
+      for (let i = 0; i < 36; ++i) {
+        const dot = document.createElement('i');
+        const angle = i * 2.39996;
+        const x = lab ? (i % 2 ? 1 : -1) * (32 + i % 16) : Math.cos(angle) * (34 + (i % 6) * 5);
+        const y = Math.sin(angle) * (30 + (i % 4) * 10);
+        const at = n => lab
+          ? 'translate(' + x + 'vw,' + (y + n * 18 - 12) + 'vh)'
+          : 'translate(' + x * n + 'vw,' + y * n + 'vh) rotate(' + (angle + 1.57) + 'rad)';
+        if (lab && i % 3 === 0) dot.textContent = ['0.571024', '1.130205', '0.409431'][(i / 3) % 3];
+        sparks.append(dot);
+        playStageFxTrack(dot, [
+          { opacity: 0, transform: at(0.57) },
+          { opacity: 0.84, offset: 0.30 },
+          { opacity: 0.52, offset: 0.72 },
+          { opacity: 0, transform: at(1.04) }
+        ], 990, delay + (i % 7) * 31, 'linear');
+      }
+    }
+    return delay;
+  }
+
+  if (stageFxReduced.addEventListener) {
+    stageFxReduced.addEventListener('change', () => {
+      if (stageFxReduced.matches) resetStageTransition();
+    });
+  }
 
   function bindController(target, c) {
     if (!c.EchoClaude) return null;
@@ -131,19 +734,21 @@
   }
 
   function spawnSparkles(name, head = false) {
-    if (!isRich() || state.reducedMotion || !glints) return;
-    const pet = name === 'pet';
-    const count = pet ? 10 + 4 * controller.affection : 7;
+    if (!isRich() || state.reducedMotion || !glints || !app) return;
+    const pet = name === 'pet' || name === 'patHead';
+    const aff = controller ? (controller.affection || 0) : 1;
+    const count = pet ? 10 + 4 * aff : 7;
     const seed = frameTime * .013 + particles.length;
     const unit = app.screen.height * zoom;
     const radius = Math.min(.4 * app.screen.width, unit * (head ? .101 : .16));
     const cy = app.screen.height * .036 + unit * (head ? .081 : .23);
+    const ice = !!gptRig;
     for (let i = 0; i < count; ++i) {
       const a = seed + i * 2.4;
       const r = radius * (.76 + .24 * Math.sin(i * 7.8));
       particles.push({ x: app.screen.width / 2 + r * Math.cos(a), y: cy + .7 * r * Math.sin(a),
-        size: (pet ? 1.2 : .85) * app.screen.height * (.005 + .003 * Math.sin(a * 4)),
-        age: 0, life: 1.08 + .14 * Math.sin(a), phase: a, star: i % 3 === 0 });
+        size: (pet ? 1.15 : .85) * app.screen.height * (.005 + .003 * Math.sin(a * 4)),
+        age: 0, life: 1.08 + .14 * Math.sin(a), phase: a, star: i % 3 === 0, ice });
     }
     if (particles.length > 80) particles.splice(0, particles.length - 80);
   }
@@ -160,17 +765,27 @@
       const y = p.y - app.screen.height * u * .103;
       const a = Math.sin(Math.PI * Math.sqrt(u));
       const s = p.size * (.7 + .3 * a);
-      glints.beginFill(0xffaf47, .13 * a).drawCircle(x, y, s * 1.8).endFill();
-      glints.beginFill(0xffce71, .34 * a).drawCircle(x, y, s).endFill();
+      const cOuter = p.ice ? 0xa3deff : 0xffaf47;
+      const cInner = p.ice ? 0xcbbeff : 0xffce71;
+      const cStar = p.ice ? 0xf6f8ff : 0xfff6cc;
+      glints.beginFill(cOuter, .14 * a).drawCircle(x, y, s * 1.8).endFill();
+      glints.beginFill(cInner, .34 * a).drawCircle(x, y, s).endFill();
       if (p.star) {
         const d = s * .27;
-        glints.beginFill(0xfff6cc, .98 * a).drawPolygon([x,y-2*s, x+d,y-d, x+1.5*s,y,
+        glints.beginFill(cStar, .98 * a).drawPolygon([x,y-2*s, x+d,y-d, x+1.5*s,y,
           x+d,y+d, x,y+2*s, x-d,y+d, x-1.5*s,y, x-d,y-d]).endFill();
       }
     }
   }
 
   function play(name, tap = false) {
+    if (gptRig) {
+      gptRig.play(name);
+      if (tap || ['patHead', 'praise', 'proud', 'gentle', 'happyCloud'].includes(name)) {
+        spawnSparkles(name, true);
+      }
+      return;
+    }
     if (!controller) return;
     controller.play(name);
     if (tap || ['pet','happy','shy','welcome','wave','waveBoth','heart','pray','cheer','giggle','joy'].includes(name)) {
@@ -184,8 +799,6 @@
     return config.Portrait ? EchoPortrait : EchoCubism;
   }
 
-  // Reserve space for the fingertip arc on narrow stages. The existing
-  // damped camera handles entry, interruptions and the return to rest.
   const wideGestures = new Set(['wave','waveBoth','offerL','offerR','welcome','cheer']);
   function kurisuMedium() {
     if (!app || !controller || !wideGestures.has(controller.action)) return 1.67;
@@ -194,16 +807,17 @@
   }
 
   function framing() {
+    if (isGptMesh(config)) return config.Full ? 0.94 : config.Medium ? 1.68 : 2.52;
     if (config.Original) return config.Full ? 0.94 : config.Medium ? (config.Persona === 'kurisu' ? kurisuMedium() : 1.78) : 2.74;
     if (config.Full) return 1;
     return config.Portrait ? 2.36 : 1.95;
   }
 
   function advanceCamera(dt) {
-    if (!controller || !(config.Portrait || config.Original)) return;
+    if (!controller && !gptRig) return;
+    if (!gptRig && !(config.Portrait || config.Original)) return;
     const target = framing();
     if (target === zoom && !zoomVelocity) return;
-    // Critically damped response keeps velocity continuous on a second click.
     const step = Math.min(dt, 0.05);
     const decay = Math.exp(-12 * step);
     const delta = zoom - target;
@@ -217,28 +831,90 @@
     fitModel();
   }
 
+  function fitGptRig(rig) {
+    if (!app || !rig) return;
+    const w = app.screen.width;
+    const h = app.screen.height;
+    const scale = (h / rig.baseHeight) * zoom;
+    rig.container.scale.set(scale);
+    // Keep curved horns & ahoge inside top margin with graceful centering
+    const topPad = config.Full ? h * 0.025 : h * 0.018;
+    rig.container.position.set(w * 0.5 - (rig.baseWidth * scale) * 0.5, topPad);
+  }
+
   function fitModel() {
+    if (gptRig) fitGptRig(gptRig);
+    if (gptOutgoing) fitGptRig(gptOutgoing.rig);
     fit(model);
     if (fade) fit(fade.outgoing);
   }
 
-  function fit(model) {
-    if (!app || !model) return;
+  function fit(target) {
+    if (!app || !target) return;
     var w = app.screen.width;
     var h = app.screen.height;
-    var baseW = model.internalModel ? model.internalModel.width : model.width || 600;
-    var baseH = model.internalModel ? model.internalModel.height : model.height || 800;
+    var baseW = target.internalModel ? target.internalModel.width : target.width || 600;
+    var baseH = target.internalModel ? target.internalModel.height : target.height || 800;
     if (config.EchoClaude) {
-      model.anchor.set(0.5,0);
-      model.scale.set(h / baseH * zoom);
-      model.position.set(w/2, config.Original ? h * 0.036 : 0);
+      target.anchor.set(0.5,0);
+      target.scale.set(h / baseH * zoom);
+      target.position.set(w/2, config.Original ? h * 0.036 : 0);
       return;
     }
     var scale = Math.min(w / Math.max(1, baseW), h / Math.max(1, baseH)) * 0.84 * (Number(config.Scale) || 1.0);
-    model.anchor.set(0.5, 0.5);
-    model.scale.set(scale, scale);
-    model.x = w * 0.5 + (Number(config.OffsetX) || 0);
-    model.y = h * 0.58 + (Number(config.OffsetY) || 0);
+    target.anchor.set(0.5, 0.5);
+    target.scale.set(scale, scale);
+    target.x = w * 0.5 + (Number(config.OffsetX) || 0);
+    target.y = h * 0.58 + (Number(config.OffsetY) || 0);
+  }
+
+  function applyThemeClass(themeId) {
+    if (isPet) return;
+    if (themeId === 'snowbound') document.body.classList.add('theme-snowbound');
+    else document.body.classList.remove('theme-snowbound');
+  }
+
+  let backdropState = { kind: '', src: '', poster: '', paused: false };
+  function applyBackdrop(desc) {
+    if (isPet) return;
+    const layer = document.getElementById('backdropLayer');
+    const img = document.getElementById('backdropPoster');
+    const vid = document.getElementById('backdropVideo');
+    if (!layer || !img || !vid) return;
+    if (!desc || !desc.kind || desc.kind === 'none') {
+      backdropState = { kind: '', src: '', poster: '', paused: false };
+      try { vid.pause(); vid.removeAttribute('src'); vid.load(); } catch (_) {}
+      vid.style.display = 'none';
+      img.style.display = 'none';
+      layer.style.display = 'none';
+      return;
+    }
+    backdropState = Object.assign({}, desc);
+    layer.style.display = 'block';
+    if (desc.poster) {
+      img.src = desc.poster;
+      img.style.display = 'block';
+    } else if (desc.kind === 'image' && desc.src) {
+      img.src = desc.src;
+      img.style.display = 'block';
+    } else {
+      img.style.display = 'none';
+    }
+    if (desc.kind === 'video' && desc.src && !state.reducedMotion) {
+      if (vid.getAttribute('data-src') !== desc.src) {
+        vid.setAttribute('data-src', desc.src);
+        vid.src = desc.src;
+      }
+      vid.style.display = 'block';
+      if (desc.paused) {
+        try { vid.pause(); } catch (_) {}
+      } else {
+        vid.play().catch(() => { vid.style.display = 'none'; });
+      }
+    } else {
+      try { vid.pause(); } catch (_) {}
+      vid.style.display = 'none';
+    }
   }
 
   function applyState(next) {
@@ -246,6 +922,32 @@
     var prevMode = state.mode;
     var prevMood = state.mood;
     state = Object.assign({}, state, next || {});
+    if (state.reducedMotion) resetStageTransition();
+    if (backdropState.kind === 'video') {
+      const vid = document.getElementById('backdropVideo');
+      if (vid) {
+        if (state.reducedMotion || backdropState.paused) {
+          try { vid.pause(); } catch (_) {}
+          if (state.reducedMotion) vid.style.display = 'none';
+        } else {
+          vid.style.display = 'block';
+          vid.play().catch(() => {});
+        }
+      }
+    }
+    if (gptRig) {
+      if (state.reducedMotion) {
+        finishGptOutgoing();
+        drawSparkles(0);
+        zoom = framing();
+        zoomVelocity = 0;
+        fitModel();
+        gptRig.step(0.016, state, app.screen.width, app.screen.height);
+      } else if (state.emotion !== previousEmotion && ['proud', 'shy', 'gentle'].includes(state.emotion)) {
+        spawnSparkles(state.emotion, true);
+      }
+      return;
+    }
     if (!model) return;
     if (controller) {
       model.autoUpdate = !manual && !isOriginal(config) && !state.reducedMotion;
@@ -270,35 +972,154 @@
     var motionGroup = motionMap[key] || state.motion || 'Idle';
 
     try {
-      if (exprName && typeof model.expression === 'function') {
-        model.expression(exprName);
-      }
+      if (exprName && typeof model.expression === 'function') model.expression(exprName);
     } catch (_) {}
-
     if (prevMode !== state.mode || prevMood !== state.mood) {
       try {
-        if (motionGroup && typeof model.motion === 'function') {
-          model.motion(motionGroup);
-        }
+        if (motionGroup && typeof model.motion === 'function') model.motion(motionGroup);
       } catch (_) {}
     }
   }
 
+  let headPatPointerId = null;
+
+  function wirePointerEvents() {
+    window.addEventListener('pointermove', function (e) {
+      if ((!model && !gptRig) || manual || state.reducedMotion) return;
+      if (gptRig) {
+        const rect = app.view.getBoundingClientRect();
+        const snx = (e.clientX - rect.left) / Math.max(1, rect.width);
+        const sny = (e.clientY - rect.top) / Math.max(1, rect.height);
+        if (headPatPointerId !== null && e.pointerId === headPatPointerId) {
+          gptRig.moveHeadPat(snx);
+        }
+        if (state.mode === 'silent' || state.mood === 'focus') return;
+        const eyeLine = 0.025 + 0.145 * zoom;
+        setPointer((snx - 0.5) * 2, (sny - eyeLine) * 2, snx, sny);
+        return;
+      }
+      if (state.mode === 'silent' || state.mood === 'focus') return;
+      if (controller) {
+        const eyeLine = config.Original ? 0.036 + 0.092 * zoom
+          : config.Portrait ? 0.122 * zoom : config.Full ? 0.13 : 0.24;
+        setPointer((e.clientX / innerWidth - 0.5)*2, (e.clientY / innerHeight - eyeLine)*2);
+        return;
+      }
+      try { model.focus(e.clientX, e.clientY); } catch (_) {}
+    });
+
+    var headTapSeq = ['tuck', 'wave', 'bloom'];
+    var bodyTapSeq = ['heart', 'wave', 'stretch'];
+    var headTapIdx = 0, bodyTapIdx = 0;
+    let lastTap = -Infinity;
+
+    app.view.addEventListener('pointerdown', function (e) {
+      if (gptRig) {
+        const rect = app.view.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        const hit = gptRig.hitTest(x, y, rect.width, rect.height);
+        if (!hit || !hit.area) return;
+        if (hit.area === 'cloud') {
+          gptRig.triggerCloudDodge(hit.stageNx, hit.stageNy);
+          postHost({ type: 'tap', area: 'cloud' });
+          return;
+        }
+        if (hit.area === 'hornL' || hit.area === 'hornR') {
+          gptRig.play('touchHorn', { side: hit.side });
+          postHost({ type: 'tap', area: hit.area });
+          return;
+        }
+        if (hit.area === 'cheekL' || hit.area === 'cheekR') {
+          gptRig.play('pokeCheek', { side: hit.side });
+          postHost({ type: 'tap', area: hit.area });
+          return;
+        }
+        if (hit.area === 'tail') {
+          gptRig.play('touchTail');
+          postHost({ type: 'tap', area: 'tail' });
+          return;
+        }
+        if (hit.area === 'head') {
+          headPatPointerId = e.pointerId;
+          gptRig.beginHeadPat(hit.stageNx);
+          try { app.view.setPointerCapture(e.pointerId); } catch (_) {}
+          return;
+        }
+        gptRig.play('patHeadShort');
+        postHost({ type: 'tap', area: 'body' });
+        return;
+      }
+      if (!model) return;
+      var rect = app.view.getBoundingClientRect();
+      var x = e.clientX - rect.left;
+      var y = e.clientY - rect.top;
+      if (controller) {
+        const chin = config.Original ? 0.036 + 0.14 * zoom
+          : config.Portrait ? 0.18 * zoom : config.Full ? 0.18 : 0.34;
+        const head = y / rect.height < chin;
+        if (isRich()) {
+          if (head) {
+            const streak = frameTime - lastTap <= 6500;
+            lastTap = frameTime;
+            const variety = ['pet','wink','peek','giggle','tilt'];
+            play(streak ? 'pet' : variety[headTapIdx++ % variety.length], true);
+          } else {
+            const gestures = config.Motion.folded
+              ? ['settle','pray','cheer','giggle','peek','shy']
+              : ['heart','wave','waveBoth','pray','cheer','giggle'];
+            play(gestures[bodyTapIdx++ % gestures.length], true);
+          }
+          postHost({type:'tap',area:head ? 'head' : 'body'});
+          return;
+        }
+        const sequence = config.Original
+          ? (head ? ['tilt', 'wink', 'listen'] : ['nod', 'stretch', 'shake'])
+          : (head ? headTapSeq : bodyTapSeq);
+        const pick = sequence[(head ? headTapIdx++ : bodyTapIdx++) % sequence.length];
+        controller.play(pick);
+        postHost({type:'tap',area:head ? 'head' : 'body'});
+        return;
+      }
+      var area = 'body';
+      try {
+        if (typeof model.hitTest === 'function') {
+          var hits = model.hitTest(x, y);
+          if (hits && hits.length > 0) area = String(hits[0]);
+        }
+        var tapMotion = (config.Motions && config.Motions.tap) || 'TapBody';
+        if (typeof model.tap === 'function') model.tap(x, y);
+        else if (typeof model.motion === 'function') model.motion(tapMotion);
+      } catch (_) {}
+      postHost({ type: 'tap', area: area });
+    });
+
+    function releaseHeadPat(e) {
+      if (headPatPointerId === null) return;
+      if (e && e.pointerId !== undefined && e.pointerId !== headPatPointerId) return;
+      headPatPointerId = null;
+      if (gptRig) {
+        const prog = gptRig.behavior ? gptRig.behavior.snapshot() : null;
+        gptRig.endHeadPat();
+        spawnSparkles('patHead', true);
+        postHost({ type: 'tap', area: 'head', held: !!(prog && prog.headPatActive) });
+      }
+    }
+    window.addEventListener('pointerup', releaseHeadPat);
+    window.addEventListener('pointercancel', releaseHeadPat);
+    window.addEventListener('blur', () => releaseHeadPat(null));
+  }
+
   async function init(options) {
     try {
-      if (!window.PIXI || !window.PIXI.live2d || !window.PIXI.live2d.Live2DModel) {
-        throw new Error('Live2D renderer scripts not loaded');
-      }
-      if (typeof window.PIXI.live2d.Live2DModel.registerTicker === 'function' && window.PIXI.Ticker) {
-        window.PIXI.live2d.Live2DModel.registerTicker(window.PIXI.Ticker);
-      }
+      if (!window.PIXI) throw new Error('PIXI renderer script not loaded');
       if (options && options.config) {
         config = Object.assign(config, options.config);
       }
-      var modelUrl = options && options.modelUrl;
+      var modelUrl = options && (options.manifestUrl || options.modelUrl);
       if (!modelUrl) throw new Error('Missing modelUrl');
 
-      manual = !!options.manual;
+      manual = !!(options && options.manual);
       app = new window.PIXI.Application({
         ...(manual ? {width: 720, height: 810, autoStart: false, preserveDrawingBuffer: true} : {resizeTo: window}),
         backgroundAlpha: 0,
@@ -311,119 +1132,75 @@
       if (isPet) {
         app.renderer.on('postrender', function () { emitAlphaMask(false); });
       }
-      if (!isPet && options.wallpaperUrl) window.echoStage.setWallpaper(options.wallpaperUrl);
+      if (!isPet && options.theme) applyThemeClass(options.theme);
+      if (!isPet && options.backdrop) applyBackdrop(options.backdrop);
+      else if (!isPet && options.wallpaperUrl) window.echoStage.setWallpaper(options.wallpaperUrl);
 
-      model = await window.PIXI.live2d.Live2DModel.from(modelUrl, {
-        autoInteract: false, autoUpdate: !manual && !isOriginal(config)
-      });
-      controller = bindController(model, config);
-      zoom = framing();
-      zoomVelocity = 0;
-      app.stage.addChildAt(model,0);
-      fitModel();
+      if (isGptMesh(config)) {
+        if (!window.EchoGptRig) throw new Error('GPT Dragon mesh renderer scripts not loaded');
+        gptRig = await window.EchoGptRig.create({ manifestUrl: modelUrl, seed: options.seed || 20261229 });
+        zoom = framing();
+        zoomVelocity = 0;
+        app.stage.addChildAt(gptRig.container, 0);
+        fitModel();
+        gptRig.step(0.016, state, app.screen.width, app.screen.height);
+      } else {
+        if (!window.PIXI.live2d || !window.PIXI.live2d.Live2DModel) {
+          throw new Error('Live2D Cubism renderer scripts not loaded');
+        }
+        if (typeof window.PIXI.live2d.Live2DModel.registerTicker === 'function' && window.PIXI.Ticker) {
+          window.PIXI.live2d.Live2DModel.registerTicker(window.PIXI.Ticker);
+        }
+        model = await window.PIXI.live2d.Live2DModel.from(modelUrl, {
+          autoInteract: false, autoUpdate: !manual && !isOriginal(config)
+        });
+        controller = bindController(model, config);
+        zoom = framing();
+        zoomVelocity = 0;
+        app.stage.addChildAt(model, 0);
+        fitModel();
+      }
 
-      const sampleGesture = EchoOriginal.gestureSampling(app.renderer);
+      const sampleGesture = window.EchoOriginal ? EchoOriginal.gestureSampling(app.renderer) : () => {};
       app.renderer.on('resize', fitModel);
       const flower = new PIXI.Graphics();
       flower.visible = false;
       app.stage.addChild(flower);
       glints = new PIXI.Graphics();
       app.stage.addChild(glints);
+
       if (!manual) app.ticker.add(() => {
         advance(app.ticker.deltaMS);
-        sampleGesture(config.Persona, state.reducedMotion ? 'rest' : controller?.action);
-        if (config.Original) {
-          flower.visible = false;
-        } else if (flower.visible || (controller && controller.bloomTime)) {
-          driver().sunflower(flower,model,controller && controller.bloomTime,config.Palm,app.screen,config.PalmTip);
+        if (!gptRig) {
+          sampleGesture(config.Persona, state.reducedMotion ? 'rest' : controller?.action);
+          if (config.Original) {
+            flower.visible = false;
+          } else if (flower.visible || (controller && controller.bloomTime)) {
+            driver().sunflower(flower,model,controller && controller.bloomTime,config.Palm,app.screen,config.PalmTip);
+          }
         }
       });
 
-      window.addEventListener('pointermove', function (e) {
-        if (!model || manual || state.reducedMotion) return;
-        if (state.mode === 'silent' || state.mood === 'focus') return;
-        if (controller) {
-          const eyeLine = config.Original ? 0.036 + 0.092 * zoom
-            : config.Portrait ? 0.122 * zoom : config.Full ? 0.13 : 0.24;
-          setPointer((e.clientX / innerWidth - 0.5)*2, (e.clientY / innerHeight - eyeLine)*2);
-          return;
-        }
-        try { model.focus(e.clientX, e.clientY); } catch (_) {}
-      });
-
-      var headTapSeq = ['tuck', 'wave', 'bloom'];
-      var bodyTapSeq = ['heart', 'wave', 'stretch'];
-      var headTapIdx = 0, bodyTapIdx = 0;
-      let lastTap = -Infinity;
-      app.view.addEventListener('pointerdown', function (e) {
-        if (!model) return;
-        var rect = app.view.getBoundingClientRect();
-        var x = e.clientX - rect.left;
-        var y = e.clientY - rect.top;
-        if (controller) {
-          const chin = config.Original ? 0.036 + 0.14 * zoom
-            : config.Portrait ? 0.18 * zoom : config.Full ? 0.18 : 0.34;
-          const head = y / rect.height < chin;
-          if (isRich()) {
-            if (head) {
-              const streak = frameTime - lastTap <= 6500;
-              lastTap = frameTime;
-              const variety = ['pet','wink','peek','giggle','tilt'];
-              play(streak ? 'pet' : variety[headTapIdx++ % variety.length], true);
-            } else {
-              const gestures = config.Motion.folded
-                ? ['settle','pray','cheer','giggle','peek','shy']
-                : ['heart','wave','waveBoth','pray','cheer','giggle'];
-              play(gestures[bodyTapIdx++ % gestures.length], true);
-            }
-            postHost({type:'tap',area:head ? 'head' : 'body'});
-            return;
-          }
-          const sequence = config.Original
-            ? (head ? ['tilt', 'wink', 'listen'] : ['nod', 'stretch', 'shake'])
-            : (head ? headTapSeq : bodyTapSeq);
-          const pick = sequence[(head ? headTapIdx++ : bodyTapIdx++) % sequence.length];
-          controller.play(pick);
-          postHost({type:'tap',area:head ? 'head' : 'body'});
-          return;
-        }
-        var area = 'body';
-        try {
-          if (typeof model.hitTest === 'function') {
-            var hits = model.hitTest(x, y);
-            if (hits && hits.length > 0) area = String(hits[0]);
-          }
-          var tapMotion = (config.Motions && config.Motions.tap) || 'TapBody';
-          if (typeof model.tap === 'function') model.tap(x, y);
-          else if (typeof model.motion === 'function') model.motion(tapMotion);
-        } catch (_) {}
-        postHost({ type: 'tap', area: area });
-      });
+      wirePointerEvents();
 
       app.ticker.add(function (delta) {
-        if (controller || !model || !model.internalModel || !model.internalModel.coreModel) return;
+        if (gptRig || controller || !model || !model.internalModel || !model.internalModel.coreModel) return;
         var core = model.internalModel.coreModel;
         if (state.speaking && !state.reducedMotion) {
           mouthPhase += delta * 0.28;
           var open = 0.15 + Math.abs(Math.sin(mouthPhase)) * 0.65;
           try {
-            if (typeof core.setParameterValueById === 'function') {
-              core.setParameterValueById('ParamMouthOpenY', open);
-            }
+            if (typeof core.setParameterValueById === 'function') core.setParameterValueById('ParamMouthOpenY', open);
           } catch (_) {}
         } else if (mouthPhase !== 0) {
           mouthPhase = 0;
           try {
-            if (typeof core.setParameterValueById === 'function') {
-              core.setParameterValueById('ParamMouthOpenY', 0);
-            }
+            if (typeof core.setParameterValueById === 'function') core.setParameterValueById('ParamMouthOpenY', 0);
           } catch (_) {}
         }
       });
 
-      if (options && options.initialState) {
-        applyState(options.initialState);
-      }
+      if (options && options.initialState) applyState(options.initialState);
       maskDirty = true;
       postHost({ type: 'ready' });
     } catch (err) {
@@ -431,21 +1208,42 @@
     }
   }
 
-  function setPointer(x, y) {
+  function setPointer(x, y, snx, sny) {
+    if (gptRig) {
+      gptRig.setPointer(x, y, snx, sny);
+      return;
+    }
     controller?.setPointer(x, y);
-    fade?.controller.setPointer(x, y);
+    fade?.controller?.setPointer?.(x, y);
   }
 
   function dispose(target) {
+    if (!target) return;
     if (target.parent) target.parent.removeChild(target);
     target.destroy();
   }
 
+  function finishGptOutgoing() {
+    if (!gptOutgoing) return;
+    try { gptOutgoing.rig.dispose(); } catch (_) {}
+    if (model) {
+      model.alpha = 1;
+      model.filters = null;
+      model.filterArea = null;
+    }
+    if (gptOutgoing.inFilter) {
+      try { gptOutgoing.inFilter.destroy(); } catch (_) {}
+    }
+    gptOutgoing = null;
+  }
+
   function finishFade() {
     if (!fade) return;
-    model.alpha = 1;
-    model.filters = null;
-    model.filterArea = null;
+    if (model) {
+      model.alpha = 1;
+      model.filters = null;
+      model.filterArea = null;
+    }
     fade.filter.destroy();
     if (fade.outFilter) {
       fade.outgoing.filters = null;
@@ -456,9 +1254,8 @@
     fade = null;
   }
 
-  // Live2DModel.update only queues time. Flush it before compositing so
-  // each rig (including its native physics) advances exactly once per step.
   function stepRig(target, ms) {
+    if (!target || !target.internalModel) return;
     target.update(ms);
     target.internalModel.waveSeam?.(false);
     target.internalModel.update(target.deltaTime, target.elapsedTime);
@@ -478,18 +1275,39 @@
     const ids = typeof core.getDrawableIds === 'function' ? core.getDrawableIds() : (d.ids || []);
     const indices = [];
     for (let i = 0; i < d.count; ++i) {
-      if ((ids[i] && ARM_DRAWABLE_IDS.has(ids[i])) || [300, 305, 310].includes(d.drawOrders[i])) {
-        indices.push(i);
-      }
+      if ((ids[i] && ARM_DRAWABLE_IDS.has(ids[i])) || [300, 305, 310].includes(d.drawOrders[i])) indices.push(i);
     }
     return indices;
   }
 
   function advance(ms) {
-    if (!model || state.reducedMotion) return;
+    if ((!model && !gptRig) || state.reducedMotion) return;
     frameTime += ms;
     advanceCamera(ms / 1000);
     drawSparkles(ms / 1000);
+
+    // Handle bounded GPT -> Claude hugging-cloud departure fadeout (<=760ms!)
+    if (gptOutgoing) {
+      const elapsed = frameTime - gptOutgoing.start;
+      gptOutgoing.rig.step(ms / 1000, { mode: 'gentle', mood: 'ready', emotion: 'jealous', reducedMotion: false }, app.screen.width, app.screen.height);
+      const fadeStart = gptOutgoing.fadeStart || 560;
+      const totalDur = gptOutgoing.totalDur || 760;
+      if (elapsed >= totalDur) {
+        finishGptOutgoing();
+      } else if (elapsed >= fadeStart) {
+        const u = Math.min(1, (elapsed - fadeStart) / (totalDur - fadeStart));
+        const a = u * u * u * (u * (6 * u - 15) + 10);
+        gptOutgoing.rig.container.alpha = 1 - a;
+        if (gptOutgoing.inFilter) gptOutgoing.inFilter.alpha = a;
+      }
+    }
+
+    if (gptRig) {
+      gptRig.step(ms / 1000, state, app.screen.width, app.screen.height);
+      maskDirty = true;
+      return;
+    }
+
     if (!isOriginal(config)) return;
     if (fade) {
       const dur = fade.duration || 280;
@@ -518,14 +1336,103 @@
     const request = ++loadId;
     controller?.cancelSwap?.();
     finishFade();
+    finishGptOutgoing();
     let incoming;
     try {
       if (!app) {
         return init({ modelUrl: modelUrl, config: nextConfig || config, initialState: state });
       }
-      // Keep the current pose on screen while loading. Only the latest
-      // selection can become active, even if two requests finish out of order.
       pendingConfig = Object.assign({}, nextConfig || config);
+      const nextIsGpt = isGptMesh(pendingConfig);
+      const prevPersona = resolvePersona(config, !!gptRig);
+      const nextPersona = resolvePersona(pendingConfig, false);
+      const personaChanged = !!(prevPersona && nextPersona && prevPersona !== nextPersona);
+      if (personaChanged) {
+        playStageTransition(nextPersona, prevPersona === 'gpt' && nextPersona === 'claude', false);
+      } else {
+        resetStageTransition();
+      }
+
+      // Case A: Switching INTO GPT Dragon Girl Mesh Rig (or dual-stance swap within GPT!)
+      if (nextIsGpt) {
+        const nextStance = (pendingConfig.Motion && pendingConfig.Motion.folded === false) ? 'relaxed' : 'folded';
+        if (gptRig && isGptMesh(config)) {
+          gptRig.setStance(nextStance);
+          config = pendingConfig;
+          pendingConfig = null;
+          postHost({ type: 'ready' });
+          return;
+        }
+        const newRig = await window.EchoGptRig.create({ manifestUrl: modelUrl });
+        if (request !== loadId) {
+          newRig.dispose();
+          return;
+        }
+        if (gptRig) { gptRig.dispose(); gptRig = null; }
+        if (model) { dispose(model); model = null; controller = null; }
+        gptRig = newRig;
+        gptRig.setStance(nextStance);
+        config = pendingConfig;
+        pendingConfig = null;
+        zoom = framing();
+        zoomVelocity = 0;
+        app.stage.addChildAt(gptRig.container, 0);
+        fitModel();
+        gptRig.step(0.016, Object.assign({}, state, { stance: nextStance }), app.screen.width, app.screen.height);
+        maskDirty = true;
+        postHost({ type: 'ready' });
+        return;
+      }
+
+      // Case B: Switching OUT OF GPT Dragon Girl into Claude or Kurisu
+      if (gptRig) {
+        const toClaude = pendingConfig.Persona === 'claude' && !state.reducedMotion && !manual;
+        const outgoingRig = gptRig;
+        if (toClaude) {
+          outgoingRig.leaveToClaude(true);
+        }
+        if (!window.PIXI.live2d || !window.PIXI.live2d.Live2DModel) {
+          throw new Error('Live2D Cubism renderer scripts not loaded');
+        }
+        if (typeof window.PIXI.live2d.Live2DModel.registerTicker === 'function' && window.PIXI.Ticker) {
+          window.PIXI.live2d.Live2DModel.registerTicker(window.PIXI.Ticker);
+        }
+        incoming = await window.PIXI.live2d.Live2DModel.from(modelUrl, {
+          autoInteract: false, autoUpdate: false
+        });
+        if (request !== loadId) {
+          incoming.destroy();
+          return;
+        }
+        gptRig = null;
+        model = incoming;
+        config = pendingConfig;
+        pendingConfig = null;
+        controller = bindController(model, config);
+        zoom = framing();
+        zoomVelocity = 0;
+        if (!controller) model.autoUpdate = !manual;
+
+        if (toClaude) {
+          // Bounded 760ms jealous hug-cloud departure while Claude smoothly fades in at 560-760ms!
+          const inFilter = new window.PIXI.filters.AlphaFilter(0);
+          inFilter.resolution = app.renderer.resolution;
+          model.filters = [inFilter];
+          model.filterArea = app.screen;
+          app.stage.addChildAt(model, 0);
+          gptOutgoing = { rig: outgoingRig, start: frameTime, fadeStart: 560, totalDur: 760, inFilter };
+        } else {
+          outgoingRig.dispose();
+          app.stage.addChildAt(model, 0);
+        }
+        fitModel();
+        applyState(state);
+        maskDirty = true;
+        postHost({ type: 'ready' });
+        return;
+      }
+
+      // Case C: Original Claude <-> Kurisu or Stance Swap (100% preserved!)
       const samePersona = !config.Persona || !pendingConfig.Persona || config.Persona === pendingConfig.Persona;
       const stanceSwap = !!(samePersona && model && isOriginal(config) && isOriginal(pendingConfig) &&
         Boolean(config.Motion?.folded) !== Boolean(pendingConfig.Motion?.folded) && !state.reducedMotion);
@@ -544,9 +1451,6 @@
         incoming.destroy();
         return;
       }
-      // Both Kurisu bundles contain a full face and torso. Load offstage,
-      // finish the arm movement, then replace the entire model in one frame.
-      // Legacy manual callers await loadModel before advancing their clock.
       if (single && (!manual || captureTransition)) {
         await controller.prepareSwap(toRelaxed);
         if (request !== loadId) {
@@ -570,8 +1474,6 @@
         fit(incoming);
         stepRig(incoming, 16);
         stepRig(incoming, 16);
-        // Copy particle vectors by value so shared hair/eye chains continue
-        // with their previous velocity. The two rigs have distinct inputs.
         const from = outgoing.internalModel.physics?._physicsRig?.particles;
         const to = incoming.internalModel.physics?._physicsRig?.particles;
         if (from && from.length === to?.length) {
@@ -583,7 +1485,6 @@
         }
       }
       if (crossfade) {
-        // Cubism renders its own meshes. Fade the composited silhouettes once.
         const filter = new window.PIXI.filters.AlphaFilter(0);
         filter.resolution = app.renderer.resolution;
         incoming.filters = [filter];
@@ -632,18 +1533,36 @@
     init: init,
     loadModel: loadModel,
     get preparing() { return !!controller?.preparing; },
-    get action() {return controller && controller.action;},
+    get action() { return gptRig ? gptRig.action : (controller && controller.action); },
+    setTheme: applyThemeClass,
+    setBackdrop: applyBackdrop,
     setWallpaper: url => {
       if (isPet) return;
-      document.body.style.background = url ? 'center / cover no-repeat url(' + JSON.stringify(url) + ')' : '';
+      if (url) applyBackdrop({ kind: 'image', src: url });
+      else applyBackdrop(null);
     },
     requestAlphaMask: () => { maskDirty = true; emitAlphaMask(true); },
     setPointer,
-    // Fixed-step studio capture uses the same stage and controller as live playback.
+    setStance: (st) => { if (gptRig) gptRig.setStance(st); },
+    forceExpression: (key) => { if (gptRig) gptRig.forceExpressionImmediate(key); },
+    leaveToClaude: (force = true) => { if (gptRig) gptRig.leaveToClaude(force); },
+    snapshot: () => (gptRig ? gptRig.snapshot() : null),
     renderFrame(ms) {
-      if (!manual || !model) throw Error('Stage is not ready for manual capture');
+      if (!manual || (!model && !gptRig)) throw Error('Stage is not ready for manual capture');
       advance(ms);
       app.render();
+      if (gptRig) {
+        const snap = gptRig.snapshot();
+        return {
+          view: app.view,
+          actionLabel: gptRig.actionLabel,
+          expression: snap.behavior.currentExprKey,
+          params: snap.params,
+          cloud: snap.cloud,
+          meshCount: snap.meshCount,
+          zoom
+        };
+      }
       return { view: app.view, actionLabel: controller.actionLabel, alpha: model.alpha, fading: !!fade,
         visibleModels: app.stage.children.filter(c => c.visible && c.internalModel).length, affection: controller.affection, zoom };
     },
@@ -654,14 +1573,16 @@
       }
       config.Full = full;
       config.Medium = !full && medium;
-      if (!(config.Portrait || config.Original) || state.reducedMotion) {
+      if (gptRig || !(config.Portrait || config.Original) || state.reducedMotion) {
         zoom = framing();
         zoomVelocity = 0;
         fitModel();
       }
     },
     play,
-    setState: applyState
+    setState: applyState,
+    playTransition: (id, farewell = false, force = true) => playStageTransition(id, farewell, force),
+    cancelTransition: resetStageTransition
   };
   postHost({ type: 'boot' });
 })();

@@ -47,8 +47,8 @@ foreach ($p in $personas) {
 
 # 5. All known built-in lines (personas + taps + proactive) have translations and pre-synth catalog
 $known=Get-EchoKnownJapaneseLines $personas
-Confirm-Sub ($known.claude.Count -ge 35 -and $known.kurisu.Count -ge 35) 'known Japanese line catalog counts'
-foreach ($line in ($known.claude + $known.kurisu)) {
+Confirm-Sub ($known.claude.Count -ge 35 -and $known.kurisu.Count -ge 35 -and $known.gpt.Count -ge 35) 'known Japanese line catalog counts'
+foreach ($line in ($known.claude + $known.kurisu + $known.gpt)) {
     $res=Resolve-EchoSubtitle $line
     Confirm-Sub ($res.Zh.Length -gt 2) "known line translation: $line"
 }

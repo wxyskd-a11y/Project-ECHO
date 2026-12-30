@@ -95,7 +95,22 @@ function Sync-ActiveLive2DBundle {
 function Test-ClaudeCubism {
     return $live2d.CubismClaude -and $live2d.Kind -eq 'cubism' -and $live2d.Assets.ModelRelativeUrl -eq $live2d.ClaudeUrl
 }
+function Test-GptMeshRig {
+    return $state.Persona.id -eq 'gpt' -and $live2d.Assets.RigReadyGpt
+}
 function Get-StageConfig {
+    if ($state.Persona.id -eq 'gpt' -and $live2d.Assets.RigReadyGpt) {
+        $folded=[bool]$live2d.PreferFolded
+        return @{
+            Persona='gpt'
+            Renderer='mesh'
+            EchoClaude=$false
+            Original=$false
+            Full=$live2d.ShowFull
+            Medium=$live2d.ShowMedium
+            Motion=@{arms=!$folded; folded=$folded; rich=$true}
+        }
+    }
     if (Test-ClaudeCubism) {
         $folded=$live2d.ClaudeUrl -eq $live2d.FoldedUrl
         return @{
@@ -110,6 +125,20 @@ function Get-StageConfig {
 }
 
 function Set-ClaudeFraming([bool]$Full,[switch]$Medium) {
+    if (Test-GptMeshRig) {
+        $live2d.ShowFull=$Full
+        $live2d.ShowMedium=!$Full -and $Medium.IsPresent
+        if ($live2d.Kind -ne 'gpt-mesh' -or !$live2d.Enabled) {
+            [void](Enable-GptMeshStage $true)
+        }
+        if ($live2d.Ready -and $live2d.Control) {
+            $arg=if ($Full) {'true'} else {'false'}
+            $mid=if ($live2d.ShowMedium) {'true'} else {'false'}
+            [void]$live2d.Control.CoreWebView2.ExecuteScriptAsync("window.echoStage && window.echoStage.setFraming($arg,$mid);")
+        }
+        Sync-CompanionPresence
+        return
+    }
     if ($live2d.CubismClaude) {
         $live2d.ShowFull=$Full
         $live2d.ShowMedium=$live2d.ArmRig -and !$Full -and $Medium.IsPresent
@@ -135,7 +164,7 @@ function Set-ClaudeFraming([bool]$Full,[switch]$Medium) {
 
 function Get-Live2DStageUrl {
     if ($live2d.Kind -eq 'claude-rig') { return 'https://echo.stage/claude_rig.html' }
-    return 'https://echo.stage/stage.html?v=echo-ja-16'
+    return 'https://echo.stage/stage.html?v=echo-gpt-1'
 }
 
 function Request-StageRegion {
@@ -155,7 +184,7 @@ function Request-StageRegion {
 }
 
 function Initialize-EchoLive2DHost {
-    if ($TestUI -or $live2d.Initialized -or $live2d.Failed -or (!$live2d.Assets.Ready -and !$live2d.RigReady)) { return $false }
+    if ($TestUI -or $live2d.Initialized -or $live2d.Failed -or (!$live2d.Assets.Ready -and !$live2d.RigReady -and !$live2d.Assets.RigReadyGpt)) { return $false }
     $live2d.Initialized=$true
     try {
         Add-Type -AssemblyName System.Drawing
@@ -209,6 +238,10 @@ function Initialize-EchoLive2DHost {
                 if ((Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath $claudeLive.Assets.RootDir)) {
                     $core.SetVirtualHostNameToFolderMapping('echo.claude',$claudeLive.Assets.RootDir,$access)
                 }
+                $wpDir=Join-Path (Join-Path $PSScriptRoot '..\..\runtime') 'wallpapers'
+                if (Test-Path -LiteralPath $wpDir) {
+                    $core.SetVirtualHostNameToFolderMapping('echo.wallpapers',$wpDir,$access)
+                }
 
                 $core.Add_WebMessageReceived({
                     param($s,$msgArgs)
@@ -228,11 +261,25 @@ function Initialize-EchoLive2DHost {
                                         initialState=(Get-Live2DStatePayload)
                                     } | ConvertTo-Json -Depth 6 -Compress
                                     [void]$s.ExecuteScriptAsync("window.echoRig && window.echoRig.init($initObj);")
+                                } elseif ($live2d.Kind -eq 'gpt-mesh') {
+                                    $live2d.LoadingUrl=$live2d.Assets.GptManifestUrl
+                                    $effTheme=if ((Get-Variable -Name theme -ErrorAction SilentlyContinue) -and $theme.Effective) { $theme.Effective.ThemeId } else { 'snowbound' }
+                                    $initObj=[ordered]@{
+                                        modelUrl='https://echo.model/'+$live2d.Assets.GptManifestUrl
+                                        manifestUrl='https://echo.model/'+$live2d.Assets.GptManifestUrl
+                                        config=(Get-StageConfig)
+                                        theme=$effTheme
+                                        wallpaperUrl=$live2d.WallpaperUrl
+                                        initialState=(Get-Live2DStatePayload)
+                                    } | ConvertTo-Json -Depth 6 -Compress
+                                    [void]$s.ExecuteScriptAsync("window.echoStage && window.echoStage.init($initObj);")
                                 } else {
                                     $live2d.LoadingUrl=$live2d.Assets.ModelRelativeUrl
+                                    $effTheme=if ((Get-Variable -Name theme -ErrorAction SilentlyContinue) -and $theme.Effective) { $theme.Effective.ThemeId } else { 'warm' }
                                     $initObj=[ordered]@{
                                         modelUrl='https://echo.model/'+$live2d.Assets.ModelRelativeUrl
                                         config=(Get-StageConfig)
+                                        theme=$effTheme
                                         wallpaperUrl=$live2d.WallpaperUrl
                                         initialState=(Get-Live2DStatePayload)
                                     } | ConvertTo-Json -Depth 6 -Compress
@@ -309,9 +356,9 @@ function Get-EchoActiveEmotion {
     return ''
 }
 
-# The two stages share the classifier. Pass only the active turn, never the history.
+# The stages share the classifier. Pass only the active turn, never the history.
 function Set-KurisuChatTurn([string]$UserText, [string]$Reply='', [switch]$Done) {
-    if ($state.Persona.id -notin 'claude','kurisu') { return }
+    if ($state.Persona.id -notin 'claude','kurisu','gpt') { return }
     if (!$Done -or !$live2d.ChatTurn -or $live2d.ChatTurn.done) { $live2d.ChatSequence++ }
     $live2d.Emotion=''
     $live2d.ChatTurn=@{
@@ -326,13 +373,14 @@ function Set-EchoLive2DEmotion([string]$Text, [string]$Mood=$state.Mood, [int]$H
     $hadTurn=$null -ne $live2d.ChatTurn
     $live2d.ChatTurn=$null
     $previous=Get-EchoActiveEmotion
-    $live2d.Emotion=Get-EchoTextEmotion -Text $Text -Mood $Mood
+    $live2d.Emotion=Get-EchoTextEmotion -Text $Text -Mood $Mood -PersonaId $state.Persona.id
     $live2d.EmotionUntil=(Get-Date).AddSeconds($HoldSeconds)
     if ($hadTurn -or $previous -ne (Get-EchoActiveEmotion)) { Sync-Live2DState }
 }
 
 function Set-EchoLive2DExpressionPin([string]$Name) {
-    if ($Name -cnotin '','smile','happy','shy','surprised','sad','angry','focus') { return }
+    $allowed=@('','smile','happy','shy','surprised','sad','angry','focus','daily','proud','smirk','disdain','speechless','tsundere','puff','hurt','sleepy','serious','gentle','jealous')
+    if ($Name -cnotin $allowed) { return }
     $live2d.EmotionPin=$Name
     Sync-Live2DState -Force
 }
@@ -357,12 +405,13 @@ function Get-Live2DStatePayload {
     }
     $mode=if ((Get-Variable -Name planner -ErrorAction SilentlyContinue) -and $planner.Proactive) { $planner.Proactive.Mode } else { 'gentle' }
     $prof=Get-EchoPresenceProfile -Mode $mode -Mood $state.Mood -Speaking $speaking -ReducedMotion (!(Test-MotionAllowed))
+    $lifeSummary=if (Get-Command Get-EchoLifeSummary -ErrorAction SilentlyContinue) { Get-EchoLifeSummary $state.Persona.id } else { $null }
     return [ordered]@{
         mode=$prof.Mode
         mood=$prof.Mood
         emotion=(Get-EchoActiveEmotion)
         emotionPinned=[bool]$live2d.EmotionPin
-        chatTurn=if ($state.Persona.id -in 'claude','kurisu') { $live2d.ChatTurn } else { $null }
+        chatTurn=if ($state.Persona.id -in 'claude','kurisu','gpt') { $live2d.ChatTurn } else { $null }
         speechPending=[bool]($autoVoice -and $voice.Session.Synthesizing)
         mouthTrack=$mouthTrack
         speaking=$prof.Speaking
@@ -371,6 +420,8 @@ function Get-Live2DStatePayload {
         expression=$prof.Live2DExpression
         motion=$prof.Live2DMotionGroup
         motionSpeed=$prof.Live2DMotionSpeed
+        stance=if ($live2d.PreferFolded) {'folded'} else {'relaxed'}
+        life=$lifeSummary
     }
 }
 
@@ -497,10 +548,45 @@ function Enable-EchoLive2D([bool]$Enable) {
     return Select-EchoLive2DModel $live2d.Assets.ModelName
 }
 
-# Forward pointer positions to either Claude renderer.
+function Enable-GptMeshStage([bool]$Enable) {
+    if (!$Enable) {
+        if ($live2d.Kind -eq 'gpt-mesh') {
+            $live2d.Enabled=$false
+            Sync-Live2DState
+            Update-Backdrop
+        }
+        return $false
+    }
+    if ($state.Persona.id -ne 'gpt' -or !$live2d.Assets.RigReadyGpt -or $TestUI) { return $false }
+    if (Get-Command Enable-ClaudeLiveStage -ErrorAction SilentlyContinue) { $claudeLive.Enabled=$false }
+    $switching=($live2d.Kind -eq 'claude-rig' -or ($live2d.Failed -and !$live2d.Ready))
+    $live2d.Kind='gpt-mesh'
+    $live2d.Enabled=$true
+    $live2d.Failed=$false
+    $live2d.LastStateJson=''
+    if (!$live2d.Initialized) {
+        [void](Initialize-EchoLive2DHost)
+    } elseif ($switching -and $live2d.Control) {
+        $live2d.Ready=$false
+        $stageUri=[uri](Get-Live2DStageUrl)
+        if ($live2d.Control.Source -eq $stageUri) { $live2d.Control.Reload() }
+        else { $live2d.Control.Source=$stageUri }
+    } elseif ($live2d.Control -and $live2d.Control.CoreWebView2 -and $live2d.Ready) {
+        $live2d.LoadingUrl=$live2d.Assets.GptManifestUrl
+        $url='https://echo.model/'+$live2d.Assets.GptManifestUrl
+        $cfgJson=(Get-StageConfig) | ConvertTo-Json -Depth 5 -Compress
+        $urlJson=ConvertTo-Json $url
+        try { [void]$live2d.Control.CoreWebView2.ExecuteScriptAsync("window.echoStage && window.echoStage.loadModel($urlJson, $cfgJson);") } catch {}
+    }
+    Sync-Live2DState -Force
+    Update-Backdrop
+    return $true
+}
+
+# Forward pointer positions to Claude, Kurisu, and GPT Dragon renderers.
 $window.Add_MouseMove({
     param($s,$e)
-    if (!$live2d.Enabled -or !$live2d.Ready -or ($live2d.Kind -ne 'claude-rig' -and !(Test-ClaudeCubism)) -or !$live2d.Control -or !$live2d.Control.CoreWebView2) { return }
+    if (!$live2d.Enabled -or !$live2d.Ready -or ($live2d.Kind -notin 'claude-rig','gpt-mesh' -and !(Test-ClaudeCubism)) -or !$live2d.Control -or !$live2d.Control.CoreWebView2) { return }
     $now=Get-Date
     if (($now - $live2d.LastPointerAt).TotalMilliseconds -lt 20) { return }
     $live2d.LastPointerAt=$now
@@ -523,10 +609,20 @@ function Switch-EchoPersonaLive2D {
     if ($live2d.ActivePersona -eq $state.Persona.id) { return }
     $live2d.ChatTurn=$null
     $startup=!$live2d.ActivePersona
+    $live2d.EmotionPin=''
     $custom=$live2d.Enabled -and $live2d.Kind -eq 'cubism' -and $live2d.Assets.ModelRelativeUrl -notin $live2d.BuiltInUrls
     Sync-ActiveLive2DBundle
     if ($state.Persona.id -ne 'claude') { $claudeLive.Enabled=$false }
     if ($custom) { return }
+
+    if (!$TestUI -and $state.Persona.id -eq 'gpt' -and $live2d.Assets.RigReadyGpt) {
+        if ($startup -or !$live2d.Enabled) {
+            $live2d.ShowFull=$false
+            $live2d.ShowMedium=$true
+        }
+        [void](Enable-GptMeshStage $true)
+        return
+    }
 
     if (!$TestUI -and $live2d.CubismClaude) {
         if ($startup -or !$live2d.Enabled) {

@@ -5,12 +5,15 @@ function Confirm-Result($Condition,$Name) {if (!$Condition) {throw "Failed: $Nam
 $profiles=@(Get-EchoPersonas)
 $s=New-Companion -Personas $profiles
 Confirm-Result ($s.Persona.id -eq 'claude') 'default persona'
-Confirm-Result ($profiles.Count -eq 2) 'dual personas'
+Confirm-Result ($profiles.Count -eq 3 -and $profiles[0].id -eq 'claude' -and $profiles[1].id -eq 'kurisu' -and $profiles[2].id -eq 'gpt') 'three resident personas'
 $pref=[IO.Path]::GetTempFileName()
 try {
     Confirm-Result (Save-EchoPreference $pref 'kurisu') 'save'
     $other=New-Companion -Personas $profiles -PreferredId (Read-EchoPreference $pref)
     Confirm-Result ($other.Persona.id -eq 'kurisu') 'restore'
+    Confirm-Result (Save-EchoPreference $pref 'gpt') 'save gpt'
+    $gptC=New-Companion -Personas $profiles -PreferredId (Read-EchoPreference $pref)
+    Confirm-Result ($gptC.Persona.id -eq 'gpt') 'restore gpt'
     Confirm-Result ((New-Companion -Personas $profiles -PreferredId 'unknown').Persona.id -eq 'claude') 'fallback'
     ConvertTo-Json -InputObject @($profiles[0],$profiles[0]) | Set-Content $pref -Encoding UTF8
     $rejected=$false
@@ -32,6 +35,8 @@ Invoke-CompanionEvent $s message '几点了' $now
 Confirm-Result ($s.Text.Contains('10:00') -and $s.Mood -eq 'focus') 'clock'
 Invoke-CompanionEvent $s message '切换角色' $now
 Confirm-Result ($s.Persona.id -eq 'kurisu' -and $s.Deadline -eq $now.AddMinutes(5) -and $s.Mood -eq 'focus') 'keep focus on switch'
+Invoke-CompanionEvent $s message '切换角色' $now
+Confirm-Result ($s.Persona.id -eq 'gpt' -and $s.Deadline -eq $now.AddMinutes(5) -and $s.Mood -eq 'focus') 'keep focus on gpt switch'
 Invoke-CompanionEvent $s message '切换角色' $now
 Confirm-Result ($s.Persona.id -eq 'claude' -and $s.Deadline -eq $now.AddMinutes(5) -and $s.Mood -eq 'focus') 'keep focus on return'
 Invoke-CompanionEvent $s tick -Now $now.AddSeconds(299)

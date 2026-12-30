@@ -90,7 +90,7 @@ if (!(Test-Path -LiteralPath $dstCubism) -and (Test-Path -LiteralPath $siteCubis
     Copy-Item -LiteralPath $siteCubism -Destination $dstCubism -Force
     Write-Host "[OK] 已复用内置 Cubism Core：$dstCubism"
 }
-foreach ($personaDir in 'Claude','Kurisu') {
+foreach ($personaDir in 'Claude','Kurisu','GptDragon') {
     $srcModel=Join-Path $siteL2d "model\$personaDir"
     $dstModel=Join-Path $modelDir $personaDir
     if (!(Test-Path -LiteralPath $dstModel) -and (Test-Path -LiteralPath $srcModel)) {

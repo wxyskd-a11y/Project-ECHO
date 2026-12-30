@@ -17,6 +17,8 @@ $ui=@{Minutes=25; Total=0; Large=$false; Paused=$null; Running=$false; LastRole=
 function Test-MotionAllowed {return !$ReducedMotion -and [Windows.SystemParameters]::ClientAreaAnimation}
 . "$PSScriptRoot\Backdrop.ps1"
 . "$PSScriptRoot\Lounge.ps1"
+. "$PSScriptRoot\Theme.ps1"
+. "$PSScriptRoot\LifeBridge.ps1"
 . "$PSScriptRoot\..\Echo.Core\ChatApi.ps1"
 . "$PSScriptRoot\..\Echo.Core\Planner.ps1"
 . "$PSScriptRoot\..\Echo.Core\Proactive.ps1"
@@ -34,6 +36,7 @@ function Test-MotionAllowed {return !$ReducedMotion -and [Windows.SystemParamete
 . "$PSScriptRoot\Live2D.ps1"
 . "$PSScriptRoot\Voice.ps1"
 $window.Add_Closed({
+    if (Get-Command Close-EchoLifeBridge -ErrorAction SilentlyContinue) { Close-EchoLifeBridge }
     if (Get-Command Close-EchoPetRuntime -ErrorAction SilentlyContinue) { Close-EchoPetRuntime }
     Close-EchoVoiceRuntime
 })
@@ -96,7 +99,9 @@ function Update-CompanionView([string]$ChatInput='') {
     $window.FindName('RoleName').Text=$p.name
     $window.FindName('SwitchRole').Visibility=if ($state.Personas.Count -gt 1) {'Visible'} else {'Collapsed'}
     if ($ui.LastRole -ne $p.id) {
-        if ($ui.LastRole) {
+        $prevRole=$ui.LastRole
+        if ($prevRole) {
+            if (Get-Command Notify-EchoLifeSwitch -ErrorAction SilentlyContinue) { Notify-EchoLifeSwitch $prevRole $p.id }
             if (Get-Command Sync-EchoVoicePersona -ErrorAction SilentlyContinue) { Sync-EchoVoicePersona $p.id }
             $memory.ConfirmClear=$false
             Reset-MemoryForm
@@ -106,6 +111,7 @@ function Update-CompanionView([string]$ChatInput='') {
         }
         $ui.LastRole=$p.id
         if (Get-Command Switch-EchoPersonaLive2D -ErrorAction SilentlyContinue) { Switch-EchoPersonaLive2D }
+        if (Get-Command Apply-EchoDesktopTheme -ErrorAction SilentlyContinue) { Apply-EchoDesktopTheme }
         Update-Backdrop
         if (Get-Command Render-EchoMemoryShelf -ErrorAction SilentlyContinue) { Render-EchoMemoryShelf }
     }
@@ -126,7 +132,7 @@ function Update-CompanionView([string]$ChatInput='') {
             $window.FindName('PortraitImage').Source=$portraits[$p.id]
         }
     }
-    if ($ChatInput -and $p.id -in 'claude','kurisu') {
+    if ($ChatInput -and $p.id -in 'claude','kurisu','gpt') {
         Set-KurisuChatTurn $ChatInput $state.Text -Done
         Sync-Live2DState
     } else { Set-EchoLive2DEmotion $state.Text }
@@ -185,10 +191,19 @@ function Submit-Message([string]$Text) {
     }
     if (!$before -and $state.Deadline) {
         $ui.Total=[Math]::Round(($state.Deadline-(Get-Date)).TotalSeconds)
+        if (Get-Command Notify-EchoLifeFocusStarted -ErrorAction SilentlyContinue) {
+            Notify-EchoLifeFocusStarted $state.Persona.id ([int][Math]::Max(1,[Math]::Round($ui.Total / 60.0)))
+        }
     }
     if ($before -and !$state.Deadline) {
         $planner.Store.ActivePlanId=''
         Render-EchoPlanShelf
+        if (Get-Command Notify-EchoLifeFocusEnded -ErrorAction SilentlyContinue) {
+            Notify-EchoLifeFocusEnded $(if ($state.Mood -eq 'happy') {'FocusCompleted'} else {'FocusCancelled'})
+        }
+    }
+    if ($previous -eq $state.Persona.id -and (Get-Command Notify-EchoLifeMessage -ErrorAction SilentlyContinue)) {
+        Notify-EchoLifeMessage $state.Persona.id
     }
     if ($previous -ne $state.Persona.id -and $state.Deadline -and $null -ne $ui.Paused) {
         $state.Text="我是$($state.Persona.name)，专注计时仍在暂停中。"
@@ -236,8 +251,10 @@ $window.FindName('CancelBtn').Add_Click({Submit-Message '取消'})
 $window.FindName('HelpBtn').Add_Click({Submit-Message '帮助'})
 $window.FindName('Minimize').Add_Click({$window.WindowState='Minimized'})
 $window.FindName('CloseApp').Add_Click({$window.Close()})
+if (Get-Command Initialize-EchoLifeBridge -ErrorAction SilentlyContinue) { Initialize-EchoLifeBridge }
 Invoke-CompanionEvent $state start
 Update-CompanionView
+if (Get-Command Apply-EchoDesktopTheme -ErrorAction SilentlyContinue) { Apply-EchoDesktopTheme -Force }
 Set-Lounge $true
 
 $timer=[Windows.Threading.DispatcherTimer]::new()

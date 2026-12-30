@@ -692,7 +692,7 @@ function Sync-EchoPetPortraitVisual {
 }
 
 function Initialize-EchoPetDirectComp {
-    if ($TestUI -or !$live2d.Assets.Ready -or !$live2d.Assets.CoreDll) { return $false }
+    if ($TestUI -or (!$live2d.Assets.Ready -and !$live2d.Assets.RigReadyGpt) -or !$live2d.Assets.CoreDll) { return $false }
     try {
         if ($live2d.Assets.LoaderDll) {
             $loaderDir=[IO.Path]::GetDirectoryName($live2d.Assets.LoaderDll)
@@ -729,7 +729,7 @@ function Initialize-EchoPetDirectComp {
             $live2d.Assets.VendorDir,
             $live2d.Assets.ModelDir,
             $claudeDir,
-            'https://echo.stage/stage.html?pet=1&v=echo-ja-16')
+            'https://echo.stage/stage.html?pet=1&v=echo-gpt-1')
         return $true
     } catch {
         if ($pet.DirectComp) {
@@ -764,13 +764,20 @@ function Sync-EchoPetPersonaModel([switch]$Force) {
         return
     }
     if (!$pet.DirectComp -or !$pet.Live2DReady) { return }
-    $targetRel=if ($live2d.CubismClaude -and $live2d.ClaudeUrl) { $live2d.ClaudeUrl } else { $live2d.Assets.ModelRelativeUrl }
+    $targetRel=if ($state.Persona.id -eq 'gpt' -and $live2d.Assets.RigReadyGpt) {
+        $live2d.Assets.GptManifestUrl
+    } elseif ($live2d.CubismClaude -and $live2d.ClaudeUrl) {
+        $live2d.ClaudeUrl
+    } else {
+        $live2d.Assets.ModelRelativeUrl
+    }
     if (!$targetRel) { return }
     if (!$Force -and $pet.Live2DLoadingUrl -eq $targetRel) { return }
     $pet.Live2DLoadingUrl=$targetRel
     $urlJson=ConvertTo-Json ('https://echo.model/' + $targetRel)
     $cfgJson=(Get-EchoPetStageConfig) | ConvertTo-Json -Depth 6 -Compress
     $pet.DirectComp.ExecuteScript("window.echoStage && window.echoStage.loadModel($urlJson, $cfgJson);")
+    if (Get-Command Apply-EchoDesktopTheme -ErrorAction SilentlyContinue) { Apply-EchoDesktopTheme }
 }
 
 function Invoke-EchoPetTap([string]$Area='body') {
@@ -835,10 +842,17 @@ function Step-EchoPetFastTick {
                 $msg=$raw | ConvertFrom-Json -ErrorAction Stop
                 switch ($msg.type) {
                     'boot' {
-                        $targetRel=if ($live2d.CubismClaude -and $live2d.ClaudeUrl) { $live2d.ClaudeUrl } else { $live2d.Assets.ModelRelativeUrl }
+                        $targetRel=if ($state.Persona.id -eq 'gpt' -and $live2d.Assets.RigReadyGpt) {
+                            $live2d.Assets.GptManifestUrl
+                        } elseif ($live2d.CubismClaude -and $live2d.ClaudeUrl) {
+                            $live2d.ClaudeUrl
+                        } else {
+                            $live2d.Assets.ModelRelativeUrl
+                        }
                         $pet.Live2DLoadingUrl=$targetRel
                         $initObj=[ordered]@{
                             modelUrl='https://echo.model/' + $targetRel
+                            manifestUrl='https://echo.model/' + $targetRel
                             config=(Get-EchoPetStageConfig)
                             initialState=(Get-Live2DStatePayload)
                         } | ConvertTo-Json -Depth 6 -Compress

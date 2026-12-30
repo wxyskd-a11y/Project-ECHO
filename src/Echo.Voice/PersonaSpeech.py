@@ -61,14 +61,22 @@ def _primary_ref(who,style='neutral'):
         warm_wav,_=_load_ref_pair('claude','warm')
         aux=[warm_wav] if warm_wav!=wav and Path(warm_wav).is_file() else []
         return wav,prompt,aux
+    if who=='gpt':
+        # Dedicated Sawashiro Miyuki (Ei/Shogun) fine-tuned model: cool refined primary + warm timbre anchor!
+        primary_key='warm' if style=='warm' else 'cool'
+        aux_key='cool' if primary_key=='warm' else 'warm'
+        wav,prompt=_load_ref_pair('gpt',primary_key)
+        aux_wav,_=_load_ref_pair('gpt',aux_key)
+        aux=[aux_wav] if aux_wav!=wav and Path(aux_wav).is_file() else []
+        return wav,prompt,aux
     # Kurisu uses ref_tight (1.0s dead gap compressed to 0.25s natural breath) across all styles.
     wav,prompt=_load_ref_pair('kurisu','tight')
     return wav,prompt,[]
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=3)
 def load_voice(who):
     d=root/who
-    version='v2' if who=='claude' else 'v5turbo'
+    version='v2' if who in ('claude','gpt') else 'v5turbo'
     attempts=[]
     if USE_CUDA:
         if USE_HALF:
@@ -102,6 +110,12 @@ def load_voice(who):
 _JA_READINGS=(
     ('Claude','クロード'),
     ('claude','クロード'),
+    ('GPT 龙娘','ジーピーティー'),
+    ('GPT龙娘','ジーピーティー'),
+    ('GPT','ジーピーティー'),
+    ('小藍雲','あおいくも'),
+    ('小蓝云','あおいくも'),
+    ('月下拾光','げっかしゅうこう'),
     ('ECHO','エコー'),
     ('Live2D','ライブツーディー'),
     ('GitHub','ギットハブ'),
@@ -148,6 +162,14 @@ _KURISU_CARE_KEYS=(
     '休','疲れ','冷め','夜も遅','肩の力','ここにいるから','おかえり','静かに待',
     '急ぐことは','ふう','コーヒー','お疲れ','無理','深呼吸','大丈夫','おやすみ',
 )
+_GPT_WARM_KEYS=(
+    'お疲れ','おつかれ','休','無理','大丈夫','ゆっくり','眠','おやすみ','おかえり',
+    'そばに','見守','温かい','肩の力','深呼吸','少しだけ','優しい','月下','雲海',
+)
+_GPT_TEASE_KEYS=(
+    'ふふ','べ、別','別に','仕方ない','勘違い','褒め','照れ','触らないで','しっぽ','角',
+    '小藍雲','あおいくも','！','!','やれやれ','ばか',
+)
 
 _PROFILES={
     ('claude','comfort'): dict(
@@ -174,6 +196,18 @@ _PROFILES={
         speed_factor=1.00,temperature=0.91,top_p=0.90,top_k=15,
         repetition_penalty=1.23,sample_steps=8,gap_sec=0.24,
     ),
+    ('gpt','cool'): dict(
+        speed_factor=1.01,temperature=0.86,top_p=0.88,top_k=14,
+        repetition_penalty=1.24,sample_steps=4,gap_sec=0.22,
+    ),
+    ('gpt','warm'): dict(
+        speed_factor=0.98,temperature=0.85,top_p=0.88,top_k=14,
+        repetition_penalty=1.24,sample_steps=4,gap_sec=0.25,
+    ),
+    ('gpt','tease'): dict(
+        speed_factor=1.03,temperature=0.90,top_p=0.90,top_k=16,
+        repetition_penalty=1.22,sample_steps=4,gap_sec=0.20,
+    ),
 }
 
 _CLAUDE_EMO_MAP={
@@ -186,11 +220,17 @@ _KURISU_EMO_MAP={
     'comfort':'care','care':'care','sad':'care',
     'smile':'neutral','happy':'neutral','joy':'neutral','focus':'neutral','neutral':'neutral',
 }
+_GPT_EMO_MAP={
+    'gentle':'warm','comfort':'warm','care':'warm','sad':'warm','hurt':'warm','sleepy':'warm','smile':'warm',
+    'smirk':'tease','proud':'tease','tsundere':'tease','shy':'tease','puff':'tease','jealous':'tease','surprised':'tease','happy':'tease','joy':'tease',
+    'daily':'cool','serious':'cool','focus':'cool','disdain':'cool','speechless':'cool','angry':'cool','neutral':'cool',
+}
 
 def _select_voice_style(who,text,emotion=''):
     emo=(emotion or '').strip().lower()
     if emo:
-        mapped=(_CLAUDE_EMO_MAP if who=='claude' else _KURISU_EMO_MAP).get(emo)
+        emap=_CLAUDE_EMO_MAP if who=='claude' else (_GPT_EMO_MAP if who=='gpt' else _KURISU_EMO_MAP)
+        mapped=emap.get(emo)
         if mapped:
             return mapped
     if who=='claude':
@@ -199,6 +239,12 @@ def _select_voice_style(who,text,emotion=''):
         if any(k in text for k in _CLAUDE_JOY_KEYS):
             return 'joy'
         return 'neutral'
+    if who=='gpt':
+        if any(k in text for k in _GPT_WARM_KEYS):
+            return 'warm'
+        if any(k in text for k in _GPT_TEASE_KEYS):
+            return 'tease'
+        return 'cool'
     if any(k in text for k in _KURISU_SHY_KEYS):
         return 'shy'
     if any(k in text for k in _KURISU_CARE_KEYS):
@@ -410,25 +456,25 @@ def warm_voice(who):
 
 @lru_cache(maxsize=64)
 def speak(who,text,emotion='',tempo=1.0):
-    if who not in ('claude','kurisu') or not 0<len(text)<=600:
+    if who not in ('claude','kurisu','gpt') or not 0<len(text)<=600:
         raise ValueError('invalid request')
     return _synthesize_uncached(who,text,emotion=emotion,tempo=tempo)
 
 def _collect_prepare_lines(lines_json=None):
-    catalog={'claude':[],'kurisu':[]}
+    catalog={'claude':[],'kurisu':[],'gpt':[]}
     def add(who,line):
         if who in catalog and line and line.strip() and line not in catalog[who]:
             catalog[who].append(line)
     if lines_json:
         raw=json.loads(Path(lines_json).read_text(encoding='utf-8-sig'))
-        for who in ('claude','kurisu'):
+        for who in ('claude','kurisu','gpt'):
             for line in raw.get(who,[]):
                 add(who,str(line))
         return catalog
     personas=Path(__file__).resolve().parents[1]/'Echo.Persona'/'personas.json'
     for p in json.loads(personas.read_text(encoding='utf-8-sig')):
         who=p['id']
-        if who not in ('claude','kurisu'): continue
+        if who not in ('claude','kurisu','gpt'): continue
         for key in ['greeting','welcome','rest','finish','success','praise','struggle','study','assistant','fallback']:
             add(who,p.get(key,''))
         if p.get('focus'):
@@ -453,7 +499,14 @@ if __name__=='__main__':
             if idx+1<len(args): lines_json=args[idx+1]
         catalog=_collect_prepare_lines(lines_json)
         built=skipped=0
-        for who in ('claude','kurisu'):
+        only_who=None
+        if '--persona' in args:
+            pidx=args.index('--persona')
+            if pidx+1<len(args): only_who=args[pidx+1].strip().lower()
+        targets=(only_who,) if only_who in ('claude','kurisu','gpt') else ('claude','kurisu','gpt')
+        for who in targets:
+            if not (root/who).is_dir() or not any((root/who).glob('*.ckpt')):
+                continue
             for text in catalog[who]:
                 h=hashlib.sha256(text.encode('utf-8')).hexdigest()
                 path=root/who/'lines'/f'v1-{h}.wav'
@@ -478,7 +531,7 @@ if __name__=='__main__':
                 cmd,arg=line.split('|',1)
                 if cmd=='WARM':
                     who=arg.strip().lower()
-                    if who not in ('claude','kurisu'):
+                    if who not in ('claude','kurisu','gpt'):
                         raise ValueError('invalid warmup persona')
                     warm_voice(who)
                     reply=b'OK'

@@ -138,7 +138,11 @@ Press-Chat StationView
 if ($null -eq $ui.Paused) {throw 'Paused state lost'}
 if ($window.FindName('SwitchRole').Visibility -ne 'Visible') {throw 'Missing station role switch'}
 Press-Control SwitchRole
+Check-PausedPersona 'gpt' 'GPT 龙娘'
+if ($theme.Effective.ThemeId -ne 'snowbound') {throw 'GPT snowbound theme'}
+Press-Control SwitchRole
 Check-PausedPersona 'claude' 'Claude'
+if ($theme.Effective.ThemeId -ne 'warm') {throw 'Claude warm theme restored'}
 Press-Control 'OpenLounge'
 Press-Chat TimerAction
 if ($null -ne $ui.Paused -or !$state.Deadline) {throw 'Resume in lounge'}
@@ -193,6 +197,9 @@ $pausedSeconds=$ui.Paused
 $pausedDeadline=$state.Deadline
 Press-Control SwitchRole
 Check-PausedPersona 'kurisu' '牧濑红莉栖'
+Check-Layout
+Press-Control SwitchRole
+Check-PausedPersona 'gpt' 'GPT 龙娘'
 Check-Layout
 Press-Control SwitchRole
 Check-PausedPersona 'claude' 'Claude'

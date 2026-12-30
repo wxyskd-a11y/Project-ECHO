@@ -5,646 +5,854 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="preload" href="audio/manifest.json?v=20" as="fetch" crossorigin>
   <title>Project ECHO · 回响计划 — Windows 桌面个人陪伴助手</title>
-  <meta name="description" content="Project ECHO（回响计划）是一款从 Windows 桌面起步的个人陪伴助手。默认离线运行，内置暮色电台与信号站双视图、专注计时、今日计划表、可选模型流式对话与 Live2D 舞台。">
+  <meta name="description" content="Project ECHO（回响计划）是一款默认离线运行的 Windows 桌面陪伴助手，内置 Claude、牧濑红莉栖与 GPT 龙娘三位 Live2D 角色、专注计时与按角色隔离记忆。">
   <meta property="og:title" content="Project ECHO · 回响计划">
-  <meta property="og:description" content="安静留在桌面一角，陪你把今天的事做完。默认离线运行的 Windows 桌面陪伴助手。">
+  <meta property="og:description" content="在桌面一角，陪你把今天的事做完。默认离线运行的 Windows 桌面陪伴助手。">
   <meta property="og:type" content="website">
   <meta property="og:image" content="assets/desktop.png">
-  <meta name="theme-color" content="#131210">
+  <meta name="theme-color" content="#0D0C0B">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <link rel="stylesheet" href="styles.css?v=echo-ja-22">
+  <link rel="stylesheet" href="styles.css?v=moongrass-15">
+  <link rel="stylesheet" href="scenes.css?v=moongrass-15">
+  <link rel="stylesheet" href="cursor-fx.css?v=moongrass-15">
+  <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono&amp;family=Noto+Serif+SC:wght@600&amp;family=Playfair+Display:wght@600&amp;display=swap">
 </head>
-<body>
+<body data-view="overview">
   <canvas id="dust-canvas" aria-hidden="true"></canvas>
   <div class="grain-overlay" aria-hidden="true"></div>
 
+  <!-- Full-page subtle ambient transition flash (GPU transform/opacity only, respects reduced-motion) -->
+  <div class="page-curtain" id="page-curtain" aria-hidden="true"></div>
+
   <div class="page-shell">
+    <!-- Minimalist Architectural Top Bar -->
     <header class="site-header">
       <div class="container header-inner">
-        <a href="#top" class="brand" aria-label="Project ECHO 首页">
-          <img src="assets/emblem.svg" alt="" class="brand-mark" width="38" height="38">
+        <a href="#overview" class="brand" data-nav-view="overview" aria-label="Project ECHO 总览">
+          <img src="assets/emblem.svg" alt="" class="brand-mark" width="30" height="30">
           <span class="brand-word">ECHO</span>
           <span class="brand-sep" aria-hidden="true"></span>
-          <span class="brand-sub">暮色电台</span>
+          <span class="brand-sub">回响计划</span>
         </a>
 
-        <nav class="nav-links" aria-label="主导航">
-          <a href="#preview">在线试玩</a>
-          <a href="#features">核心特性</a>
-          <a href="#architecture">模块架构</a>
-          <a href="#quickstart">快速上手</a>
+        <nav class="nav-views" aria-label="页面切换">
+          <button type="button" class="nav-view-btn is-active" data-nav-view="overview" aria-current="page">总览</button>
+          <button type="button" class="nav-view-btn" data-nav-view="stage">Live2D 舞台</button>
+          <button type="button" class="nav-view-btn" data-nav-view="radio">暮色电台</button>
         </nav>
 
         <div class="header-actions">
-          <a class="btn btn-ghost" href="https://github.com/wxyskd-a11y/Project-ECHO" target="_blank" rel="noopener noreferrer">
-            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
-            GitHub
+          <a class="header-link" href="https://github.com/wxyskd-a11y/Project-ECHO" target="_blank" rel="noopener noreferrer" aria-label="GitHub 仓库">
+            <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+            <span>GitHub</span>
+          </a>
+          <a class="btn btn-primary btn-sm" aria-label="下载桌面版" href="https://github.com/wxyskd-a11y/Project-ECHO/archive/refs/heads/main.zip" rel="noopener noreferrer">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8m0 0 3-3m-3 3-3-3M2.5 13h11"/></svg>
+            <span>下载桌面版</span>
           </a>
         </div>
       </div>
     </header>
 
     <main id="top">
-      <!-- Hero -->
-      <section class="hero">
-        <div class="container hero-grid">
-          <div>
-            <div class="eyebrow">
-              <span class="eyebrow-dot" aria-hidden="true"></span>
-              <span>Windows 桌面个人陪伴助手 · 默认离线 · 零第三方依赖</span>
-            </div>
-
-            <h1 class="hero-title">
-              回响计划 <span class="accent">Project ECHO</span>
-            </h1>
-            <p class="hero-subtitle">安静留在桌面一角，陪你把今天的事做完。</p>
-            <p class="hero-lead">
-              从 Windows 桌面起步的本地陪伴助手。内置「暮色电台」与「信号站」双视图，融合专注计时、今日计划表、M3 按角色隔离长期记忆、可选 OpenAI 流式对话、Live2D / Echo Motion 表情动作舞台以及可选 QQ · AstrBot 本地回环桥接——开箱断网可用，记录与密钥只留在你本机。
-            </p>
-
-            <div class="hero-cta">
-              <a class="btn btn-primary" href="https://github.com/wxyskd-a11y/Project-ECHO/archive/refs/heads/main.zip" rel="noopener noreferrer">
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 2v8m0 0 3-3m-3 3L5 7M2.5 12.5h11"/></svg>
-                下载最新版 ZIP
-              </a>
-              <a class="btn btn-secondary" href="#preview">在浏览器试玩暮色电台</a>
-              <a class="btn btn-ghost" href="https://github.com/wxyskd-a11y/Project-ECHO" target="_blank" rel="noopener noreferrer">查看源码</a>
-            </div>
-
-            <div class="hero-facts">
-              <div class="fact-item">
-                <strong>零依赖即启</strong>
-                <span>PowerShell 5.1 + WPF，双击 start.cmd</span>
-              </div>
-              <div class="fact-item">
-                <strong>默认完全离线</strong>
-                <span>聊天不落盘，轻点角色听日语，麦克风默认关闭</span>
-              </div>
-              <div class="fact-item">
-                <strong>模型与舞台可选</strong>
-                <span>OpenAI SSE 流式 + Cubism 4/5 绑定</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="hero-stage">
-            <div class="whisper-slot">
-              <div class="arch-whisper is-visible" id="arch-whisper" aria-live="polite">
-                <span class="arch-whisper-ja">今日は何から始めようか。</span>
-                <span class="arch-whisper-zh">今天先从哪里开始呢？</span>
-              </div>
-            </div>
-
-            <div class="arch-wrapper">
-              <svg class="arch-dial" id="arch-dial" viewBox="0 0 360 220" aria-hidden="true"></svg>
-              <div class="arch-frame" id="arch-frame" role="button" tabindex="0" aria-label="轻点 Claude 触发互动轻语">
-                <div class="arch-aura" aria-hidden="true"></div>
-                <img src="assets/claude.png" alt="Project ECHO 角色 Claude 立绘" class="arch-character">
-                <iframe id="live2d-frame" class="arch-live2d" title="Claude Live2D 交互舞台" allow="autoplay"></iframe>
-                <div class="arch-vignette" aria-hidden="true"></div>
-                <span class="arch-loading" id="arch-loading" aria-hidden="true">Live2D 载入中…</span>
-                <span class="arch-name">Claude</span>
-              </div>
-            </div>
-
-            <div class="persona-switch" role="group" aria-label="切换陪伴角色">
-              <button type="button" data-persona="claude" class="is-active" aria-pressed="true">Claude</button>
-              <button type="button" data-persona="kurisu" aria-pressed="false">牧濑红莉栖</button>
-            </div>
-
-            <div class="stage-audio">
-              <button type="button" class="meta-action-btn" id="stage-sample" title="每次点击播放下一条">▶ 日语试听</button>
-              <button type="button" class="meta-action-btn" id="stage-voice" aria-pressed="true">角色朗读：开</button>
-            </div>
-            <div class="mood-bar" role="group" aria-label="切换三档陪伴氛围">
-              <span class="mood-label">陪伴氛围</span>
-              <div class="mood-pills">
-                <button type="button" class="mood-pill" data-mood="silent">静默</button>
-                <button type="button" class="mood-pill is-active" data-mood="gentle">柔和</button>
-                <button type="button" class="mood-pill" data-mood="active">活跃</button>
-              </div>
-            </div>
-
-            <div class="stage-controls" id="stage-controls" hidden>
-              <div class="stage-row">
-                <span class="stage-tag">镜头</span>
-                <div class="stage-pills" role="group" aria-label="切换 Live2D 镜头">
-                  <button type="button" class="stage-pill" data-framing="closeup">近景</button>
-                  <button type="button" class="stage-pill is-active" data-framing="medium">中景</button>
-                  <button type="button" class="stage-pill" data-framing="full">全身</button>
-                </div>
-                <span class="stage-sep" aria-hidden="true"></span>
-                <div class="stage-pills" role="group" aria-label="切换角色站姿">
-                  <button type="button" class="stage-pill is-active" data-stance="folded">交叠</button>
-                  <button type="button" class="stage-pill" data-stance="relaxed">垂手</button>
-                </div>
-              </div>
-              <div class="stage-row" id="kurisu-expressions" hidden>
-                <span class="stage-tag">表情</span>
-                <div class="stage-pills stage-actions" role="group" aria-label="选择红莉栖的表情">
-                  <button type="button" class="stage-pill is-active" data-emotion="" aria-pressed="true">自动</button>
-                  <button type="button" class="stage-pill" data-emotion="smile">浅笑</button>
-                  <button type="button" class="stage-pill" data-emotion="happy">开心</button>
-                  <button type="button" class="stage-pill" data-emotion="shy">害羞</button>
-                  <button type="button" class="stage-pill" data-emotion="angry">不悦</button>
-                  <button type="button" class="stage-pill" data-emotion="surprised">惊讶</button>
-                  <button type="button" class="stage-pill" data-emotion="sad">失落</button>
-                  <button type="button" class="stage-pill" data-emotion="focus">专注</button>
-                </div>
-              </div>
-              <div class="stage-row">
-                <span class="stage-tag">互动</span>
-                <div class="stage-pills stage-actions" role="group" aria-label="触发角色常用互动动作">
-                  <button type="button" class="stage-pill" data-action="pet">摸头</button>
-                  <button type="button" class="stage-pill" data-action="wave">招手</button>
-                  <button type="button" class="stage-pill" data-action="waveBoth">双手挥挥</button>
-                  <button type="button" class="stage-pill" data-action="heart">扶胸</button>
-                  <button type="button" class="stage-pill" data-action="pray">捧心祈愿</button>
-                  <button type="button" class="stage-pill" data-action="cheer">元气欢呼</button>
-                </div>
-              </div>
-              <div class="stage-row">
-                <span class="stage-tag">更多</span>
-                <div class="stage-pills stage-actions" role="group" aria-label="触发角色更多表情与姿态">
-                  <button type="button" class="stage-pill" data-action="giggle">掩口轻笑</button>
-                  <button type="button" class="stage-pill" data-action="peek">好奇探头</button>
-                  <button type="button" class="stage-pill" data-action="shy">害羞</button>
-                  <button type="button" class="stage-pill" data-action="wink">眨眼</button>
-                  <button type="button" class="stage-pill" data-action="curtsy">欠身致意</button>
-                  <button type="button" class="stage-pill" data-action="sigh">轻叹放松</button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Interactive Preview -->
-      <section class="section" id="preview">
-        <div class="container">
-          <div class="section-head">
-            <div>
-              <p class="section-kicker">Interactive Preview</p>
-              <h2 class="section-title">先听一段「暮色电台」</h2>
-              <p class="section-desc">
-                下方已接入真 AI 流式对话（默认免密钥体验 Cloudflare Workers AI，也可随时切换你自己的 OpenAI 兼容接口）并保留本地计划、记忆与专注指令，实时联动上方角色的 Live2D 口型与表情。
+      <!-- =========================================================
+           VIEW 1: OVERVIEW (Editorial Minimalism, Progressive Disclosure)
+           ========================================================= -->
+      <div class="view-overview" id="view-overview">
+        <!-- Editorial Cover Hero -->
+        <section class="cover">
+          <div class="scene-plate" aria-hidden="true"></div>
+          <div class="scene-light" aria-hidden="true"></div>
+          <div class="sky" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="container cover-grid">
+            <div class="cover-copy">
+              <p class="cover-kicker">PROJECT ECHO　 /　桌面陪伴计划</p>
+              <h1 class="cover-title">
+                在桌面一角，<br>陪你走过<span>每一天。</span>
+              </h1>
+              <p class="cover-lead">
+                选一位桌面伙伴，聊几句，或一起专注 25 分钟。三位角色各自记得你们的对话。
               </p>
-            </div>
-          </div>
 
-          <div class="radio-window">
-            <div class="radio-topbar">
-              <div class="radio-brand">
-                <img src="assets/emblem.svg" alt="" width="26" height="26">
-                <strong>ECHO</strong>
-                <span>暮色电台 · 在线预览</span>
-              </div>
-              <div class="view-tabs" role="tablist" aria-label="切换预览视图">
-                <button type="button" class="view-tab is-active" role="tab" aria-selected="true" data-tab="sandbox">互动体验</button>
-                <button type="button" class="view-tab" role="tab" aria-selected="false" data-tab="screenshot">实机画面</button>
-              </div>
-            </div>
-
-            <!-- Interactive Sandbox Tab -->
-            <div class="radio-panel is-active" id="panel-sandbox" role="tabpanel">
-              <div class="sandbox-layout">
-                <div class="sandbox-chat">
-                  <div class="chat-meta">
-                    <div class="chat-meta-left">
-                      <button type="button" class="signal-tag signal-btn" id="model-toggle-btn" aria-expanded="false" aria-controls="model-settings-panel" title="切换 AI 模式或配置自定义模型">
-                        <span class="signal-wave" aria-hidden="true">~^~</span>
-                        <span id="chat-mode-label">Claude · 免费 AI 直聊</span>
-                        <span class="signal-caret" aria-hidden="true">模型设置 ▾</span>
-                      </button>
-                      <div class="persona-switch" role="group" aria-label="切换陪伴角色">
-                        <button type="button" data-persona="claude" class="is-active" aria-pressed="true">Claude</button>
-                        <button type="button" data-persona="kurisu" aria-pressed="false">牧濑红莉栖</button>
-                      </div>
-                      <button type="button" class="meta-action-btn" id="chat-clear-btn" title="清空当前网页会话">新对话</button>
-                      <button type="button" class="meta-action-btn" id="voice-tts-btn" aria-pressed="true">朗读：开</button>
-                      <button type="button" class="meta-action-btn" id="voice-stop-btn" hidden>停止朗读</button>
-                      <button type="button" class="meta-action-btn" id="voice-mic-btn" aria-pressed="false" title="默认关闭麦克风，开启后可使用按键说话">麦克风：关</button>
-                      <button type="button" class="meta-action-btn" id="voice-settings-btn" aria-controls="voice-settings-panel" aria-expanded="false">语音设置 ▾</button>
-                    </div>
-                    <span id="live-date">--</span>
-                  </div>
-
-                  <div class="model-drawer" id="voice-settings-panel" hidden>
-                    <div class="model-drawer-head">
-                      <strong>语音引擎</strong>
-                      <div class="byok-actions">
-                        <button type="button" class="preset-chip" id="web-gsv-preset-echo">本机双角色 GSV（127.0.0.1:9880）</button>
-                        <button type="button" class="preset-chip" id="web-gsv-preset-hayami">早见沙织（中日跨语）</button>
-                      </div>
-                    </div>
-                    <div class="byok-grid">
-                      <label class="byok-field"><span>朗读方式</span><select id="web-gsv-engine"><option value="browser">浏览器朗读（Web Speech）</option><option value="gsv">GPT-SoVITS</option></select></label>
-                      <label class="byok-field"><span>API 格式</span><select id="web-gsv-format"><option value="gsv_v2">GSV v2</option><option value="gsv_v1">GSV v1</option><option value="openai_tts">OpenAI TTS</option></select></label>
-                      <label class="byok-field"><span>服务地址</span><input id="web-gsv-url" type="url" placeholder="http://127.0.0.1:9880"></label>
-                      <label class="byok-field"><span>API Key（可选）</span><input id="web-gsv-key" type="password" autocomplete="off" placeholder="仅当前标签页"></label>
-                      <label class="byok-field"><span>参考音频（服务端路径）</span><input id="web-gsv-ref" placeholder="ref_audio_path"></label>
-                      <label class="byok-field"><span>参考台词</span><input id="web-gsv-prompt" placeholder="prompt_text"></label>
-                      <label class="byok-field"><span>参考语言</span><select id="web-gsv-promptLang"><option value="ja">日语 · ja</option><option value="zh">中文 · zh</option><option value="en">英语 · en</option><option value="auto">自动识别</option></select></label>
-                      <label class="byok-field"><span>朗读语言</span><select id="web-gsv-textLang"><option value="ja">日语 · ja</option><option value="zh">中文 · zh</option><option value="en">英语 · en</option><option value="auto">自动识别</option></select></label>
-                      <label class="byok-field"><span>语速（0.5 – 2.0）</span><input id="web-gsv-speed" type="number" min="0.5" max="2" step="0.1"></label>
-                      <label class="byok-field"><span>OpenAI 音色（可选）</span><input id="web-gsv-voice" placeholder="hayami_saori"></label>
-                    </div>
-                    <div class="byok-actions">
-                      <button type="button" class="byok-btn is-primary" id="web-gsv-save">保存并启用</button>
-                      <button type="button" class="byok-btn" id="web-gsv-test">试听 GSV</button>
-                      <button type="button" class="byok-btn is-ghost" id="web-gsv-clear">清空密钥</button>
-                      <span class="byok-status" id="web-gsv-status" role="status"></span>
-                    </div>
-                    <p class="byok-privacy">内置台词与轻语已自带 Claude（早见沙织 0.95×）/ 牧濑红莉栖原声音频。如需 AI 自由回复也用原声合成，可在电脑运行 <code>.\scripts\Start-EchoWebVoice.ps1</code>（加 <code>-Tunnel</code> 可生成公网 HTTPS 地址）后点上方「本机双角色 GSV」或填入隧道地址；密钥仅留当前标签页。</p>
-                  </div>
-
-                  <!-- Collapsible Model Settings Drawer (Free Workers AI / BYOK / Local) -->
-                  <div class="model-drawer" id="model-settings-panel" hidden>
-                    <div class="model-drawer-head">
-                      <div class="mode-switch" role="radiogroup" aria-label="选择对话引擎模式">
-                        <button type="button" class="mode-opt is-active" data-chat-mode="free" aria-checked="true">免费直聊</button>
-                        <button type="button" class="mode-opt" data-chat-mode="byok" aria-checked="false">自定义 API</button>
-                        <button type="button" class="mode-opt" data-chat-mode="local" aria-checked="false">仅本地规则</button>
-                      </div>
-                      <label class="mem-toggle">
-                        <input type="checkbox" id="memory-inject-toggle" checked>
-                        <span>注入网页记忆</span>
-                      </label>
-                    </div>
-
-                    <div class="mode-pane" id="mode-pane-free">
-                      <p class="mode-note" id="free-mode-note">
-                        由 Cloudflare Workers AI（Gemma 4）免费驱动，免注册免密钥即可实时流式对话并联动上方 Live2D 口型与表情（带每分钟 12 次防刷保护）。「专注 / 安排 / 记住」等指令仍在本地零耗时执行。
-                      </p>
-                    </div>
-
-                    <div class="mode-pane" id="mode-pane-local" hidden>
-                      <p class="mode-note">
-                        本地规则模式不调用聊天模型。可选的网页语音服务可能需要联网。
-                      </p>
-                    </div>
-
-                    <div class="mode-pane" id="mode-pane-byok" hidden>
-                      <div class="byok-presets" aria-label="常用接口快捷填充">
-                        <span>快捷预设：</span>
-                        <button type="button" class="preset-chip" data-url="https://api.deepseek.com/v1" data-model="deepseek-chat">DeepSeek</button>
-                        <button type="button" class="preset-chip" data-url="https://api.siliconflow.cn/v1" data-model="Qwen/Qwen2.5-7B-Instruct">硅基流动</button>
-                        <button type="button" class="preset-chip" data-url="https://openrouter.ai/api/v1" data-model="openai/gpt-4o-mini">OpenRouter</button>
-                        <button type="button" class="preset-chip" data-url="https://api.openai.com/v1" data-model="gpt-4o-mini">OpenAI</button>
-                        <button type="button" class="preset-chip" data-url="http://127.0.0.1:11434/v1" data-model="qwen2.5:7b">Ollama 本机</button>
-                      </div>
-                      <div class="byok-grid">
-                        <label class="byok-field">
-                          <span>接口地址（OpenAI 兼容，HTTPS 或本机）</span>
-                          <input type="url" id="byok-url" placeholder="https://api.deepseek.com/v1" autocomplete="off" spellcheck="false">
-                        </label>
-                        <label class="byok-field">
-                          <span>模型 ID</span>
-                          <input type="text" id="byok-model" placeholder="deepseek-chat" autocomplete="off" spellcheck="false">
-                        </label>
-                        <label class="byok-field">
-                          <span>API Key（仅留当前标签页会话，不上传作者服务器）</span>
-                          <input type="password" id="byok-key" placeholder="sk-..." autocomplete="off">
-                        </label>
-                        <label class="byok-field">
-                          <span>自定义人设补充（可选）</span>
-                          <input type="text" id="byok-prompt" placeholder="例如：用更轻快的语气陪我复习考研" autocomplete="off">
-                        </label>
-                      </div>
-                      <div class="byok-actions">
-                        <button type="button" class="byok-btn is-primary" id="byok-save-btn">保存并启用</button>
-                        <button type="button" class="byok-btn" id="byok-test-btn">测试连接</button>
-                        <button type="button" class="byok-btn is-ghost" id="byok-clear-key-btn">清空密钥</button>
-                        <span class="byok-status" id="byok-status" aria-live="polite"></span>
-                      </div>
-                      <p class="byok-privacy">
-                        隐私说明：浏览器会直接向你填写的接口地址发起请求，密钥绝不经过本站服务器且关闭页面即清零；若浏览器提示跨域拦截（CORS），说明目标服务商未开放前端直连，可换用支持 CORS 的接口或下载桌面版。
-                      </p>
-                    </div>
-                  </div>
-
-                  <details class="web-memories">
-                    <summary>本页记忆 <span id="memory-count">0</span></summary>
-                    <ol id="memory-list"></ol>
-                    <p>仅在本页保留。输入「记住 …」添加，输入「删除记忆 1」删除第一条。</p>
-                  </details>
-
-                  <div class="chat-welcome">
-                    <h3 id="time-greeting">晚上好。</h3>
-                    <p>今日は何から始めようか。</p>
-                    <div class="chat-welcome-zh" id="welcome-zh">今天先从哪里开始呢？</div>
-                  </div>
-
-                  <div class="chat-log" id="chat-log" aria-live="polite">
-                    <div class="chat-msg is-claude">
-                      <small>Claude</small>
-                      <span>今日は何から始めようか。時間は私が見ておくね。</span>
-                      <div class="chat-msg-zh">今天先从哪里开始呢？时间由我来帮你看着吧。</div>
-                    </div>
-                  </div>
-
-                  <div class="quick-prompts" aria-label="快捷试玩指令">
-                    <button type="button" class="prompt-chip" data-prompt="晚上好呀，今天有点累">今天有点累</button>
-                    <button type="button" class="prompt-chip" data-prompt="帮我把今晚复习任务拆成三个轻松的小步骤">帮我拆解任务</button>
-                    <button type="button" class="prompt-chip" data-prompt="安排 20:30 复习循环 30分钟">安排 20:30 复习循环 30分钟</button>
-                    <button type="button" class="prompt-chip" data-prompt="记住 #偏好 喜欢晚上 9 点后专注">记住 #偏好 晚上专注</button>
-                    <button type="button" class="prompt-chip" data-prompt="查看记忆">查看记忆</button>
-                    <button type="button" class="prompt-chip" data-prompt="专注 5">专注 5</button>
-                  </div>
-
-                  <div id="voice-status" role="status"></div>
-                  <form class="chat-composer" id="chat-form">
-                    <input type="text" id="chat-input" placeholder="给 Claude 写一条消息，或输入「记住 …」「专注 5」「取消」…" autocomplete="off">
-                    <button type="button" class="ptt-btn" id="voice-ptt-btn" aria-label="按键说话" aria-pressed="false" title="按键说话（默认关闭麦克风，请先开启麦克风）">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-                        <rect x="9" y="2" width="6" height="13" rx="3"/>
-                        <path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6"/>
-                      </svg>
-                    </button>
-                    <button type="submit" class="send-btn" id="chat-send-btn" aria-label="发送消息">
-                      <svg class="icon-send" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 13V3m0 0L4 7m4-4 4 4"/></svg>
-                      <svg class="icon-stop" width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9" rx="2"/></svg>
-                    </button>
-                  </form>
-                  <div class="composer-hint">
-                    <span id="composer-mode-hint">Enter 发送 · 免费 AI 实时流式对话（上方 Live2D 同步口型）</span>
-                    <span>快捷指令：切换角色 / 专注 N / 安排 … / 记住 … / 取消</span>
-                  </div>
+              <div class="scene-detail">
+                <div class="tuner" aria-hidden="true">
+                  <span class="tuner-freq">FM <b>90.6</b> MHz</span>
+                  <span class="dial"><i></i></span>
+                  <span class="on-air">ON AIR</span>
                 </div>
-
-                <aside class="sandbox-side">
-                  <div class="focus-card">
-                    <div class="focus-head">
-                      <span id="focus-task-label">专注计时</span>
-                      <span class="state-badge" id="timer-badge">待机</span>
-                    </div>
-                    <div class="timer-display" id="timer-display">25:00</div>
-                    <div class="timer-track" aria-hidden="true">
-                      <div class="timer-progress" id="timer-progress"></div>
-                    </div>
-                    <div class="timer-controls">
-                      <button type="button" class="timer-step" id="timer-less" title="减少 5 分钟" aria-label="减少 5 分钟">−</button>
-                      <button type="button" class="timer-step" id="timer-more" title="增加 5 分钟" aria-label="增加 5 分钟">+</button>
-                      <button type="button" class="timer-main-btn" id="timer-toggle">开始专注</button>
-                      <button type="button" class="timer-reset-btn" id="timer-reset">结束</button>
-                    </div>
-                  </div>
-
-                  <div class="plan-card">
-                    <h4>
-                      <span>今日计划表预览</span>
-                      <span style="font-family: var(--font-mono); font-size: 11px; color: var(--muted);">点击 ▶ 联动计时</span>
-                    </h4>
-                    <ul class="plan-list" id="plan-list">
-                      <li class="plan-item" data-minutes="25" data-title="通读 Project ECHO 文档">
-                        <span><em class="plan-time">19:30</em>通读 ECHO 架构文档 · 25m</span>
-                        <button type="button" class="plan-play" aria-label="开始该计划专注">▶ 25m</button>
-                      </li>
-                      <li class="plan-item" data-minutes="15" data-title="整理今日代码笔记">
-                        <span><em class="plan-time">21:00</em>整理今日代码笔记 · 15m</span>
-                        <button type="button" class="plan-play" aria-label="开始该计划专注">▶ 15m</button>
-                      </li>
-                    </ul>
-                  </div>
-                </aside>
-              </div>
-            </div>
-
-            <!-- Real Screenshot Tab -->
-            <div class="radio-panel" id="panel-screenshot" role="tabpanel">
-              <div class="screenshot-panel">
-                <div class="screenshot-frame">
-                  <img src="assets/desktop.png" alt="Project ECHO Windows 桌面端「暮色电台」界面截图">
+                <div class="lab-clock" role="timer" aria-label="本地时间" aria-live="off">
+                  <div class="nixie" aria-hidden="true"><i></i><i></i><b></b><i></i><i></i><b></b><i></i><i></i></div>
+                  <div class="clock-label" aria-hidden="true"><span>LAB 004</span>LOCAL TIME</div>
                 </div>
-                <div class="screenshot-caption">
-                  <div class="caption-chip">
-                    <strong>暮色电台主视图</strong>
-                    <span>暖金浮尘、多会话切换、流式回复与复制重试。</span>
-                  </div>
-                  <div class="caption-chip">
-                    <strong>信号站紧凑视图</strong>
-                    <span>一键切回桌面角落悬浮窗，共用计时与视讯状态。</span>
-                  </div>
-                  <div class="caption-chip">
-                    <strong>拱门角色舞台</strong>
-                    <span>支持立绘、麦田视讯、WebGL 差分与 Cubism 4/5。</span>
-                  </div>
-                  <div class="caption-chip">
-                    <strong>专注与计划联动</strong>
-                    <span>倒计时结束自动勾选计划、恢复窗口并响起提示音。</span>
-                  </div>
+                <div class="star-path" aria-hidden="true">
+                  <svg viewBox="0 0 230 48" fill="none" stroke="currentColor">
+                    <path d="M5 23 46 11 97 31 141 10 182 25 226 12" stroke-dasharray="2 3"/>
+                    <circle cx="5" cy="23" r="3"/><circle cx="46" cy="11" r="4"/>
+                    <circle cx="97" cy="31" r="3"/><circle cx="141" cy="10" r="4"/>
+                    <circle cx="182" cy="25" r="2"/><circle cx="226" cy="12" r="3"/>
+                  </svg>
+                  <span>月下拾光 · 云海</span>
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Features -->
-      <section class="section" id="features">
-        <div class="container">
-          <div class="section-head">
-            <div>
-              <p class="section-kicker">Core Design</p>
-              <h2 class="section-title">克制、离线优先的桌面陪伴设计</h2>
-              <p class="section-desc">
-                不强求联网，不喧宾夺主，把每一项能力都拆成清晰可控的本地模块。
-              </p>
-            </div>
-          </div>
-
-          <div class="features-grid">
-            <article class="feature-card">
-              <div class="feature-index">01 · DUAL VIEW</div>
-              <h3>暮色电台 &amp; 信号站双视图</h3>
-              <p>需要聊一聊或拆解任务时留在「暮色电台」；专注干活时一键切去「信号站」紧凑悬浮窗，视频画面与倒计时全程同步不中断。</p>
-            </article>
-
-            <article class="feature-card">
-              <div class="feature-index">02 · PLANNER &amp; PRESENCE</div>
-              <h3>今日计划表与克制的主动陪伴</h3>
-              <p>直接输入「安排 20:30 复习循环 30分钟」建立日程，点击 ▶ 即按任务时长开始专注；提供静默 / 柔和 / 活跃三档与默认 23:30–07:30 免打扰，绝不连续刷屏。</p>
-            </article>
-
-            <article class="feature-card">
-              <div class="feature-index">03 · OPTIONAL LLM</div>
-              <h3>默认离线，按需接通任意模型</h3>
-              <p>无需联网也能用本地规则与计时；接入任意 OpenAI 兼容接口即可获得 SSE 流式逐字输出与多套预设切换，密钥仅留当前进程内存，绝不写盘。</p>
-            </article>
-
-            <article class="feature-card">
-              <div class="feature-index">04 · ECHO MEMORY</div>
-              <h3>M3 按角色隔离的长期记忆</h3>
-              <p>抽屉与对话指令均支持保存、搜索、标签、置顶、修改与删除记忆，默认按角色严格隔离并原子保存于本机；可随时开关 API 上下文注入，绝不落盘聊天流水或密钥。</p>
-            </article>
-
-            <article class="feature-card">
-              <div class="feature-index">05 · ECHO MOTION</div>
-              <h3>Live2D 舞台与 M4 语音互动</h3>
-              <p>Claude 与牧濑红莉栖均有两种站姿，桌面使用 4K 贴图，网页使用 2K 贴图。对话与轻点可联动 7 种表情和多组姿态，朗读时口型同步。可随时打断朗读，开启麦克风后按键说话。</p>
-            </article>
-
-            <article class="feature-card">
-              <div class="feature-index">06 · QQ &amp; ASTRBOT BRIDGE</div>
-              <h3>可选 QQ 与 AstrBot 本地回环桥接</h3>
-              <p>通过仅监听 127.0.0.1 的本地插件连接 AstrBot，支持私聊与群内 @机器人 共存联动、心跳租约保护的接管回复以及双向记忆同步，也提供无界面命令行后台模式。</p>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <!-- Architecture & Roadmap -->
-      <section class="section" id="architecture">
-        <div class="container">
-          <div class="section-head">
-            <div>
-              <p class="section-kicker">Architecture &amp; Roadmap</p>
-              <h2 class="section-title">七大模块分离与六阶段演进</h2>
-              <p class="section-desc">
-                桌面、角色、记忆与语音各自独立，界面通过核心事件联动，后续扩展到移动端与实体设备。
-              </p>
-            </div>
-          </div>
-
-          <div class="arch-modules">
-            <div class="module-box">
-              <div class="module-top">
-                <strong>Echo Desktop</strong>
-                <span class="module-tag">已接通</span>
+              <div class="cover-actions">
+                <button type="button" class="btn btn-primary btn-lg" data-nav-view="stage">
+                  <span>进入互动舞台</span>
+                  <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9m0 0L9 4.5M12.5 8 9 11.5"/></svg>
+                </button>
+                <button type="button" class="btn btn-secondary btn-lg" data-nav-view="radio">去电台聊天</button>
               </div>
-              <p>Windows WPF 悬浮窗、暮色电台与信号站视图切换、系统提示音与本地 Live2D 舞台宿主。</p>
-            </div>
-            <div class="module-box">
-              <div class="module-top">
-                <strong>Echo Core</strong>
-                <span class="module-tag">已接通</span>
-              </div>
-              <p>本地规则、事件路由（start / message / tick / due）、专注状态机、计划表与可选模型流式回复。</p>
-            </div>
-            <div class="module-box">
-              <div class="module-top">
-                <strong>Echo Persona</strong>
-                <span class="module-tag">已接通</span>
-              </div>
-              <p>内置 Claude 与牧濑红莉栖。切换时同步立绘、对白和记忆，保留专注计时与站姿偏好。</p>
-            </div>
-            <div class="module-box">
-              <div class="module-top">
-                <strong>Echo Memory</strong>
-                <span class="module-tag">M3 已接通</span>
-              </div>
-              <p>用户主动保存、搜索、修改、置顶与删除的长期记忆，默认按角色严格隔离并支持可选模型上下文注入。</p>
-            </div>
-          </div>
 
-          <div class="arch-extensions">
-            <div class="module-box">
-              <div class="module-top">
-                <strong>Echo Voice</strong>
-                <span class="module-tag">M4 已接通</span>
-              </div>
-              <p>可选语音合成与按键说话，支持随时中断，默认关闭麦克风。</p>
+              <dl class="cover-specs">
+                <div class="spec-item">
+                  <dt>运行方式</dt>
+                  <dd>Windows 桌面端</dd>
+                </div>
+                <div class="spec-item">
+                  <dt>隐私边界</dt>
+                  <dd>默认离线 · 密钥不落盘</dd>
+                </div>
+                <div class="spec-item">
+                  <dt>常驻角色</dt>
+                  <dd>Claude · 红莉栖 · GPT 龙娘</dd>
+                </div>
+              </dl>
             </div>
-            <div class="module-box is-planned">
-              <div class="module-top">
-                <strong>Echo Mobile</strong>
-                <span class="module-tag">规划中</span>
-              </div>
-              <p>手机端安全配对、撤销授权与跨端消息同步，复用核心事件。</p>
-            </div>
-            <div class="module-box is-planned">
-              <div class="module-top">
-                <strong>Echo Robotics</strong>
-                <span class="module-tag">远期</span>
-              </div>
-              <p>先用模拟设备验证表情与状态同步，再接入实体陪伴硬件。</p>
-            </div>
-          </div>
 
-          <div class="roadmap-list">
-            <div class="roadmap-step is-done">
-              <div class="roadmap-phase">STAGE 01 – 02 · 已落地</div>
-              <h4>核心三模块、模型流式与 Echo Motion</h4>
-              <p>断网可运行、双视图同步计时、OpenAI SSE 流式输出、今日计划表、主动陪伴与双角色 Cubism 舞台。</p>
-            </div>
-            <div class="roadmap-step is-done">
-              <div class="roadmap-phase">STAGE 03 · 已落地</div>
-              <h4>Echo Memory 与 QQ 本地桥接</h4>
-              <p>按角色严格隔离的长期记忆管理与可控上下文注入，以及可选 127.0.0.1 本地回环 AstrBot / QQ 双向联动适配器。</p>
-            </div>
-            <div class="roadmap-step is-done">
-              <div class="roadmap-phase">STAGE 04 · 已落地</div>
-              <h4>Echo Voice</h4>
-              <p>桌面与网页均可单条朗读、自动朗读或按键说话。朗读时当前角色的口型同步动作，随时可以打断。</p>
-            </div>
-            <div class="roadmap-step">
-              <div class="roadmap-phase">STAGE 05 – 06 · 持续演进</div>
-              <h4>Mobile → Robotics</h4>
-              <p>先实现手机配对与消息同步，再探索实体陪伴设备的表情与状态联动。</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Quick Start -->
-      <section class="section" id="quickstart">
-        <div class="container">
-          <div class="section-head">
-            <div>
-              <p class="section-kicker">Quick Start</p>
-              <h2 class="section-title">三步在 Windows 桌面启动 ECHO</h2>
-              <p class="section-desc">
-                需要 Windows 10 / 11（自带 PowerShell 5.1 与 WPF），无需安装任何第三方运行库。
-              </p>
-            </div>
-          </div>
-
-          <div class="quickstart-grid">
-            <div class="steps-stack">
-              <div class="step-card">
-                <div class="step-num">1</div>
-                <div>
-                  <h3>下载或克隆仓库</h3>
-                  <p>从 GitHub 直接下载完整 ZIP 压缩包并解压，或使用 Git 克隆到本地目录。</p>
+            <!-- The same Live2D surface moves between this pane and the studio. -->
+            <div class="cover-visual">
+              <button type="button" class="sky-toggle" aria-label="暂停背景动效" title="暂停背景动效">Ⅱ</button>
+              <div class="spotlight-frame" id="hero-spotlight" role="group" aria-label="轻点角色互动">
+                  <div class="portal-trim" aria-hidden="true"></div>
+                <div class="spotlight-bg" aria-hidden="true"></div>
+                <svg class="orrery" viewBox="-300 -300 600 600" fill="none" stroke="currentColor" aria-hidden="true">
+                  <defs>
+                    <path id="spark" d="M0-13Q1-1 8 0Q1 1 0 13Q-1 1-8 0Q-1-1 0-13" fill="currentColor" stroke="none"/>
+                    <g id="point"><path d="M-7-250 0-276 7-250 0-237Z"/><use href="#spark" y="-251"/></g>
+                    <g id="quarter"><use href="#point"/><use href="#point" transform="rotate(45) scale(.965)"/><circle cy="-251" r="3" transform="rotate(22.5)"/><circle cy="-251" r="3" transform="rotate(67.5)"/></g>
+                  </defs>
+                  <circle r="251" stroke-opacity=".6"/><circle r="244" stroke-opacity=".32"/>
+                  <circle r="235" stroke-width="6" stroke-dasharray="1 9.254" opacity=".55"/>
+                  <circle r="219" opacity=".46"/><circle r="214" stroke-dasharray="2 8"/>
+                  <use href="#quarter"/><use href="#quarter" transform="rotate(90)"/><use href="#quarter" transform="rotate(180)"/><use href="#quarter" transform="rotate(270)"/>
+                </svg>
+                <div class="orbit" aria-hidden="true"></div>
+                <img src="assets/claude.png" alt="Project ECHO 角色立绘" class="spotlight-img" id="hero-spotlight-img">
+                <div class="spotlight-vignette" aria-hidden="true"></div>
+                <div class="spotlight-curtain" id="hero-curtain" aria-hidden="true">
+                  <span class="curtain-beam"></span>
+                  <div class="curtain-stamp" id="hero-curtain-stamp"></div>
+                </div>
+                <div class="home-reply" id="home-reply" role="status"></div>
+                <div class="spotlight-meta">
+                  <div>
+                    <span class="spotlight-index" id="hero-spotlight-index">01 · TWILIGHT RADIO</span>
+                    <strong class="spotlight-name" id="hero-spotlight-name">Claude</strong>
+                  </div>
+                  <button type="button" class="spotlight-enter" data-nav-view="stage">
+                    <span>打开舞台</span>
+                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 11.5 11.5 4.5m0 0H6m5.5 0V10"/></svg>
+                  </button>
                 </div>
               </div>
-              <div class="step-card">
-                <div class="step-num">2</div>
-                <div>
-                  <h3>双击 start.cmd 启动</h3>
-                  <p>默认直接进入「暮色电台」。输入「你好」「专注 25」即可离线体验，顶部可随时打开「模型设置」接入你自己的 API。</p>
-                </div>
+
+              <div class="spotlight-switcher" role="group" aria-label="预览常驻角色">
+                <button type="button" class="spotlight-tab is-active" data-persona="claude" aria-pressed="true">
+                  <span class="tab-num">01</span>
+                  <span>Claude</span>
+                </button>
+                <button type="button" class="spotlight-tab" data-persona="kurisu" aria-pressed="false">
+                  <span class="tab-num">02</span>
+                  <span>牧濑红莉栖</span>
+                </button>
+                <button type="button" class="spotlight-tab" data-persona="gpt" aria-pressed="false">
+                  <span class="tab-num">03</span>
+                  <span>GPT 龙娘</span>
+                </button>
               </div>
-              <div class="step-card">
-                <div class="step-num">3</div>
-                <div>
-                  <h3>可选：配置个人素材与运行测试</h3>
-                  <p>可将私人立绘或 Cubism 模型放入本地 runtime/ 目录（默认被 .gitignore 保护，不入库）；开发修改后可一键运行自动化校验。</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 2: Three Companions Gallery -->
+        <section class="editorial-section" id="companions">
+          <div class="container">
+            <div class="section-header">
+              <span class="section-kicker">01 · THE COMPANIONS</span>
+              <h2 class="section-title">认识你的桌面伙伴</h2>
+              <p class="section-sub">选一位，去舞台打个招呼。</p>
+            </div>
+
+            <div class="companion-gallery">
+              <article class="companion-card" data-open-stage="claude" tabindex="0" role="button" aria-label="进入 Claude Live2D 舞台">
+                <div class="companion-media theme-preview-warm">
+                  <img src="assets/claude.png" alt="Claude 立绘" loading="lazy">
                 </div>
+                <div class="companion-info">
+                  <div class="companion-head">
+                    <span class="companion-idx">01</span>
+                    <h3>Claude</h3>
+                  </div>
+                  <p>温和细心，陪你把难题拆成小步骤。</p>
+                  <span class="companion-cta">进入舞台 →</span>
+                </div>
+              </article>
+
+              <article class="companion-card" data-open-stage="kurisu" tabindex="0" role="button" aria-label="进入牧濑红莉栖 Live2D 舞台">
+                <div class="companion-media theme-preview-crimson">
+                  <img src="assets/kurisu.png" alt="牧濑红莉栖 立绘" loading="lazy">
+                </div>
+                <div class="companion-info">
+                  <div class="companion-head">
+                    <span class="companion-idx">02</span>
+                    <h3>牧濑红莉栖</h3>
+                  </div>
+                  <p>喜欢追问依据，尤其擅长找出思路里的漏洞。</p>
+                  <span class="companion-cta">进入舞台 →</span>
+                </div>
+              </article>
+
+              <article class="companion-card" data-open-stage="gpt" tabindex="0" role="button" aria-label="进入 GPT 龙娘 Live2D 舞台">
+                <div class="companion-media theme-preview-snowbound">
+                  <img src="assets/gpt.png" alt="GPT 龙娘 立绘" loading="lazy">
+                </div>
+                <div class="companion-info">
+                  <div class="companion-head">
+                    <span class="companion-idx">03</span>
+                    <h3>GPT 龙娘</h3>
+                  </div>
+                  <p>说话有点直，身边总跟着一朵小蓝云。</p>
+                  <span class="companion-cta">进入舞台 →</span>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 3: Capabilities (Topic + Click to Expand Progressive Disclosure) -->
+        <section class="editorial-section" id="features">
+          <div class="container">
+            <div class="section-header">
+              <span class="section-kicker">02 · CAPABILITIES</span>
+              <h2 class="section-title">ECHO 能做什么？</h2>
+              <p class="section-sub">展开了解每项功能的用法。</p>
+            </div>
+
+            <div class="disclosure-list" data-accordion-group="capabilities">
+              <article class="disclosure-item is-open">
+                <button type="button" class="disclosure-trigger" aria-expanded="true">
+                  <span class="disclosure-num">I</span>
+                  <div class="disclosure-head">
+                    <h3>聊天窗口和桌宠</h3>
+                    <span class="disclosure-brief">忙的时候，把窗口收进桌角</span>
+                  </div>
+                  <span class="disclosure-icon" aria-hidden="true"></span>
+                </button>
+                <div class="disclosure-body">
+                  <div class="disclosure-inner">
+                    <p>拆解任务或长对话时使用「暮色电台」主视图；专注干活时一键切为桌面角落「信号站」悬浮窗，或启动 DirectComposition 透明桌宠——计时状态、背景与角色情绪全程同步不中断。</p>
+                    <div class="disclosure-tags">
+                      <span>Windows WPF 原生</span>
+                      <span>DirectComposition 鼠标穿透</span>
+                      <span>多会话管理</span>
+                    </div>
+                  </div>
+                </div>
+              </article>
+
+              <article class="disclosure-item">
+                <button type="button" class="disclosure-trigger" aria-expanded="false">
+                  <span class="disclosure-num">II</span>
+                  <div class="disclosure-head">
+                    <h3>角色动作与表情</h3>
+                    <span class="disclosure-brief">换个站姿，挥手，听她打招呼</span>
+                  </div>
+                  <span class="disclosure-icon" aria-hidden="true"></span>
+                </button>
+                <div class="disclosure-body">
+                  <div class="disclosure-inner">
+                    <p>Claude、牧濑红莉栖与 GPT 龙娘均支持「交叠/抱胸 ↔ 垂手」双站姿与日语假名/音素实时口型同步。GPT 龙娘额外拥有 16 套清冷傲娇表情、8 项专属部位互动与 11 种状态自主漂浮的小蓝云。</p>
+                    <div class="disclosure-tags">
+                      <span>Cubism 4/5 + 78 层网格引擎</span>
+                      <span>120Hz 固定步长物理</span>
+                      <span>小蓝云零遮挡防撞</span>
+                    </div>
+                  </div>
+                </div>
+              </article>
+
+              <article class="disclosure-item">
+                <button type="button" class="disclosure-trigger" aria-expanded="false">
+                  <span class="disclosure-num">III</span>
+                  <div class="disclosure-head">
+                    <h3>今日计划与专注计时</h3>
+                    <span class="disclosure-brief">一句话排日程、倒计时联动、夜间免打扰</span>
+                  </div>
+                  <span class="disclosure-icon" aria-hidden="true"></span>
+                </button>
+                <div class="disclosure-body">
+                  <div class="disclosure-inner">
+                    <p>输入「安排 20:30 复习循环 30分钟」即刻生成计划，点击 ▶ 按任务时长开始专注并在结束时自动勾选完成。提供静默 / 柔和 / 活跃三档氛围与默认 23:30–07:30 夜间免打扰，绝不刷屏打断工作流。</p>
+                    <div class="disclosure-tags">
+                      <span>计划联动倒计时</span>
+                      <span>静默 / 柔和 / 活跃</span>
+                      <span>夜间免打扰</span>
+                    </div>
+                  </div>
+                </div>
+              </article>
+
+              <article class="disclosure-item">
+                <button type="button" class="disclosure-trigger" aria-expanded="false">
+                  <span class="disclosure-num">IV</span>
+                  <div class="disclosure-head">
+                    <h3>离线使用与独立记忆</h3>
+                    <span class="disclosure-brief">每位伙伴只记得你和她聊过的事</span>
+                  </div>
+                  <span class="disclosure-icon" aria-hidden="true"></span>
+                </button>
+                <div class="disclosure-body">
+                  <div class="disclosure-inner">
+                    <p>不联网也能使用本地规则对话与专注计时；需要 AI 深度交流时可接入任意 OpenAI 兼容接口（SSE 实时流式），API Key 仅留在内存绝不落盘。长期记忆按角色严格隔离并支持标签搜索、置顶与开关注入。</p>
+                    <div class="disclosure-tags">
+                      <span>零遥测零追踪</span>
+                      <span>三角色独立记忆库</span>
+                      <span>OpenAI / DeepSeek / Ollama</span>
+                    </div>
+                  </div>
+                </div>
+              </article>
+
+              <article class="disclosure-item">
+                <button type="button" class="disclosure-trigger" aria-expanded="false">
+                  <span class="disclosure-num">V</span>
+                  <div class="disclosure-head">
+                    <h3>日语朗读与 QQ 消息</h3>
+                    <span class="disclosure-brief">可随时打断朗读，麦克风默认关闭</span>
+                  </div>
+                  <span class="disclosure-icon" aria-hidden="true"></span>
+                </button>
+                <div class="disclosure-body">
+                  <div class="disclosure-inner">
+                    <p>支持本地 GPT-SoVITS 原声引擎与浏览器朗读，严格保持各角色音色独立不混用，并可随时打断或开启按键说话。另提供仅监听 127.0.0.1 的 AstrBot 插件实现 QQ 双向消息与记忆同步。</p>
+                    <div class="disclosure-tags">
+                      <span>角色音色严格隔离</span>
+                      <span>流式句级朗读</span>
+                      <span>127.0.0.1 本地安全桥接</span>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 4: Segmented Reference (Quick Start | Architecture | Real Desktop) -->
+        <section class="editorial-section" id="quickstart">
+          <div class="container">
+            <div class="section-header section-header-row">
+              <div>
+                <span class="section-kicker">03 · START &amp; ARCHITECTURE</span>
+                <h2 class="section-title">在 Windows 上开始使用</h2>
+              </div>
+              <div class="seg-tabs" role="tablist" aria-label="展开查看更多说明">
+                <button type="button" class="seg-tab is-active" role="tab" aria-selected="true" data-ref-tab="start">三步启动</button>
+                <button type="button" class="seg-tab" role="tab" aria-selected="false" data-ref-tab="modules">七大模块</button>
+                <button type="button" class="seg-tab" role="tab" aria-selected="false" data-ref-tab="desktop">实机画面</button>
               </div>
             </div>
 
-            <div>
-              <div class="code-panel">
-                <div class="code-bar">
-                  <span>PowerShell · 快速启动与测试</span>
-                  <button type="button" class="copy-btn" data-copy="git clone https://github.com/wxyskd-a11y/Project-ECHO.git&#10;cd Project-ECHO&#10;.\start.cmd">复制启动命令</button>
-                </div>
-                <pre><code><span class="code-comment"># 1. 克隆并启动 Project ECHO</span>
+            <!-- Panel A: 3-Step Quick Start -->
+            <div class="ref-panel is-active" id="ref-panel-start" role="tabpanel">
+              <div class="start-layout">
+                <ol class="start-steps">
+                  <li>
+                    <span class="step-idx">01</span>
+                    <div>
+                      <strong>获取仓库或压缩包</strong>
+                      <p>支持 Windows 10 / 11，无需安装 Python 或额外运行库。</p>
+                    </div>
+                  </li>
+                  <li>
+                    <span class="step-idx">02</span>
+                    <div>
+                      <strong>双击 start.cmd 或 start-pet.cmd</strong>
+                      <p>直接进入暮色电台或透明桌宠，输入「专注 25」即刻离线开始。</p>
+                    </div>
+                  </li>
+                  <li>
+                    <span class="step-idx">03</span>
+                    <div>
+                      <strong>按需切换角色与接入模型</strong>
+                      <p>一键切换 Claude / 红莉栖 / GPT 龙娘，顶部随时配置个人 API。</p>
+                    </div>
+                  </li>
+                </ol>
+
+                <div class="code-box">
+                  <div class="code-box-head">
+                    <span>PowerShell</span>
+                    <button type="button" class="copy-btn" data-copy="git clone https://github.com/wxyskd-a11y/Project-ECHO.git&#10;cd Project-ECHO&#10;.\start.cmd">复制命令</button>
+                  </div>
+                  <pre><code><span class="code-comment"># 克隆并启动 Project ECHO</span>
 git clone https://github.com/wxyskd-a11y/Project-ECHO.git
 cd Project-ECHO
 .\start.cmd
 
-<span class="code-comment"># 2. 开发验证（动作控制器、Python 桥接插件与 WPF 全量测试）</span>
-node tests/Motion.js
-python tests/BridgePlugin.py
-powershell -NoProfile -STA -ExecutionPolicy Bypass -File tests\Run.ps1</code></pre>
+<span class="code-comment"># 启动透明桌宠模式</span>
+.\start-pet.cmd</code></pre>
+                  <div class="code-box-links">
+                    <a href="https://github.com/wxyskd-a11y/Project-ECHO/blob/main/docs/architecture.md" target="_blank" rel="noopener noreferrer">架构文档 ↗</a>
+                    <a href="https://github.com/wxyskd-a11y/Project-ECHO/blob/main/docs/spec.md" target="_blank" rel="noopener noreferrer">测试规范 ↗</a>
+                    <a href="https://github.com/wxyskd-a11y/Project-ECHO/actions" target="_blank" rel="noopener noreferrer">CI 状态 ↗</a>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel B: Interactive 7-Module Explorer (Click chip -> reveal detail) -->
+            <div class="ref-panel" id="ref-panel-modules" role="tabpanel" hidden>
+              <div class="module-explorer">
+                <div class="module-chips" role="tablist" aria-label="选择架构模块查看详情">
+                  <button type="button" class="module-chip is-active" data-mod="desktop">Echo Desktop <em>已接通</em></button>
+                  <button type="button" class="module-chip" data-mod="core">Echo Core <em>已接通</em></button>
+                  <button type="button" class="module-chip" data-mod="persona">Echo Persona <em>三角色</em></button>
+                  <button type="button" class="module-chip" data-mod="memory">Echo Memory <em>M3</em></button>
+                  <button type="button" class="module-chip" data-mod="voice">Echo Voice <em>M4</em></button>
+                  <button type="button" class="module-chip" data-mod="life">Echo Life <em>M5</em></button>
+                  <button type="button" class="module-chip is-muted" data-mod="future">Mobile &amp; Robotics <em>规划中</em></button>
+                </div>
+                <div class="module-detail" id="module-detail-box">
+                  <div class="module-detail-meta">
+                    <strong id="mod-title">Echo Desktop</strong>
+                    <span class="module-badge" id="mod-status">STAGE 01–04 · 已落地</span>
+                  </div>
+                  <p id="mod-desc">Windows WPF 暮色电台与信号站双视图、DirectComposition 透明桌宠、月光初雪 / 暮色暖金双主题联动与本地 WebView2 Live2D 宿主。</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel C: Real Desktop Screenshot -->
+            <div class="ref-panel" id="ref-panel-desktop" role="tabpanel" hidden>
+              <div class="desktop-showcase">
+                <div class="screenshot-frame">
+                  <img src="assets/desktop.png" alt="Project ECHO Windows 桌面端暮色电台界面实机截图" loading="lazy">
+                </div>
+                <div class="desktop-notes">
+                  <span>暮色电台主视图与信号站悬浮窗共用状态</span>
+                  <span>支持立绘、动态壁纸与本地 Cubism / 68 层网格舞台</span>
+                  <span>所有记录与密钥严格留存在你本机</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- =========================================================
+           SHARED LIVE WORKSPACE (Zero-Reload WebGL Stage + Radio)
+           - In data-view="stage": Full-Viewport Dedicated Live2D Stage
+           - In data-view="radio": Live Docked Stage + Full Twilight Radio
+           - In data-view="overview": Parked cleanly off-flow (zero reload!)
+           ========================================================= -->
+      <section class="workspace-shell" id="workspace-shell" aria-label="交互工作区">
+        <div class="workspace-inner">
+          <!-- Shared Live2D Theater Column -->
+          <div class="stage-column" id="stage-column">
+            <div class="stage-theater">
+              <!-- Floating Whisper Subtitle -->
+              <div class="whisper-slot">
+                <div class="arch-whisper is-visible" id="arch-whisper" aria-live="polite">
+                  <span class="arch-whisper-ja">今日は何から始めようか。</span>
+                  <span class="arch-whisper-zh">今天先从哪里开始呢？</span>
+                </div>
               </div>
 
-              <div class="doc-links">
-                <a class="btn btn-secondary" href="https://github.com/wxyskd-a11y/Project-ECHO/blob/main/docs/architecture.md" target="_blank" rel="noopener noreferrer">架构与实施顺序</a>
-                <a class="btn btn-secondary" href="https://github.com/wxyskd-a11y/Project-ECHO/blob/main/docs/spec.md" target="_blank" rel="noopener noreferrer">运行与测试规范</a>
-                <a class="btn btn-ghost" href="https://github.com/wxyskd-a11y/Project-ECHO/actions" target="_blank" rel="noopener noreferrer">GitHub Actions 测试状态</a>
+              <!-- Live2D Frame with Theatrical Character Transition Curtain -->
+              <div class="arch-wrapper">
+                <svg class="arch-dial" id="arch-dial" viewBox="0 0 360 220" aria-hidden="true"></svg>
+                <div class="arch-frame" id="arch-frame" role="button" tabindex="0" aria-label="轻点 Claude 触发互动轻语">
+                  <div class="portal-trim" aria-hidden="true"></div>
+                  <div class="arch-aura" aria-hidden="true"></div>
+                  <div class="studio-backdrop" aria-hidden="true"></div>
+                  <img src="assets/claude.png" alt="Project ECHO 角色 Claude 立绘" class="arch-character">
+                  <iframe id="live2d-frame" class="arch-live2d" title="Claude Live2D 交互舞台" allow="autoplay"></iframe>
+                  <div class="arch-vignette" aria-hidden="true"></div>
+                  <span class="arch-loading" id="arch-loading" aria-hidden="true">Live2D 载入中…</span>
+                  <span class="arch-name">Claude</span>
+
+                  <!-- Theatrical Character Switch Transition Curtain (GPU-only, interruptible) -->
+                  <div class="stage-curtain" id="stage-curtain" aria-hidden="true">
+                    <div class="stage-curtain-veil"></div>
+                    <div class="stage-curtain-beam"></div>
+                    <div class="stage-curtain-cue">
+                      <span class="cue-index" id="stage-cue-index">01</span>
+                      <strong class="cue-name" id="stage-cue-name">Claude</strong>
+                      <span class="cue-sub" id="stage-cue-sub">TWILIGHT RADIO</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Compact Dock Controls (visible in Radio view below the docked Live2D stage) -->
+              <div class="radio-dock-meta">
+                <div class="persona-switch" role="group" aria-label="切换陪伴角色">
+                  <button type="button" data-persona="claude" class="is-active" aria-pressed="true">Claude</button>
+                  <button type="button" data-persona="kurisu" aria-pressed="false">牧濑红莉栖</button>
+                  <button type="button" data-persona="gpt" aria-pressed="false">GPT 龙娘</button>
+                </div>
+
+                <!-- Focus Timer Card (docked cleanly under Live2D in Radio view) -->
+                <div class="focus-card">
+                  <div class="focus-head">
+                    <span id="focus-task-label">专注计时</span>
+                    <span class="state-badge" id="timer-badge">待机</span>
+                  </div>
+                  <div class="timer-display" id="timer-display">25:00</div>
+                  <div class="timer-track" aria-hidden="true">
+                    <div class="timer-progress" id="timer-progress"></div>
+                  </div>
+                  <div class="timer-controls">
+                    <button type="button" class="timer-step" id="timer-less" title="减少 5 分钟" aria-label="减少 5 分钟">−</button>
+                    <button type="button" class="timer-step" id="timer-more" title="增加 5 分钟" aria-label="增加 5 分钟">+</button>
+                    <button type="button" class="timer-main-btn" id="timer-toggle">开始专注</button>
+                    <button type="button" class="timer-reset-btn" id="timer-reset">结束</button>
+                  </div>
+                </div>
+
+                <details class="plan-disclosure">
+                  <summary>
+                    <span>今日计划表</span>
+                    <span class="plan-summary-hint">点击 ▶ 联动计时</span>
+                  </summary>
+                  <ul class="plan-list" id="plan-list">
+                    <li class="plan-item" data-minutes="25" data-title="通读 Project ECHO 文档">
+                      <span><em class="plan-time">19:30</em>通读 ECHO 架构文档 · 25m</span>
+                      <button type="button" class="plan-play" aria-label="开始该计划专注">▶ 25m</button>
+                    </li>
+                    <li class="plan-item" data-minutes="15" data-title="整理今日代码笔记">
+                      <span><em class="plan-time">21:00</em>整理今日代码笔记 · 15m</span>
+                      <button type="button" class="plan-play" aria-label="开始该计划专注">▶ 15m</button>
+                    </li>
+                  </ul>
+                </details>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dedicated Stage Studio Control Rail (ONLY visible in data-view="stage") -->
+          <aside class="stage-rail" id="stage-rail" aria-label="舞台控制台">
+            <div class="rail-header">
+              <span class="rail-kicker">LIVE2D STAGE</span>
+              <h2 class="rail-title" id="stage-rail-title">Claude</h2>
+              <p class="rail-tagline" id="stage-rail-tagline">暖金暮色 · 交叠与垂手双站姿</p>
+            </div>
+
+            <!-- 3-Persona Switcher -->
+            <div class="rail-block">
+              <span class="rail-label">选择角色</span>
+              <div class="persona-switch persona-switch-rail" role="group" aria-label="切换舞台角色">
+                <button type="button" data-persona="claude" class="is-active" aria-pressed="true">Claude</button>
+                <button type="button" data-persona="kurisu" aria-pressed="false">牧濑红莉栖</button>
+                <button type="button" data-persona="gpt" aria-pressed="false">GPT 龙娘</button>
+              </div>
+            </div>
+
+            <!-- Minimal Voice & Theme Strip -->
+            <div class="rail-quickbar">
+              <button type="button" class="rail-chip" id="stage-sample" title="每次点击播放下一条日语试听">
+                <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M4 2.8v10.4L13 8 4 2.8Z"/></svg>
+                <span>日语试听</span>
+              </button>
+              <button type="button" class="rail-chip" id="stage-voice" aria-pressed="true">角色朗读：开</button>
+              <button type="button" class="rail-chip" id="stage-theme" title="切换界面主题">主题：自动</button>
+            </div>
+
+            <!-- Progressive-Disclosure 3-Tab Studio Drawer (Zero cluttered button walls!) -->
+            <div class="rail-tabs" role="tablist" aria-label="舞台控制分类">
+              <button type="button" class="rail-tab is-active" role="tab" aria-selected="true" data-rail-tab="pose">姿态与镜头</button>
+              <button type="button" class="rail-tab" role="tab" aria-selected="false" data-rail-tab="expr">表情</button>
+              <button type="button" class="rail-tab" role="tab" aria-selected="false" data-rail-tab="act">互动动作</button>
+            </div>
+
+            <div class="stage-controls" id="stage-controls">
+              <!-- Tab 1: Pose, Framing & Mood -->
+              <div class="rail-pane is-active" data-rail-pane="pose">
+                <div class="control-group">
+                  <span class="stage-tag">镜头景别</span>
+                  <div class="stage-pills" role="group" aria-label="切换 Live2D 镜头">
+                    <button type="button" class="stage-pill" data-framing="closeup">近景</button>
+                    <button type="button" class="stage-pill is-active" data-framing="medium">中景</button>
+                    <button type="button" class="stage-pill" data-framing="full">全身</button>
+                  </div>
+                </div>
+
+                <div class="control-group" id="stance-group">
+                  <span class="stage-tag" id="stance-sep">站姿切换</span>
+                  <div class="stage-pills" role="group" aria-label="切换角色站姿">
+                    <button type="button" class="stage-pill is-active" data-stance="folded">交叠</button>
+                    <button type="button" class="stage-pill" data-stance="relaxed">垂手</button>
+                  </div>
+                </div>
+
+                <div class="control-group">
+                  <span class="stage-tag">陪伴氛围</span>
+                  <div class="mood-pills" role="group" aria-label="切换三档陪伴氛围">
+                    <button type="button" class="mood-pill" data-mood="silent">静默</button>
+                    <button type="button" class="mood-pill is-active" data-mood="gentle">柔和</button>
+                    <button type="button" class="mood-pill" data-mood="active">活跃</button>
+                  </div>
+                </div>
+
+                <p class="rail-tip" id="pose-tip">轻点头发或衣袖，听听她会说什么。</p>
+              </div>
+
+              <!-- Tab 2: Expressions -->
+              <div class="rail-pane" data-rail-pane="expr" hidden>
+                <div class="control-group" id="claude-expr-note">
+                  <span class="stage-tag">Claude 表情</span>
+                  <div class="stage-pills stage-actions" role="group" aria-label="选择Claude的表情">
+                    <button type="button" class="stage-pill is-active" data-claude-emotion="" aria-pressed="true">自动</button>
+                    <button type="button" class="stage-pill" data-claude-emotion="smile">浅笑</button>
+                    <button type="button" class="stage-pill" data-claude-emotion="happy">开心</button>
+                    <button type="button" class="stage-pill" data-claude-emotion="shy">害羞</button>
+                    <button type="button" class="stage-pill" data-claude-emotion="angry">不悦</button>
+                    <button type="button" class="stage-pill" data-claude-emotion="surprised">惊讶</button>
+                    <button type="button" class="stage-pill" data-claude-emotion="sad">失落</button>
+                    <button type="button" class="stage-pill" data-claude-emotion="focus">专注</button>
+                  </div>
+                </div>
+
+                <div class="control-group" id="kurisu-expressions" hidden>
+                  <span class="stage-tag">牧濑红莉栖表情</span>
+                  <div class="stage-pills stage-actions" role="group" aria-label="选择红莉栖的表情">
+                    <button type="button" class="stage-pill is-active" data-emotion="" aria-pressed="true">自动</button>
+                    <button type="button" class="stage-pill" data-emotion="smile">浅笑</button>
+                    <button type="button" class="stage-pill" data-emotion="happy">开心</button>
+                    <button type="button" class="stage-pill" data-emotion="shy">害羞</button>
+                    <button type="button" class="stage-pill" data-emotion="angry">不悦</button>
+                    <button type="button" class="stage-pill" data-emotion="surprised">惊讶</button>
+                    <button type="button" class="stage-pill" data-emotion="sad">失落</button>
+                    <button type="button" class="stage-pill" data-emotion="focus">专注</button>
+                  </div>
+                </div>
+
+                <div class="control-group" id="gpt-expressions" hidden>
+                  <span class="stage-tag">GPT 龙娘 · 16 套表情</span>
+                  <div class="stage-pills stage-actions" role="group" aria-label="选择 GPT 龙娘的 16 种表情">
+                    <button type="button" class="stage-pill is-active" data-gpt-emotion="" aria-pressed="true">自动</button>
+                    <button type="button" class="stage-pill" data-gpt-emotion="daily">日常</button>
+                    <button type="button" class="stage-pill" data-gpt-emotion="smile">浅笑</button>
+                    <button type="button" class="stage-pill" data-gpt-emotion="proud">得意</button>
+                    <button type="button" class="stage-pill" data-gpt-emotion="smirk">坏笑</button>
+                    <button type="button" class="stage-pill" data-gpt-emotion="disdain">嫌弃</button>
+                    <button type="button" class="stage-pill" data-gpt-emotion="speechless">无语</button>
+                    <button type="button" class="stage-pill" data-gpt-emotion="tsundere">傲娇</button>
+                    <button type="button" class="stage-pill" data-gpt-emotion="angry">生气</button>
+                    <button type="button" class="stage-pill" data-gpt-emotion="puff">鼓脸</button>
+                    <button type="button" class="stage-pill" data-gpt-emotion="shy">害羞</button>
+                    <button type="button" class="stage-pill" data-gpt-emotion="hurt">委屈</button>
+                    <button type="button" class="stage-pill" data-gpt-emotion="sleepy">困倦</button>
+                    <button type="button" class="stage-pill" data-gpt-emotion="serious">认真</button>
+                    <button type="button" class="stage-pill" data-gpt-emotion="surprised">惊讶</button>
+                    <button type="button" class="stage-pill" data-gpt-emotion="gentle">温柔</button>
+                    <button type="button" class="stage-pill" data-gpt-emotion="jealous">吃醋</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Tab 3: Interactions & Gestures -->
+              <div class="rail-pane" data-rail-pane="act" hidden>
+                <div class="control-group" id="gpt-actions" hidden>
+                  <span class="stage-tag">龙娘与小蓝云专属互动</span>
+                  <div class="stage-pills stage-actions" role="group" aria-label="触发 GPT 龙娘与小蓝云专属互动">
+                    <button type="button" class="stage-pill" data-gpt-action="patHead">摸头</button>
+                    <button type="button" class="stage-pill" data-gpt-action="wave">挥手</button>
+                    <button type="button" class="stage-pill" data-gpt-action="pokeCheek">戳脸</button>
+                    <button type="button" class="stage-pill" data-gpt-action="touchHorn">触龙角</button>
+                    <button type="button" class="stage-pill" data-gpt-action="touchTail">触尾巴</button>
+                    <button type="button" class="stage-pill" data-gpt-action="praise">夸奖</button>
+                    <button type="button" class="stage-pill" data-gpt-action="idleWing">舒展龙翼</button>
+                    <button type="button" class="stage-pill" data-gpt-action="idleYawn">打哈欠</button>
+                    <button type="button" class="stage-pill" data-gpt-action="idleCloud">拍走小蓝云</button>
+                    <button type="button" class="stage-pill" data-gpt-action="hugCloud">抱紧小蓝云</button>
+                  </div>
+                </div>
+
+                <div class="control-group" id="classic-actions-1">
+                  <span class="stage-tag">常用互动</span>
+                  <div class="stage-pills stage-actions" role="group" aria-label="触发角色常用互动动作">
+                    <button type="button" class="stage-pill" data-action="pet">摸头</button>
+                    <button type="button" class="stage-pill" data-action="wave">招手</button>
+                    <button type="button" class="stage-pill" data-action="waveBoth">双手挥挥</button>
+                    <button type="button" class="stage-pill" data-action="heart">扶胸</button>
+                    <button type="button" class="stage-pill" data-action="pray">捧心祈愿</button>
+                    <button type="button" class="stage-pill" data-action="cheer">元气欢呼</button>
+                  </div>
+                </div>
+
+                <div class="control-group" id="classic-actions-2">
+                  <span class="stage-tag">更多姿态</span>
+                  <div class="stage-pills stage-actions" role="group" aria-label="触发角色更多表情与姿态">
+                    <button type="button" class="stage-pill" data-action="giggle">掩口轻笑</button>
+                    <button type="button" class="stage-pill" data-action="peek">好奇探头</button>
+                    <button type="button" class="stage-pill" data-action="shy">害羞</button>
+                    <button type="button" class="stage-pill" data-action="wink">眨眼</button>
+                    <button type="button" class="stage-pill" data-action="curtsy">欠身致意</button>
+                    <button type="button" class="stage-pill" data-action="sigh">轻叹放松</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="rail-footer">
+              <button type="button" class="btn btn-primary btn-full" data-nav-view="radio">
+                <span>开启暮色电台实时对话</span>
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9m0 0L9 4.5M12.5 8 9 11.5"/></svg>
+              </button>
+            </div>
+          </aside>
+
+          <!-- Dedicated Twilight Radio Chat Column (ONLY visible in data-view="radio") -->
+          <div class="radio-column" id="radio-column">
+            <div class="radio-window">
+              <div class="chat-meta">
+                <div class="chat-meta-left">
+                  <button type="button" class="signal-tag signal-btn" id="model-toggle-btn" aria-expanded="false" aria-controls="model-settings-panel" title="切换 AI 模式或配置自定义模型">
+                    <span class="signal-dot" aria-hidden="true"></span>
+                    <span id="chat-mode-label">Claude · 免费 AI 直聊</span>
+                    <span class="signal-caret" aria-hidden="true">▾</span>
+                  </button>
+                  <button type="button" class="meta-action-btn" id="chat-clear-btn" title="清空当前网页会话">新对话</button>
+                  <button type="button" class="meta-action-btn" id="voice-tts-btn" aria-pressed="true">朗读：开</button>
+                  <button type="button" class="meta-action-btn" id="voice-stop-btn" hidden>停止</button>
+                  <button type="button" class="meta-action-btn" id="voice-mic-btn" aria-pressed="false" title="默认关闭麦克风，开启后可使用按键说话">麦克风：关</button>
+                  <button type="button" class="meta-action-btn" id="voice-settings-btn" aria-controls="voice-settings-panel" aria-expanded="false">语音设置 ▾</button>
+                </div>
+                <span class="live-date" id="live-date">--</span>
+              </div>
+
+              <!-- Collapsible Voice Settings Drawer -->
+              <div class="model-drawer" id="voice-settings-panel" hidden>
+                <div class="model-drawer-head">
+                  <strong>语音引擎</strong>
+                  <div class="byok-actions">
+                    <button type="button" class="preset-chip" id="web-gsv-preset-echo">本机双角色 GSV</button>
+                    <button type="button" class="preset-chip" id="web-gsv-preset-hayami">早见沙织预设</button>
+                  </div>
+                </div>
+                <div class="byok-grid">
+                  <label class="byok-field"><span>朗读方式</span><select id="web-gsv-engine"><option value="browser">浏览器朗读（Web Speech）</option><option value="gsv">GPT-SoVITS</option></select></label>
+                  <label class="byok-field"><span>API 格式</span><select id="web-gsv-format"><option value="gsv_v2">GSV v2</option><option value="gsv_v1">GSV v1</option><option value="openai_tts">OpenAI TTS</option></select></label>
+                  <label class="byok-field"><span>服务地址</span><input id="web-gsv-url" type="url" placeholder="http://127.0.0.1:9880"></label>
+                  <label class="byok-field"><span>API Key（可选）</span><input id="web-gsv-key" type="password" autocomplete="off" placeholder="仅当前标签页"></label>
+                  <label class="byok-field"><span>参考音频</span><input id="web-gsv-ref" placeholder="ref_audio_path"></label>
+                  <label class="byok-field"><span>参考台词</span><input id="web-gsv-prompt" placeholder="prompt_text"></label>
+                  <label class="byok-field"><span>参考语言</span><select id="web-gsv-promptLang"><option value="ja">日语 · ja</option><option value="zh">中文 · zh</option><option value="en">英语 · en</option><option value="auto">自动</option></select></label>
+                  <label class="byok-field"><span>朗读语言</span><select id="web-gsv-textLang"><option value="ja">日语 · ja</option><option value="zh">中文 · zh</option><option value="en">英语 · en</option><option value="auto">自动</option></select></label>
+                  <label class="byok-field"><span>语速（0.5–2.0）</span><input id="web-gsv-speed" type="number" min="0.5" max="2" step="0.1"></label>
+                  <label class="byok-field"><span>OpenAI 音色</span><input id="web-gsv-voice" placeholder="hayami_saori"></label>
+                </div>
+                <div class="byok-actions">
+                  <button type="button" class="byok-btn is-primary" id="web-gsv-save">保存并启用</button>
+                  <button type="button" class="byok-btn" id="web-gsv-test">试听 GSV</button>
+                  <button type="button" class="byok-btn is-ghost" id="web-gsv-clear">清空密钥</button>
+                  <span class="byok-status" id="web-gsv-status" role="status"></span>
+                </div>
+                <p class="byok-privacy">内置台词已自带 Claude / 牧濑红莉栖原声音频；如需自由回复原声合成可运行本机 <code>Start-EchoWebVoice.ps1</code>。密钥仅留当前标签页。</p>
+              </div>
+
+              <!-- Collapsible Model Settings Drawer -->
+              <div class="model-drawer" id="model-settings-panel" hidden>
+                <div class="model-drawer-head">
+                  <div class="mode-switch" role="radiogroup" aria-label="选择对话引擎模式">
+                    <button type="button" class="mode-opt is-active" data-chat-mode="free" aria-checked="true">免费直聊</button>
+                    <button type="button" class="mode-opt" data-chat-mode="byok" aria-checked="false">自定义 API</button>
+                    <button type="button" class="mode-opt" data-chat-mode="local" aria-checked="false">仅本地规则</button>
+                  </div>
+                  <label class="mem-toggle">
+                    <input type="checkbox" id="memory-inject-toggle" checked>
+                    <span>注入网页记忆</span>
+                  </label>
+                </div>
+
+                <div class="mode-pane" id="mode-pane-free">
+                  <p class="mode-note" id="free-mode-note">
+                    由 Cloudflare Workers AI 免费驱动，免密钥实时流式对话并同步左侧 Live2D 口型与表情。「专注 / 安排 / 记住」仍在本地零耗时执行。
+                  </p>
+                </div>
+
+                <div class="mode-pane" id="mode-pane-local" hidden>
+                  <p class="mode-note">本地规则模式不调用云端模型，完全离线执行对话、记忆与专注指令。</p>
+                </div>
+
+                <div class="mode-pane" id="mode-pane-byok" hidden>
+                  <div class="byok-presets" aria-label="常用接口快捷填充">
+                    <span>快捷预设：</span>
+                    <button type="button" class="preset-chip" data-url="https://api.deepseek.com/v1" data-model="deepseek-chat">DeepSeek</button>
+                    <button type="button" class="preset-chip" data-url="https://api.siliconflow.cn/v1" data-model="Qwen/Qwen2.5-7B-Instruct">硅基流动</button>
+                    <button type="button" class="preset-chip" data-url="https://openrouter.ai/api/v1" data-model="openai/gpt-4o-mini">OpenRouter</button>
+                    <button type="button" class="preset-chip" data-url="https://api.openai.com/v1" data-model="gpt-4o-mini">OpenAI</button>
+                    <button type="button" class="preset-chip" data-url="http://127.0.0.1:11434/v1" data-model="qwen2.5:7b">Ollama</button>
+                  </div>
+                  <div class="byok-grid">
+                    <label class="byok-field"><span>接口地址（OpenAI 兼容）</span><input type="url" id="byok-url" placeholder="https://api.deepseek.com/v1" autocomplete="off" spellcheck="false"></label>
+                    <label class="byok-field"><span>模型 ID</span><input type="text" id="byok-model" placeholder="deepseek-chat" autocomplete="off" spellcheck="false"></label>
+                    <label class="byok-field"><span>API Key（仅留当前标签页）</span><input type="password" id="byok-key" placeholder="sk-..." autocomplete="off"></label>
+                    <label class="byok-field"><span>人设补充（可选）</span><input type="text" id="byok-prompt" placeholder="例如：用轻快语气陪我复习" autocomplete="off"></label>
+                  </div>
+                  <div class="byok-actions">
+                    <button type="button" class="byok-btn is-primary" id="byok-save-btn">保存并启用</button>
+                    <button type="button" class="byok-btn" id="byok-test-btn">测试连接</button>
+                    <button type="button" class="byok-btn is-ghost" id="byok-clear-key-btn">清空密钥</button>
+                    <span class="byok-status" id="byok-status" aria-live="polite"></span>
+                  </div>
+                </div>
+              </div>
+
+              <details class="web-memories">
+                <summary>本页记忆 <span id="memory-count">0</span></summary>
+                <ol id="memory-list"></ol>
+                <p>仅在本页保留。输入「记住 …」添加，「删除记忆 1」移除。</p>
+              </details>
+
+              <div class="chat-welcome">
+                <h3 id="time-greeting">晚上好。</h3>
+                <p>今日は何から始めようか。</p>
+                <div class="chat-welcome-zh" id="welcome-zh">今天先从哪里开始呢？</div>
+              </div>
+
+              <div class="chat-log" id="chat-log" aria-live="polite">
+                <div class="chat-msg is-claude">
+                  <small>Claude</small>
+                  <span>今日は何から始めようか。時間は私が見ておくね。</span>
+                  <div class="chat-msg-zh">今天先从哪里开始呢？时间由我来帮你看着吧。</div>
+                </div>
+              </div>
+
+              <div class="quick-prompts" aria-label="快捷试玩指令">
+                <button type="button" class="prompt-chip" data-prompt="晚上好呀，今天有点累">今天有点累</button>
+                <button type="button" class="prompt-chip" data-prompt="帮我把今晚任务拆成三个轻松的小步骤">拆解任务</button>
+                <button type="button" class="prompt-chip" data-prompt="记住 #偏好 喜欢晚上 9 点后专注">记住偏好</button>
+                <button type="button" class="prompt-chip" data-prompt="专注 5">专注 5 分钟</button>
+              </div>
+
+              <div id="voice-status" role="status"></div>
+              <form class="chat-composer" id="chat-form">
+                <input type="text" id="chat-input" placeholder="给 Claude 写一条消息，或输入「记住 …」「专注 5」「取消」…" autocomplete="off">
+                <button type="button" class="ptt-btn" id="voice-ptt-btn" aria-label="按键说话" aria-pressed="false" title="按键说话（需先开启麦克风）">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                    <rect x="9" y="2" width="6" height="13" rx="3"/>
+                    <path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6"/>
+                  </svg>
+                </button>
+                <button type="submit" class="send-btn" id="chat-send-btn" aria-label="发送消息">
+                  <svg class="icon-send" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 13V3m0 0L4 7m4-4 4 4"/></svg>
+                  <svg class="icon-stop" width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9" rx="2"/></svg>
+                </button>
+              </form>
+              <div class="composer-hint">
+                <span id="composer-mode-hint">Enter 发送 · 实时联动左侧 Live2D 口型与表情</span>
+                <button type="button" class="link-subtle" data-nav-view="stage">展开全屏舞台 →</button>
               </div>
             </div>
           </div>
@@ -654,19 +862,62 @@ powershell -NoProfile -STA -ExecutionPolicy Bypass -File tests\Run.ps1</code></p
 
     <footer class="site-footer">
       <div class="container footer-inner">
-        <div class="brand">
-          <img src="assets/emblem.svg" alt="" width="24" height="24">
+        <div class="footer-brand">
+          <img src="assets/emblem.svg" alt="" width="20" height="20">
           <span>Project ECHO · 回响计划</span>
         </div>
         <div class="footer-links">
-          <a href="https://github.com/wxyskd-a11y/Project-ECHO" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
-          <a href="https://github.com/wxyskd-a11y/Project-ECHO/issues" target="_blank" rel="noopener noreferrer">反馈建议</a>
-          <span>纯静态呈现 · 无追踪脚本</span>
+          <a href="https://github.com/wxyskd-a11y/Project-ECHO" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://github.com/wxyskd-a11y/Project-ECHO/issues" target="_blank" rel="noopener noreferrer">反馈</a>
+          <span>纯静态呈现 · 零追踪脚本</span>
         </div>
       </div>
     </footer>
   </div>
 
-  <script src="app.js?v=echo-ja-26"></script>
+  <div id="scene-transition-fx" aria-hidden="true" hidden>
+    <div class="silk"></div>
+    <div class="corona"></div>
+    <div class="raster"></div>
+    <div class="scope"></div>
+    <img class="solar-disc" src="assets/emblem.svg" alt="">
+    <svg class="winter-map" viewBox="-400 -400 800 800" fill="none" stroke="#cfefff">
+      <defs>
+        <path id="polar-star" d="M0-15 Q1-2 10 0 Q1 2 0 15 Q-1 2-10 0 Q-1-2 0-15" fill="white" stroke="none"/>
+        <radialGradient id="ice-halo"><stop stop-color="#fff"/><stop offset=".22" stop-color="#95deff" stop-opacity=".7"/><stop offset="1" stop-color="#c8baff" stop-opacity="0"/></radialGradient>
+      </defs>
+      <g opacity=".58">
+        <circle r="360"/><circle r="350" stroke-width="11" pathLength="360" stroke-dasharray=".14 .86"/>
+        <circle r="340" stroke-width="22" pathLength="360" stroke-dasharray=".25 9.75"/>
+        <circle r="324" stroke-dasharray="3 5"/><circle r="275" stroke="#c8baff"/>
+        <circle r="206" stroke-dasharray="7 5"/>
+        <g class="meridians" stroke="#c8baff" opacity=".45"/>
+      </g>
+      <g class="draco"/><g class="coordinates" fill="#cfefff" stroke="none" text-anchor="middle"/>
+    </svg>
+    <div class="sparks"></div>
+    <div class="crest">
+      <svg width="68" height="68" viewBox="-32 -32 64 64" fill="none" stroke="currentColor">
+        <circle r="30" stroke-dasharray="1 3"/><circle r="26"/>
+        <path class="atom" d="M0-20 18 11h-36ZM0 20 18-11h-36Z M-4 0h8M0-4v8"/>
+        <g class="moon">
+          <polyline points="-16,5 -7,-10 5,-6 14,-14 11,8 -3,15 -16,5 5,-6 11,8"/>
+          <use href="#polar-star" transform="translate(-16 5) scale(.35)"/>
+          <use href="#polar-star" transform="translate(-7 -10) scale(.45)"/>
+          <use href="#polar-star" transform="translate(5 -6) scale(.3)"/>
+          <use href="#polar-star" transform="translate(14 -14) scale(.28)"/>
+          <use href="#polar-star" transform="translate(11 8) scale(.48)"/>
+          <use href="#polar-star" transform="translate(-3 15) scale(.27)"/>
+        </g>
+      </svg>
+      <img class="solar-seal" src="assets/emblem.svg" alt="">
+      <div class="sun-word">ECHO</div>
+      <div class="divergence"></div>
+      <small></small><strong></strong>
+    </div>
+  </div>
+  <script src="scenes.js?v=moongrass-15"></script>
+  <script src="cursor-fx.js?v=moongrass-15"></script>
+  <script src="app.js?v=moongrass-15"></script>
 </body>
 </html>

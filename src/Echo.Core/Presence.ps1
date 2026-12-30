@@ -1,7 +1,28 @@
 ﻿# Companion presence state, action differentials, and local Live2D/media asset discovery. No WPF dependency.
 Set-StrictMode -Version Latest
 
-function Get-EchoTextEmotion([string]$Text='', [string]$Mood='ready') {
+function Get-EchoTextEmotion([string]$Text='', [string]$Mood='ready', [string]$PersonaId='') {
+    if ($PersonaId -eq 'gpt') {
+        if ($Mood -eq 'focus') { return 'serious' }
+        if ($Mood -eq 'happy') { return 'proud' }
+        if ([string]::IsNullOrWhiteSpace($Text)) { return 'daily' }
+        if ($Text -match 'びっくり|まさか|本当[？?]|居然|竟然|真的吗|不会吧|天哪|没想到|？！|！？|\b(wow|whoa)\b|\breally\?') { return 'surprised' }
+        if ($Text -match '吃醋|嫉妒|私にはこの子|claude|クロード') { return 'jealous' }
+        if ($Text -match '鼓脸|ほっぺ|ぷく|鼓起脸') { return 'puff' }
+        if ($Text -match '照れ|急に褒め|恥ずかし|害羞|不好意思|脸红|夸我|別に、嫌じゃない') { return 'shy' }
+        if ($Text -match '哼|才不是|べつに|傲娇|ツンデレ|勘違い|角は飾りじゃない') { return 'tsundere' }
+        if ($Text -match '嫌弃|烦死了|离远点|そこは私の頭|また戻ってきた|啧') { return 'disdain' }
+        if ($Text -match '无语|真是服了|またそのミス|……はあ') { return 'speechless' }
+        if ($Text -match '坏笑|ふふっ、引っかかった|看穿你了|有意思') { return 'smirk' }
+        if ($Text -match 'やめてよ|しっぽ|怒|生气|不准|讨厌|别熬夜|\b(hmph|angry)\b') { return 'angry' }
+        if ($Text -match '眠|困|打哈欠|好困|睡着|おやすみ') { return 'sleepy' }
+        if ($Text -match '委屈|悲しい|寂しい|难过|抱歉|对不起|失落|\b(sorry|sad)\b') { return 'hurt' }
+        if ($Text -match 'お茶にしよ|お疲れ|休も|無理しな|辛苦|别勉强|歇会儿|おかえり|優しく') { return 'gentle' }
+        if ($Text -match 'ほら、できた|やった|やるじゃない|おめでとう|太棒|成功|完成|真棒|\b(awesome|great)\b') { return 'proud' }
+        if ($Text -match '変数|エラー|コード|検証|確認|最初|代码|报错|推导|分析') { return 'serious' }
+        if ($Text -match 'ありがとう|おはよう|こんにちは|谢谢|你好|浅笑') { return 'smile' }
+        return 'daily'
+    }
     if ($Mood -eq 'focus') { return 'focus' }
     if ($Mood -eq 'happy') { return 'happy' }
     if ([string]::IsNullOrWhiteSpace($Text)) { return '' }
@@ -91,7 +112,31 @@ function Get-EchoTapReply {
         [string]$Area='',
         [string[]]$Recent=@()
     )
-    $lines=if ($Persona -and $Persona.PSObject.Properties['id'] -and $Persona.id -eq 'kurisu') {
+    $lines=if ($Persona -and $Persona.PSObject.Properties['id'] -and $Persona.id -eq 'gpt') {
+        if ($Focusing) {
+            '今は集中する時間よ。終わったあとで相手してあげる。','時計は私が見てるから、画面に戻って。','手を止めないで。もう少しで区切りがつくでしょ。'
+        } elseif ($Area -match 'horn') {
+            '角は飾りじゃないんだから。そっとね。','っ……急に角に触らないで。びっくりするでしょ。','角の鱗、デリケートなの。分かってる？'
+        } elseif ($Area -match 'tail') {
+            'そこ、しっぽ。ちゃんと感覚あるんだけど。','しっぽを踏むみたいに突かないでよ！','……もう、尻尾をいじるのがそんなに楽しいの？'
+        } elseif ($Area -match 'cheek') {
+            'ほっぺを押したって、答えは出ないよ。','ちょっと、ぷにぷに確認しないでくれる？','……もう一回突いたら、本当に拗ねるから。'
+        } elseif ($Area -match 'cloud') {
+            'こら、そこは私の頭。……また戻ってきた。','あの子、逃げ足だけは一人前なんだから。','青い雲ばっかり構って、私には用ないの？'
+        } elseif ($Area -match 'head|hair') {
+            switch ($Mode) {
+                'silent' { '……髪、ほどけるよ。そっとね。','静かにしてるから、あと少しだけ。','呆毛が跳ねるでしょ……。' }
+                'active' { '……あと少しだけなら、いいよ。','べ、別に気持ちよくなんかないけど……止めろとも言ってない。','また頭？　まあ、悪くはないけど。' }
+                default  { '……あと少しだけなら、いいよ。','髪飾り、引っ掛けないでよ。','……もう。好きにすれば。' }
+            }
+        } else {
+            switch ($Mode) {
+                'silent' { 'ここにいるよ。自分のペースでいいから。','雪の音、静かで悪くないね。','急がなくていい。見てるから。' }
+                'active' { '何か思いついたの？　聞かせて。','さぼる前に、あと一行だけ進めてみよ。','退屈なら、難しい問題でも持ってきたら？' }
+                default  { '肩、ちょっと上がってるよ。力を抜いたら？','おかえり。続き、ここからだったよね。','詰まったなら、最初の条件から見直そ。','ほら、あの子もこっち見てるよ。' }
+            }
+        }
+    } elseif ($Persona -and $Persona.PSObject.Properties['id'] -and $Persona.id -eq 'kurisu') {
         if ($Focusing) {
             'まだ集中する時間よ。ここまで計算してしまいましょ。','集中してる間は、疑問点を余白に書いといて。','集中が切れるでしょ。話は後で聞くから。'
         } elseif ($Area -match 'head|hair') {
@@ -239,8 +284,15 @@ function Find-EchoLive2DAssets([string]$RuntimeDir) {
         [void]$missing.Add('Live2D 模型文件（请将 *.model3.json 及贴图文件夹放入 runtime\live2d\model\）')
     }
 
+    $gptManifest=Join-Path $modelDir 'GptDragon\GptDragon.rig.json'
+    $gptEcho=Join-Path $modelDir 'GptDragon\GptDragon.echo.json'
+    $rigReadyGpt=([bool]$coreDll -and [bool]$wpfDll -and $hasPixi -and (Test-Path -LiteralPath $gptManifest) -and (Test-Path -LiteralPath $gptEcho))
+
     return [pscustomobject]@{
         Ready=($missing.Count -eq 0)
+        RigReadyGpt=$rigReadyGpt
+        GptManifestPath=if ($rigReadyGpt) { $gptManifest } else { '' }
+        GptManifestUrl=if ($rigReadyGpt) { 'GptDragon/GptDragon.rig.json' } else { '' }
         RootDir=$root
         ModelDir=$modelDir
         VendorDir=$vendorDir

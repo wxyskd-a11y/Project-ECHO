@@ -63,7 +63,7 @@ function Update-ModelReplyChunk($Session,[string]$Text) {
     if ([object]::ReferenceEquals($Session,$book.Items[$book.Index])) {
         $state.Text=$Text
         # Do not reinterpret partial words on every streamed token.
-        if ($state.Persona.id -notin 'claude','kurisu' -or !$pending.User) { Set-EchoLive2DEmotion $Text }
+        if ($state.Persona.id -notin 'claude','kurisu','gpt' -or !$pending.User) { Set-EchoLive2DEmotion $Text }
         $sub=Resolve-EchoSubtitle $Text
         Set-EchoStationReply $Text
         if ($pending.Place.BodyView) { $pending.Place.BodyView.Text=$sub.Main }
@@ -107,22 +107,24 @@ function Complete-ModelReply($Session,[string]$Text,[bool]$Success,[int]$Elapsed
         $pending.Place.Meta=if ($ElapsedMs -ge 0) { "未完成 · $(Format-EchoLatency $ElapsedMs)" } else { '已中止' }
     }
     if ([object]::ReferenceEquals($Session,$book.Items[$book.Index])) {
-        $state.Text=$Text
-        if ($state.Persona.id -in 'claude','kurisu' -and !$isProactive) {
-            if ($Success) { Set-KurisuChatTurn $pending.User $Text -Done }
-            else { $live2d.ChatTurn=$null }
-        } else { Set-EchoLive2DEmotion $Text }
-        Set-EchoStationReply $Text
+        $pendingPersona=if ($pending.PSObject.Properties['PersonaId']) { [string]$pending.PersonaId } else { $state.Persona.id }
+        if ($pendingPersona -eq $state.Persona.id) {
+            $state.Text=$Text
+            if ($state.Persona.id -in 'claude','kurisu','gpt' -and !$isProactive) {
+                if ($Success) { Set-KurisuChatTurn $pending.User $Text -Done }
+                else { $live2d.ChatTurn=$null }
+            } else { Set-EchoLive2DEmotion $Text }
+            Set-EchoStationReply $Text
+        }
         $window.FindName('Dialogue').ScrollToTop()
         (Get-DeskPart Messages).Children.Clear()
         foreach ($turn in $Session.Turns) {Add-TurnView $turn}
         (Get-DeskPart Transcript).ScrollToEnd()
         Sync-ModelStatus
-        $pendingPersona=if ($pending.PSObject.Properties['PersonaId']) { [string]$pending.PersonaId } else { $state.Persona.id }
         if ($Success -and $pendingPersona -eq $state.Persona.id -and (Get-Command Speak-EchoReply -ErrorAction SilentlyContinue)) {
             Speak-EchoReply $Text -PersonaId $pendingPersona
         }
-        if (Get-Command Sync-EchoPetView -ErrorAction SilentlyContinue) { Sync-EchoPetView $Text }
+        if ($pendingPersona -eq $state.Persona.id -and (Get-Command Sync-EchoPetView -ErrorAction SilentlyContinue)) { Sync-EchoPetView $Text }
         if (Get-Command Sync-CompanionPresence -ErrorAction SilentlyContinue) { Sync-CompanionPresence }
     }
 }

@@ -354,7 +354,14 @@ try {
     $completed=(Get-Live2DStatePayload).chatTurn
     Check-Model ($completed.done -and $cue.id -eq $completed.id -and $completed.user -eq '红莉栖，你真可爱。' -and $completed.reply -eq '突、突然说什么啊……') 'Kurisu reply'
     Press-Control SwitchRole
-    Check-Model (!(Get-Live2DStatePayload).chatTurn) 'persona clears cue'
+    Check-Model ($state.Persona.id -eq 'gpt' -and !(Get-Live2DStatePayload).chatTurn) 'switch to gpt clears cue'
+    Submit-Message '你好聪明又可爱！'
+    $gptCue=(Get-Live2DStatePayload).chatTurn
+    Wait-Answer
+    $gptDone=(Get-Live2DStatePayload).chatTurn
+    Check-Model ($gptDone.done -and $gptCue.id -eq $gptDone.id -and $gptDone.user -eq '你好聪明又可爱！') 'GPT reply cue'
+    Press-Control SwitchRole
+    Check-Model ($state.Persona.id -eq 'claude' -and !(Get-Live2DStatePayload).chatTurn) 'persona clears cue'
     Press-Control StationSettings
     (Get-ModelField Offline).IsChecked=$true
     Press-Setting Apply
@@ -364,6 +371,9 @@ try {
     $cue=(Get-Live2DStatePayload).chatTurn
     Check-Model ($cue.done -and $cue.user -eq '今天好累' -and $cue.reply -eq $state.Text) 'offline Kurisu reaction'
     Press-Control SwitchRole
+    Check-Model ($state.Persona.id -eq 'gpt') 'cycle through gpt'
+    Press-Control SwitchRole
+    Check-Model ($state.Persona.id -eq 'claude') 'restore claude after Model test'
     $timer.Stop()
     'Model workflow OK'
 } finally {

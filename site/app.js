@@ -89,6 +89,43 @@
         tilt: ['待って。その前提はどこから来たの？']
       },
       byokPrompt: '你是《命运石之门》中的牧濑红莉栖，研究记忆的神经科学家，也是 Project ECHO 暮色电台的陪伴伙伴。理性坦率，偶尔嘴硬或轻轻吐槽，关心藏在细节里。即使用户用中文或其他语言提问，正文也始终用自然、简洁的日语回答。请按三段格式回复：第一行只写情绪标签 [EMO:标签]（smile/happy/shy/sad/angry/surprised/focus/comfort 八选一），第二行起写日语正文，最后新一行严格以「[ZH] 」开头附上自然对应的中文翻译（不要在日语正文里混入翻译，也不要额外解释格式）。保留代码、公式和专有名词的原文。讲题先找卡点，区分已知和假设，用小例子逐步推导、验证。不要声称能控制设备或已执行系统操作。'
+    },
+    gpt: {
+      name: 'GPT 龙娘',
+      portrait: 'assets/gpt.png',
+      foldedLabel: '交叠',
+      lines: {
+        welcome: '雪、降ってるよ。……で、今日は何から片づける？',
+        greeting: '私？　GPTよ。角より先に、名前を覚えてくれる？',
+        rest: 'その行、さっきから三回読んでるでしょ。お茶にしよ。',
+        study: 'まず一周だけ、変数の値を紙に書いて。ずれたところ、一緒に探すよ。',
+        focus: (m) => `${m}分だけ、ここに集中して。時間は私が見てる。`,
+        finish: '時間よ。続きの一手だけ書いて、今日はひと息つこ。',
+        praise: '……急に褒めないで。別に、嫌じゃないけど。',
+        success: 'ほら、できた。最後の一行、自分で気づいたでしょ。',
+        struggle: '全部やり直すのはまだ早いよ。最初のエラーだけ見せて。',
+        dragon: '角も尻尾も飾りじゃないの。……あの子？　勝手に付いてくるだけ。',
+        fallback: '今はオフライン。「専注」じゃなくて、「专注 5」なら通じるよ。'
+      },
+      moodWhispers: {
+        silent: ['雪の音、静かで悪くないね。', 'ここにいるよ。自分のペースでいいから。', '急がなくていい。見てるから。'],
+        gentle: ['雪、降ってるよ。……で、今日は何から片づける？', '肩、ちょっと上がってるよ。力を抜いたら？', 'ほら、あの子もこっち見てるよ。'],
+        active: ['退屈なら、難しい問題でも持ってきたら？', 'さぼる前に、あと一行だけ進めてみよ。', '何か思いついたの？　聞かせて。']
+      },
+      tapWhispers: {
+        pet: ['……あと少しだけなら、いいよ。', 'べ、別に気持ちよくなんかないけど……止めろとも言ってない。'],
+        patHead: ['……あと少しだけなら、いいよ。', 'べ、別に気持ちよくなんかないけど……止めろとも言ってない。'],
+        pokeCheek: ['ほっぺを押したって、答えは出ないよ。', 'ちょっと、ぷにぷに確認しないでくれる？'],
+        touchHorn: ['角は飾りじゃないんだから。そっとね。', 'っ……急に角に触らないで。びっくりするでしょ。'],
+        touchTail: ['そこ、しっぽ。ちゃんと感覚あるんだけど。', 'しっぽを踏むみたいに突かないでよ！'],
+        praise: ['……急に褒めないで。別に、嫌じゃないけど。'],
+        idleWing: ['ふう……羽を伸ばすと少し楽ね。'],
+        idleYawn: ['ふぁ……別に、眠くなんかないけど。'],
+        idleCloud: ['こら、そこは私の頭。……また戻ってきた。'],
+        hugCloud: ['……いいよ。私にはこの子がいるし。'],
+        dodge: ['あの子、逃げ足だけは一人前なんだから。']
+      },
+      byokPrompt: '你是 Project ECHO 暮色电台的 GPT 龙娘，陪在熟悉的用户身边。银白长发、龙角、翼和尾巴，小蓝云常赖在掌边。清冷、有主见，偶尔轻轻吐槽，遇到夸奖会嘴硬，关心落在具体细节里。别每句都哼，别用营业式微笑或客服开场。用户受挫时先帮忙找到一个能验证的小步骤，不挖苦脆弱处。没有证据就不编造共同经历、观察结果或已执行的操作。尊重用户切换角色和离开。讲解先给结论，再给必要推导。通常一至三句，技术问题按需展开。第一行只写一个标签 [EMO:daily]，可将 daily 换为 smile、proud、smirk、disdain、speechless、tsundere、angry、puff、shy、hurt、sleepy、serious、surprised、gentle、jealous。下一行起只写自然的日语正文，保留代码、公式、命令和专名。最后另起一行以 [ZH] 加空格开头给出对应中文翻译。无需解释格式。'
     }
   };
 
@@ -168,7 +205,38 @@
     'ふう……少し肩の力を抜いたら？': '呼……稍微放松一下肩膀如何？',
     'おかえり。ちょうどこの論文を読むところよ。': '欢迎回来，我正好准备读这篇论文。',
     '続けて。ちゃんと聞いてるわ。': '继续说吧，我在认真听呢。',
-    '待って。その前提はどこから来たの？': '等等，你这个前提是从哪来的？'
+    '待って。その前提はどこから来たの？': '等等，你这个前提是从哪来的？',
+    '雪、降ってるよ。……で、今日は何から片づける？': '下雪了。……所以，今天先解决哪件事？',
+    '私？ GPTよ。角より先に、名前を覚えてくれる？': '我？我是 GPT。能先记住我的名字，再看角吗？',
+    'その行、さっきから三回読んでるでしょ。お茶にしよ。': '那行你都读三遍了吧。喝杯茶吧。',
+    'まず一周だけ、変数の値を紙に書いて。ずれたところ、一緒に探すよ。': '先把第一轮的变量值写在纸上。我们一起找出偏差。',
+    '時間よ。続きの一手だけ書いて、今日はひと息つこ。': '时间到。写下接下来的一步，先歇会儿吧。',
+    '……急に褒めないで。別に、嫌じゃないけど。': '……别突然夸我。倒也不讨厌。',
+    'ほら、できた。最後の一行、自分で気づいたでしょ。': '看，做到了。最后那一行，是你自己发现的吧。',
+    '全部やり直すのはまだ早いよ。最初のエラーだけ見せて。': '现在就全部重来还太早。先给我看看第一条报错。',
+    '角も尻尾も飾りじゃないの。……あの子？ 勝手に付いてくるだけ。': '角和尾巴可都不是装饰。……那个小家伙？它自己跟来的而已。',
+    '今はオフライン。「専注」じゃなくて、「专注 5」なら通じるよ。': '现在离线。输入「专注 5」就能开始计时。',
+    '雪の音、静かで悪くないね。': '落雪的声音静悄悄的，倒也不错呢。',
+    'ここにいるよ。自分のペースでいいから。': '我就在这儿呢，按你自己的节奏来就行。',
+    '急がなくていい。見てるから。': '不用着急，我帮你看着呢。',
+    '肩、ちょっと上がってるよ。力を抜いたら？': '肩膀有点耸起来了。放松一下吧。',
+    'ほら、あの子もこっち見てるよ。': '看，那小家伙也在往这边瞧呢。',
+    '退屈なら、難しい問題でも持ってきたら？': '要是无聊的话，拿道难题过来考考我也行啊？',
+    'さぼる前に、あと一行だけ進めてみよ。': '偷懒之前，先再往前推进一行试试吧。',
+    '何か思いついたの？ 聞かせて。': '想到什么主意了吗？说来听听。',
+    '……あと少しだけなら、いいよ。': '……再摸一小会儿也行。',
+    'べ、別に気持ちよくなんかないけど……止めろとも言ってない。': '才、才没有觉得很舒服呢……不过也没叫你停下。',
+    'ほっぺを押したって、答えは出ないよ。': '戳我的脸可戳不出答案。',
+    'ちょっと、ぷにぷに確認しないでくれる？': '喂，能别特地确认我脸颊软不软吗？',
+    '角は飾りじゃないんだから。そっとね。': '角可不是装饰。轻一点。',
+    'っ……急に角に触らないで。びっくりするでしょ。': '唔……别突然碰角啊，会吓一跳的吧。',
+    'そこ、しっぽ。ちゃんと感覚あるんだけど。': '那是尾巴。我能感觉到的。',
+    'しっぽを踏むみたいに突かないでよ！': '别像踩到一样乱戳我的尾巴呀！',
+    'ふう……羽を伸ばすと少し楽ね。': '呼……把翅膀舒展开舒服多了呢。',
+    'ふぁ……別に、眠くなんかないけど。': '哈啊……才、才没有困呢。',
+    'こら、そこは私の頭。……また戻ってきた。': '喂，那是我的头。……怎么又回来了。',
+    '……いいよ。私にはこの子がいるし。': '……行啊。我还有这小家伙呢。',
+    'あの子、逃げ足だけは一人前なんだから。': '那小家伙，就数溜得比谁都快。'
   };
 
   function resolveSubtitle(rawText) {
@@ -211,6 +279,10 @@
     if (kurisuFocus) {
       return { main: raw, zh: `接下来的 ${kurisuFocus[1]} 分钟，只专注验证这一个假设。其他想法先记在空白处。`, emotion };
     }
+    const gptFocus = norm.match(/^(\d+)分だけ、ここに集中して。時間は私が見てる。$/);
+    if (gptFocus) {
+      return { main: raw, zh: `这 ${gptFocus[1]} 分钟就专心做这件事。时间我来看。`, emotion };
+    }
     const planWrap = norm.match(/^(已为你开启「.+?」专注（\d+ 分钟）。)(.+)$/);
     if (planWrap) {
       const tail = resolveSubtitle(planWrap[2]);
@@ -223,13 +295,110 @@
     return resolveSubtitle(rawText).main;
   }
   const PERSONA_KEY = 'echo_web_persona_v1';
+  const THEME_KEY = 'echo_web_theme_v1';
   let activePersona = 'claude';
+  let webThemePref = 'auto';
   try {
-    if (localStorage.getItem(PERSONA_KEY) === 'kurisu') activePersona = 'kurisu';
+    const saved = localStorage.getItem(PERSONA_KEY);
+    if (saved === 'kurisu' || saved === 'gpt' || saved === 'claude') activePersona = saved;
+    const savedTheme = localStorage.getItem(THEME_KEY);
+    if (savedTheme === 'auto' || savedTheme === 'snowbound' || savedTheme === 'warm' || savedTheme === 'crimson') webThemePref = savedTheme;
   } catch { /* Storage may be unavailable. */ }
-  // A local preview link can select Kurisu without changing the saved preference.
-  if (new URLSearchParams(location.search).get('persona') === 'kurisu') activePersona = 'kurisu';
+  const qPersona = new URLSearchParams(location.search).get('persona');
+  if (qPersona === 'kurisu' || qPersona === 'gpt' || qPersona === 'claude') activePersona = qPersona;
   const companion = () => PERSONAS[activePersona];
+
+  const PERSONA_UI = {
+    claude: {
+      index: '01',
+      sub: 'TWILIGHT RADIO',
+      tagline: '暮色书房 · 今晚的电台为你留着灯',
+      theme: 'warm',
+      dustA: [255, 214, 152],
+      dustB: [226, 168, 107],
+      driftDown: false
+    },
+    kurisu: {
+      index: '02',
+      sub: 'LAB MEMBER 004',
+      tagline: '未来道具研究所 · 夜间实验进行中',
+      theme: 'crimson',
+      dustA: [255, 152, 61],
+      dustB: [93, 221, 213],
+      driftDown: false
+    },
+    gpt: {
+      index: '03',
+      sub: 'MOONLIT CLOUD SEA',
+      tagline: '月下拾光 · 她和小蓝云都在云海等你',
+      theme: 'snowbound',
+      dustA: [255, 232, 198],
+      dustB: [194, 182, 255],
+      driftDown: true
+    }
+  };
+
+  function getEffectiveTheme() {
+    if (webThemePref === 'auto') {
+      return (PERSONA_UI[activePersona] && PERSONA_UI[activePersona].theme) || 'warm';
+    }
+    return webThemePref;
+  }
+
+  function applyWebTheme() {
+    const effective = getEffectiveTheme();
+    document.documentElement.dataset.theme = effective;
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) {
+      themeMeta.setAttribute('content', effective === 'snowbound' ? '#0B101C' : (effective === 'crimson' ? '#0B0C10' : '#0C0B0A'));
+    }
+    const btn = document.getElementById('stage-theme');
+    if (btn) {
+      btn.textContent = webThemePref === 'auto' ? '主题：自动' : (webThemePref === 'snowbound' ? '主题：月下拾光' : (webThemePref === 'crimson' ? '主题：实验室' : '主题：书房'));
+    }
+    document.documentElement.dataset.persona = activePersona;
+    window.EchoScene?.set(effective, activePersona);
+  }
+
+  let revealTimer = 0;
+  function playCharacterTransition(nextId, prevId) {
+    const meta = PERSONA_UI[nextId];
+    const farewell = prevId === 'gpt' && nextId === 'claude' && !prefersReducedMotion;
+    const shell = document.documentElement;
+    const delay = window.EchoScene?.transition(nextId, farewell) ?? 0;
+    if (nextId === prevId) return;
+    clearTimeout(revealTimer);
+    shell.style.setProperty('--exit-delay', delay + 'ms');
+    document.getElementById('stage-cue-index').textContent = meta.index + ' / 03';
+    document.getElementById('stage-cue-name').textContent = PERSONAS[nextId].name;
+    document.getElementById('stage-cue-sub').textContent = meta.sub;
+    document.getElementById('hero-curtain-stamp').textContent = meta.index + ' · ' + meta.sub;
+    shell.classList.add('is-switching');
+    live2dBridge.displayed = '';
+    live2dBridge.pendingPlay = null;
+    // Direct file browsing and unavailable WebGL fall back to the new portrait.
+    revealTimer = setTimeout(() => finishCharacterTransition(false), live2dBridge.ready ? 13500 : 720);
+  }
+
+  function finishCharacterTransition(ok) {
+    clearTimeout(revealTimer);
+    for (const id of ['arch-frame', 'hero-spotlight']) {
+      const el = document.getElementById(id);
+      el.classList.remove('is-live2d-loading');
+      el.classList.toggle('is-live2d-ready', ok);
+    }
+    const switching = document.documentElement.classList.contains('is-switching');
+    document.documentElement.classList.remove('is-switching');
+    if (switching && ok) window.EchoScene?.reveal();
+    if (ok) {
+      live2dBridge.displayed = activePersona;
+      live2dBridge.syncState();
+      live2dBridge.updateViewport();
+      const pending = live2dBridge.pendingPlay;
+      live2dBridge.pendingPlay = null;
+      if (pending) live2dBridge.post(pending);
+    }
+  }
 
   const MOODS = {
     silent: {
@@ -336,26 +505,33 @@
       ctx.clearRect(0, 0, width, height);
       const speed = MOODS[activeMood].dustSpeed;
       const glowFactor = MOODS[activeMood].glow;
+      const effTheme = getEffectiveTheme();
+      const palette = effTheme === 'snowbound' ? PERSONA_UI.gpt
+        : (effTheme === 'crimson' ? PERSONA_UI.kurisu : PERSONA_UI.claude);
+      const [r0, g0, b0] = palette.dustA;
+      const [r1, g1, b1] = palette.dustB;
+      const fallDir = palette.driftDown ? -1 : 1;
 
       for (const p of particles) {
-        p.x += (p.vx + Math.sin(t + p.phase) * 0.14) * speed;
-        p.y += p.vy * speed;
+        p.x += (p.vx + Math.sin(t * 0.9 + p.phase) * 0.16) * speed;
+        p.y += p.vy * speed * fallDir;
 
-        if (p.y < -12 || p.x < -20 || p.x > width + 20) {
+        if (p.y < -14 || p.y > height + 14 || p.x < -20 || p.x > width + 20) {
           Object.assign(p, spawn(false));
+          p.y = palette.driftDown ? -10 : height + 10;
         }
 
         const twinkle = 0.55 + 0.45 * Math.sin(t * 1.4 + p.phase);
-        const a = Math.min(0.85, p.alpha * twinkle * glowFactor);
+        const a = Math.min(0.78, p.alpha * twinkle * glowFactor);
 
-        const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 3.4);
-        grad.addColorStop(0, `rgba(255, 214, 152, ${a.toFixed(3)})`);
-        grad.addColorStop(0.5, `rgba(233, 164, 102, ${(a * 0.45).toFixed(3)})`);
-        grad.addColorStop(1, 'rgba(233, 164, 102, 0)');
+        const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 3.2);
+        grad.addColorStop(0, `rgba(${r0}, ${g0}, ${b0}, ${a.toFixed(3)})`);
+        grad.addColorStop(0.5, `rgba(${r1}, ${g1}, ${b1}, ${(a * 0.42).toFixed(3)})`);
+        grad.addColorStop(1, `rgba(${r1}, ${g1}, ${b1}, 0)`);
 
         ctx.fillStyle = grad;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r * 3.4, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, p.r * 3.2, 0, Math.PI * 2);
         ctx.fill();
       }
       requestAnimationFrame(frame);
@@ -378,9 +554,43 @@
   const live2dBridge = {
     frame: null,
     ready: false,
+    displayed: '',
+    pendingPlay: null,
+    claudeExpression: '',
+    framing: 'medium',
+    inView: true,
+    overview: true,
+    mount(view) {
+      const frame = this.frame;
+      if (!frame) return;
+      this.overview = view === 'overview';
+      const target = document.getElementById(this.overview ? 'hero-spotlight' : 'arch-frame');
+      const slot = target.querySelector(this.overview ? '.spotlight-vignette' : '.arch-vignette');
+      if (frame.parentElement !== target) {
+        // Preserve WebGL, the audio timeline and the pose across view changes.
+        if (target.moveBefore && frame.isConnected) target.moveBefore(frame, slot);
+        else {
+          this.ready = false;
+          this.displayed = '';
+          finishCharacterTransition(false);
+          target.insertBefore(frame, slot);
+        }
+      }
+      if (!frame.hasAttribute('src') && window.location.protocol !== 'file:') {
+        target.classList.add('is-live2d-loading');
+        frame.src = 'live2d/stage.html?persona=' + activePersona + '&home=' + Number(this.overview) + '&v=scene-4';
+      }
+      this.inView = true;
+      this.updateViewport();
+    },
+    updateViewport() {
+      this.post({ type: 'setFraming', overview: this.overview, full: this.framing === 'full', medium: this.framing === 'medium' });
+      this.post({ type: 'setActivity', active: !document.hidden && this.inView });
+    },
     mood: 'ready',
     emotion: 'smile',
     kurisuExpression: '',
+    gptExpression: '',
     chatTurn: null,
     chatSequence: 0,
     mouthTrack: null,
@@ -391,8 +601,8 @@
       this.gestureTimer = setTimeout(() => this.post({ type: 'play', action }), 120);
     },
     beginChat(text) {
-      if (activePersona !== 'kurisu' && activePersona !== 'claude') return;
-      this.emotion = 'smile';
+      if (activePersona !== 'kurisu' && activePersona !== 'claude' && activePersona !== 'gpt') return;
+      this.emotion = activePersona === 'gpt' ? 'daily' : 'smile';
       this.chatTurn = { id: ++this.chatSequence, user: text.slice(0, 600), done: false };
     },
     stance: 'folded',
@@ -400,8 +610,12 @@
     thinking: false,
     speakTimer: null,
     post(msg) {
-      if (!this.ready || !this.frame || !this.frame.contentWindow) return;
-      this.frame.contentWindow.postMessage(Object.assign({ source: 'echo-host' }, msg), location.origin);
+      if (msg.type === 'play' && (!this.ready || this.displayed !== activePersona)) {
+        if (msg.manual || !this.pendingPlay?.manual) this.pendingPlay = msg;
+        return;
+      }
+      if (!this.ready || !this.frame?.contentWindow) return;
+      this.frame.contentWindow.postMessage({ source: 'echo-host', persona: activePersona, ...msg }, location.origin);
     },
     syncPersona() {
       this.post({ type: 'setPersona', persona: activePersona, stance: live2dBridge.stance });
@@ -410,9 +624,9 @@
       const next = Object.assign(
         {
           mode: activeMood,
-          chatTurn: (activePersona === 'kurisu' || activePersona === 'claude') ? this.chatTurn : null,
+          chatTurn: (activePersona === 'kurisu' || activePersona === 'claude' || activePersona === 'gpt') ? this.chatTurn : null,
           mood: this.mood,
-          emotion: this.mood === 'focus' ? 'focus' : this.emotion,
+          emotion: this.mood === 'focus' ? (activePersona === 'gpt' ? 'serious' : 'focus') : this.emotion,
           speaking: this.speaking && !this.speechPending,
           speechPending: this.speechPending,
           mouthTrack: this.mouthTrack,
@@ -421,8 +635,10 @@
         },
         extra || {}
       );
-      next.emotionPinned = activePersona === 'kurisu' && !!this.kurisuExpression;
-      if (next.emotionPinned) next.emotion = this.kurisuExpression;
+      next.emotionPinned = (activePersona === 'claude' && !!this.claudeExpression) || (activePersona === 'kurisu' && !!this.kurisuExpression) || (activePersona === 'gpt' && !!this.gptExpression);
+      if (activePersona === 'claude' && this.claudeExpression) next.emotion = this.claudeExpression;
+      else if (activePersona === 'kurisu' && this.kurisuExpression) next.emotion = this.kurisuExpression;
+      else if (activePersona === 'gpt' && this.gptExpression) next.emotion = this.gptExpression;
       this.post({ type: 'setState', state: next });
     },
     setThinking(active) {
@@ -467,6 +683,15 @@
     mapLlmEmotion(rawEmo) {
       const emo = String(rawEmo || '').trim().toLowerCase();
       if (!emo) return '';
+      if (activePersona === 'gpt') {
+        const gptAllowed = ['daily','smile','proud','smirk','disdain','speechless','tsundere','angry','puff','shy','hurt','sleepy','serious','surprised','gentle','jealous'];
+        if (gptAllowed.includes(emo)) return emo;
+        if (emo === 'happy' || emo === 'joy') return 'proud';
+        if (emo === 'sad') return 'hurt';
+        if (emo === 'focus') return 'serious';
+        if (emo === 'comfort' || emo === 'care') return 'gentle';
+        return 'daily';
+      }
       if (emo === 'comfort' || emo === 'care') return 'smile';
       if (emo === 'joy') return 'happy';
       if (['smile', 'happy', 'shy', 'sad', 'angry', 'surprised', 'focus'].includes(emo)) return emo;
@@ -481,7 +706,7 @@
     reactReply(text, opts) {
       const sub = resolveSubtitle(text);
       const spoken = sub.main;
-      const conversational = (activePersona === 'kurisu' || activePersona === 'claude') && this.chatTurn && !this.chatTurn.done;
+      const conversational = (activePersona === 'kurisu' || activePersona === 'claude' || activePersona === 'gpt') && this.chatTurn && !this.chatTurn.done;
       if (conversational) {
         this.chatTurn = { ...this.chatTurn, reply: spoken.slice(0, 600), done: true };
       } else {
@@ -489,7 +714,7 @@
       }
       if (!this.ready && !conversational) return;
       const llmEmo = this.mapLlmEmotion(sub.emotion);
-      const emo = llmEmo || (conversational ? 'smile' : this.inferEmotion(text));
+      const emo = llmEmo || (conversational ? (activePersona === 'gpt' ? 'daily' : 'smile') : this.inferEmotion(text));
       this.emotion = emo;
       if (opts && opts.liveStream) {
         clearTimeout(this.speakTimer);
@@ -581,8 +806,9 @@
     live2dBridge.frame = iframe;
     let whisperIdx = 0;
 
+    let homeFeedbackTimer = 0;
     function triggerBoop() {
-      if (!archFrame || live2dBridge.ready) return;
+      if (!archFrame || live2dBridge.displayed === activePersona) return;
       archFrame.classList.remove('is-boop');
       void archFrame.offsetWidth;
       archFrame.classList.add('is-boop');
@@ -597,7 +823,7 @@
       archFrame.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          if (live2dBridge.ready) live2dBridge.post({ type: 'play', action: 'pet' });
+          if (live2dBridge.ready) live2dBridge.post({ type: 'play', action: activePersona === 'gpt' ? 'patHead' : 'pet', manual: true });
           else triggerBoop();
         }
       });
@@ -609,25 +835,37 @@
 
     // Live2D iframe lifecycle & cross-frame controls
     if (iframe && window.location.protocol !== 'file:') {
-      archFrame?.classList.add('is-live2d-loading');
-      iframe.src = `live2d/stage.html?persona=${activePersona}&v=echo-ja-25`;
-
+      if ('IntersectionObserver' in window) {
+        const watcher = new IntersectionObserver(([entry]) => {
+          live2dBridge.inView = entry.isIntersecting;
+          live2dBridge.updateViewport();
+        }, { rootMargin: '120px' });
+        watcher.observe(iframe);
+      }
+      document.addEventListener('visibilitychange', () => live2dBridge.updateViewport());
       window.addEventListener('message', (event) => {
         const msg = event.data;
         if (event.source !== iframe.contentWindow || !msg || msg.source !== 'echo-live2d') return;
         if (msg.type === 'ready') {
           live2dBridge.ready = true;
-          live2dBridge.syncPersona();
-          live2dBridge.syncState();
+          live2dBridge.updateViewport();
+          if (msg.persona !== activePersona || msg.stance !== live2dBridge.stance) {
+            live2dBridge.syncPersona();
+            return;
+          }
         }
         if (msg.persona && msg.persona !== activePersona) return;
         if (['ready', 'stance', 'persona'].includes(msg.type)) {
-          archFrame?.classList.remove('is-live2d-loading');
-          archFrame?.classList.add('is-live2d-ready');
+          if (msg.stance) live2dBridge.stance = msg.stance;
+          finishCharacterTransition(true);
           if (controls) controls.hidden = false;
-          if (msg.type !== 'ready') live2dBridge.stance = msg.stance;
           document.querySelectorAll('[data-stance]').forEach((b) => {
             b.classList.toggle('is-active', b.dataset.stance === live2dBridge.stance);
+            b.setAttribute('aria-pressed', String(b.dataset.stance === live2dBridge.stance));
+          });
+        } else if (msg.type === 'action') {
+          document.querySelectorAll('[data-action], [data-gpt-action]').forEach(b => {
+            b.classList.toggle('is-playing', !!msg.action && (b.dataset.action || b.dataset.gptAction) === msg.action);
           });
         } else if (msg.type === 'tap') {
           const pool = companion().tapWhispers[msg.action] || companion().moodWhispers[activeMood];
@@ -635,13 +873,25 @@
             ? Math.min(pool.length - 1, Math.max(0, (msg.affection || 1) - 1))
             : (whisperIdx++ % pool.length);
           showWhisper(pool[idx]);
+          window.EchoScene?.pulse();
+          if (live2dBridge.overview) {
+            const bubble = document.getElementById('home-reply');
+            renderWhisperContent(bubble, pool[idx]);
+            bubble.classList.add('is-visible');
+            clearTimeout(homeFeedbackTimer);
+            homeFeedbackTimer = setTimeout(() => bubble.classList.remove('is-visible'), 3500);
+          }
           speakAutoWhisper?.(pool[idx]);
-          if (activePersona !== 'kurisu' && (msg.action === 'pet' || msg.action === 'shy')) {
+          if (activePersona === 'claude' && (msg.action === 'pet' || msg.action === 'shy')) {
             live2dBridge.emotion = msg.action === 'shy' ? 'shy' : 'happy';
             live2dBridge.syncState();
           }
         } else if (msg.type === 'error') {
-          archFrame?.classList.remove('is-live2d-loading', 'is-live2d-ready');
+          if (!msg.recoverable) {
+            live2dBridge.displayed = '';
+            finishCharacterTransition(false);
+          }
+          showWhisper(msg.recoverable ? '姿态载入失败，请再试一次。' : '暂时无法加载模型，已显示角色立绘。');
         }
       });
 
@@ -649,18 +899,17 @@
       let pointerRaf = 0;
       let latestPointer = null;
       window.addEventListener('pointermove', (e) => {
-        if (!live2dBridge.ready || !archFrame || prefersReducedMotion) return;
+        if (!live2dBridge.ready || !live2dBridge.inView || prefersReducedMotion || e.pointerType === 'touch') return;
         latestPointer = e;
         if (pointerRaf) return;
         pointerRaf = requestAnimationFrame(() => {
           pointerRaf = 0;
           if (!latestPointer) return;
-          const rect = archFrame.getBoundingClientRect();
-          const cx = rect.left + rect.width * 0.5;
-          const cy = rect.top + rect.height * 0.24;
-          const nx = Math.max(-1.2, Math.min(1.2, (latestPointer.clientX - cx) / Math.max(180, rect.width)));
-          const ny = Math.max(-1.2, Math.min(1.2, (latestPointer.clientY - cy) / Math.max(180, rect.height * 0.85)));
-          live2dBridge.post({ type: 'setPointer', x: nx, y: ny });
+          const rect = iframe.getBoundingClientRect();
+          if (!rect.width || !rect.height) return;
+          const snx = (latestPointer.clientX - rect.left) / rect.width;
+          const sny = (latestPointer.clientY - rect.top) / rect.height;
+          live2dBridge.post({ type: 'setPointer', snx, sny });
         });
       }, { passive: true });
     }
@@ -669,11 +918,8 @@
       btn.addEventListener('click', () => {
         const key = btn.dataset.framing;
         document.querySelectorAll('[data-framing]').forEach((b) => b.classList.toggle('is-active', b === btn));
-        live2dBridge.post({
-          type: 'setFraming',
-          full: key === 'full',
-          medium: key === 'medium'
-        });
+        live2dBridge.framing = key;
+        live2dBridge.updateViewport();
       });
     });
 
@@ -686,6 +932,15 @@
       });
     });
 
+    const claudeExpressions = document.querySelectorAll('[data-claude-emotion]');
+    claudeExpressions.forEach(btn => btn.addEventListener('click', () => {
+      live2dBridge.claudeExpression = btn.dataset.claudeEmotion;
+      claudeExpressions.forEach(item => {
+        item.classList.toggle('is-active', item === btn);
+        item.setAttribute('aria-pressed', String(item === btn));
+      });
+      live2dBridge.syncState();
+    }));
     const expressions = document.querySelectorAll('[data-emotion]');
     expressions.forEach(btn => {
       btn.addEventListener('click', () => {
@@ -698,9 +953,29 @@
       });
     });
 
-    document.querySelectorAll('[data-action]').forEach((btn) => {
+    const gptExpressions = document.querySelectorAll('[data-gpt-emotion]');
+    gptExpressions.forEach(btn => {
       btn.addEventListener('click', () => {
-        const action = btn.dataset.action;
+        live2dBridge.gptExpression = btn.dataset.gptEmotion;
+        gptExpressions.forEach(item => {
+          item.classList.toggle('is-active', item === btn);
+          item.setAttribute('aria-pressed', String(item === btn));
+        });
+        live2dBridge.syncState();
+      });
+    });
+
+    const themeBtn = document.getElementById('stage-theme');
+    themeBtn?.addEventListener('click', () => {
+      const order = ['auto', 'warm', 'crimson', 'snowbound'];
+      webThemePref = order[(order.indexOf(webThemePref) + 1) % order.length];
+      try { localStorage.setItem(THEME_KEY, webThemePref); } catch (_) {}
+      applyWebTheme();
+    });
+
+    document.querySelectorAll('[data-action], [data-gpt-action]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const action = btn.dataset.gptAction || btn.dataset.action;
         live2dBridge.post({ type: 'play', action, manual: true });
         const pool = companion().tapWhispers[action];
         if (pool && pool.length) {
@@ -1236,6 +1511,7 @@
         }
       });
     }
+    samples.set('gpt', [PERSONAS.gpt.lines.welcome, PERSONAS.gpt.lines.greeting, PERSONAS.gpt.tapWhispers.patHead[0]]);
     const manifestReady = fetch('audio/manifest.json?v=20', { cache: 'default' })
       .then(res => res.ok ? res.json() : null)
       .then(data => { if (data && typeof data === 'object') audioManifest = data; })
@@ -1244,7 +1520,7 @@
     probeCloudTts(false);
 
     function findStaticAudioUrl(text, persona) {
-      if (!audioManifest || !text) return '';
+      if (!audioManifest || !text || persona === 'gpt') return '';
       const who = persona === 'kurisu' ? 'kurisu' : 'claude';
       const table = audioManifest[who];
       if (!table) return '';
@@ -2549,7 +2825,9 @@
       appendMessage('user', text);
 
       if (text === '切换角色') {
-        applyPersona(activePersona === 'claude' ? 'kurisu' : 'claude', true);
+        const order = ['claude', 'kurisu', 'gpt'];
+        const nextId = order[(order.indexOf(activePersona) + 1) % order.length];
+        applyPersona(nextId, true);
         return;
       }
 
@@ -2643,6 +2921,7 @@
       if (/累了|好累|很累|太累|困了|休息|难过|不开心|疲れ|眠い|つらい|辛い|悲しい|落ち込|しんどい|休みたい/i.test(text)) reply = lines.rest;
       else if (/失败|报错|没(?:有)?(?:完成|成功|通过)|失敗|エラー|できな|出来な|うまくいか|成功しな|わからない/i.test(text)) reply = lines.struggle;
       else if (activePersona === 'kurisu' && /^(?:我的)?助手(?:[，。？、！!,\s]|$)|クリスティーナ|克里斯蒂娜|傲娇|ツンデレ/i.test(text)) reply = lines.assistant;
+      else if (activePersona === 'gpt' && /龙角|龙尾|尾巴|龙翼|小蓝云|呆毛|傲娇|ツンデレ|初雪/.test(text)) reply = lines.dragon;
       else if (/你真可爱|可爱|喜欢你|你真厉害|かわいい|可愛い|大好き|きれいだね|優しいね/i.test(text)) reply = lines.praise;
       else if (/成功了|完成了|终于做到了|通过了|成功した|やったぞ|できた(?:よ|ぞ|！|$)|うまくいった/i.test(text)) reply = lines.success;
       else if (/循环|数组|C\s*语言|代码|编程|复习|ループ|配列|コード|プログラム|繰り返し|Ｃ言語|C言語/i.test(text)) reply = lines.study;
@@ -2652,7 +2931,8 @@
     }
 
     function applyPersona(personaId, notify) {
-      const next = personaId === 'kurisu' ? 'kurisu' : 'claude';
+      const next = (personaId === 'kurisu' || personaId === 'gpt') ? personaId : 'claude';
+      const prevPersona = activePersona;
       if (notify && next === activePersona) {
         speakAutoWhisper(companion().lines.welcome);
         return;
@@ -2663,50 +2943,108 @@
         clearTimeout(live2dBridge.gestureTimer);
         syncSpeaking();
         try { localStorage.setItem(PERSONA_KEY, next); } catch { /* Page only. */ }
+        playCharacterTransition(next, prevPersona);
       }
       activePersona = next;
-      document.getElementById('kurisu-expressions').hidden = next !== 'kurisu';
+      document.getElementById('home-reply')?.classList.remove('is-visible');
+      if (next !== prevPersona) {
+        live2dBridge.stance = 'folded';
+        document.querySelectorAll('.is-playing').forEach(b => b.classList.remove('is-playing'));
+      }
+      const isGpt = next === 'gpt';
+      const meta = PERSONA_UI[next] || PERSONA_UI.claude;
+
+      const claudeNote = document.getElementById('claude-expr-note');
+      if (claudeNote) claudeNote.hidden = next !== 'claude';
+      const kurisuExpr = document.getElementById('kurisu-expressions');
+      if (kurisuExpr) kurisuExpr.hidden = next !== 'kurisu';
+      const gptExprRow = document.getElementById('gpt-expressions');
+      if (gptExprRow) gptExprRow.hidden = !isGpt;
+      const gptActRow = document.getElementById('gpt-actions');
+      if (gptActRow) gptActRow.hidden = !isGpt;
+      const cAct1 = document.getElementById('classic-actions-1');
+      if (cAct1) cAct1.hidden = isGpt;
+      const cAct2 = document.getElementById('classic-actions-2');
+      if (cAct2) cAct2.hidden = isGpt;
+      // All 3 personas now support dual-stance Folded / Relaxed!
+      const stanceSep = document.getElementById('stance-sep');
+      if (stanceSep) stanceSep.hidden = false;
+      const stanceGrp = document.getElementById('stance-group');
+      if (stanceGrp) stanceGrp.hidden = false;
+
       const profile = companion();
       document.querySelectorAll('[data-persona]').forEach(btn => {
         const selected = btn.dataset.persona === activePersona;
         btn.classList.toggle('is-active', selected);
         btn.setAttribute('aria-pressed', String(selected));
       });
-      document.querySelector('.arch-name').textContent = profile.name;
-      document.getElementById('arch-frame').classList.toggle('is-kurisu', next === 'kurisu');
+
+      // Sync Overview Editorial Spotlight & Stage Studio Rail header!
+      const spotImg = document.getElementById('hero-spotlight-img');
+      if (spotImg) {
+        if (notify && !live2dBridge.ready && !prefersReducedMotion && !document.documentElement.classList.contains('sky-still')) {
+          spotImg.animate([{opacity:.72, transform:'translateY(12px) scale(.96)'}, {opacity:1, transform:'none'}],
+            {duration:600, easing:'cubic-bezier(.22,1,.36,1)'});
+        }
+        spotImg.src = profile.portrait;
+        spotImg.alt = `Project ECHO 角色 ${profile.name} 立绘`;
+      }
+      const spotName = document.getElementById('hero-spotlight-name');
+      if (spotName) spotName.textContent = profile.name;
+      const spotIdx = document.getElementById('hero-spotlight-index');
+      if (spotIdx) spotIdx.textContent = `${meta.index} · ${meta.sub}`;
+      const railTitle = document.getElementById('stage-rail-title');
+      if (railTitle) railTitle.textContent = profile.name;
+      const railTag = document.getElementById('stage-rail-tagline');
+      if (railTag) railTag.textContent = meta.tagline;
+
+      const archName = document.querySelector('.arch-name');
+      if (archName) archName.textContent = profile.name;
+      const frameEl = document.getElementById('arch-frame');
+      if (frameEl) {
+        frameEl.classList.toggle('is-kurisu', next === 'kurisu');
+        frameEl.classList.toggle('is-gpt', isGpt);
+        frameEl.setAttribute('aria-label', `轻点 ${profile.name} 触发互动轻语`);
+      }
       const portrait = document.querySelector('.arch-character');
-      portrait.src = profile.portrait;
-      portrait.alt = `Project ECHO 角色 ${profile.name} 立绘`;
-      document.getElementById('arch-frame').setAttribute('aria-label', `轻点 ${profile.name} 触发互动轻语`);
-      live2dBridge.frame.title = `${profile.name} Live2D 交互舞台`;
-      document.querySelector('[data-stance="folded"]').textContent = profile.foldedLabel;
+      if (portrait) {
+        portrait.src = profile.portrait;
+        portrait.alt = `Project ECHO 角色 ${profile.name} 立绘`;
+      }
+      if (live2dBridge.frame) live2dBridge.frame.title = `${profile.name} Live2D 交互舞台`;
+      const foldedBtn = document.querySelector('[data-stance="folded"]');
+      if (foldedBtn) foldedBtn.textContent = profile.foldedLabel;
       const welcomeLine = profile.moodWhispers.gentle[0];
       const welcomeSub = resolveSubtitle(welcomeLine);
-      document.querySelector('.chat-welcome p').textContent = welcomeSub.main;
+      const welcomeP = document.querySelector('.chat-welcome p');
+      if (welcomeP) welcomeP.textContent = welcomeSub.main;
       const welcomeZh = document.getElementById('welcome-zh');
       if (welcomeZh) {
         welcomeZh.textContent = welcomeSub.zh;
         welcomeZh.hidden = !welcomeSub.zh;
       }
-      chatInput.placeholder = `给 ${profile.name} 写一条消息，或输入「切换角色」「专注 5」…`;
+      if (chatInput) chatInput.placeholder = `给 ${profile.name} 写一条消息，或输入「切换角色」「专注 5」…`;
       live2dBridge.chatTurn = null;
       chatHistory.length = 0;
-      chatLog.replaceChildren();
+      if (chatLog) chatLog.replaceChildren();
       appendMessage('assistant', notify ? profile.lines.greeting : profile.lines.welcome, { silent: true });
       syncChatModeUI();
       renderMemories();
+      applyWebTheme();
       live2dBridge.syncPersona();
-      live2dBridge.emotion = live2dBridge.mood === 'focus' ? 'focus' : 'smile';
+      live2dBridge.emotion = live2dBridge.mood === 'focus' ? (isGpt ? 'serious' : 'focus') : (isGpt ? 'daily' : 'smile');
       live2dBridge.syncState();
       if (notify) {
         showWhisper(profile.lines.greeting);
         speakAutoWhisper(profile.lines.greeting);
-      }
-      else {
+      } else {
         const wEl = document.getElementById('arch-whisper');
         if (wEl) renderWhisperContent(wEl, profile.moodWhispers[activeMood][0]);
       }
     }
+
+    // Expose persona switcher for Overview Gallery cards ("进入舞台")
+    window.__echoApplyPersona = applyPersona;
 
     document.querySelectorAll('[data-persona]').forEach(btn => {
       btn.addEventListener('click', () => applyPersona(btn.dataset.persona, true));
@@ -2831,9 +3169,10 @@
   }
 
   /* -------------------------------------------------------------
-     6. Copy Command Button & Active Nav Highlight
+     6. Editorial Multi-View Router, Disclosure Accordions & Utilities
      ------------------------------------------------------------- */
   function initUtilities() {
+    // Copy button
     document.querySelectorAll('.copy-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const text = btn.dataset.copy || '';
@@ -2848,25 +3187,195 @@
       });
     });
 
-    const navLinks = Array.from(document.querySelectorAll('.nav-links a'));
-    const sections = navLinks
-      .map((a) => document.querySelector(a.getAttribute('href')))
-      .filter(Boolean);
+    // Multi-View Router: overview | stage | radio (zero-reload Live2D persistence!)
+    let routeFlashTimer = 0;
+    function setView(viewName, opts = {}) {
+      const valid = (viewName === 'stage' || viewName === 'radio') ? viewName : 'overview';
+      const current = document.body.dataset.view || 'overview';
+      if (valid === current && !opts.force) return;
 
-    if ('IntersectionObserver' in window && sections.length) {
-      const obs = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            if (!entry.isIntersecting) continue;
-            navLinks.forEach((a) => {
-              a.classList.toggle('is-active', a.getAttribute('href') === `#${entry.target.id}`);
-            });
-          }
-        },
-        { rootMargin: '-35% 0px -55% 0px' }
-      );
-      sections.forEach((s) => obs.observe(s));
+      const pageCurtain = document.getElementById('page-curtain');
+      if (pageCurtain && !prefersReducedMotion && !opts.silent) {
+        clearTimeout(routeFlashTimer);
+        pageCurtain.classList.add('is-flashing');
+        routeFlashTimer = setTimeout(() => pageCurtain.classList.remove('is-flashing'), 190);
+      }
+
+      document.body.dataset.view = valid;
+      live2dBridge.mount(valid);
+      document.querySelectorAll('.nav-view-btn[data-nav-view]').forEach((btn) => {
+        const active = btn.dataset.navView === valid;
+        btn.classList.toggle('is-active', active);
+        if (active) btn.setAttribute('aria-current', 'page');
+        else btn.removeAttribute('aria-current');
+      });
+
+      if (!opts.skipHash) {
+        const targetHash = `#${valid}`;
+        if (location.hash !== targetHash) {
+          try { history.replaceState(null, '', targetHash); } catch (_) {}
+        }
+      }
+      if (!opts.silent) {
+        window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+      }
+      // Notify iframe to refit cleanly to its new viewport dimensions!
+      if (valid !== 'overview') {
+        setTimeout(() => {
+          try { window.dispatchEvent(new Event('resize')); } catch (_) {}
+        }, 60);
+      }
     }
+
+    document.querySelectorAll('[data-nav-view]').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        if (el.tagName === 'A') e.preventDefault();
+        setView(el.dataset.navView);
+      });
+    });
+
+    // Companion Gallery cards -> enter dedicated Live2D Stage with theatrical transition!
+    document.querySelectorAll('[data-open-stage]').forEach((card) => {
+      const openPersonaStage = () => {
+        const target = card.dataset.openStage;
+        setView('stage');
+        if (typeof window.__echoApplyPersona === 'function') {
+          if (target !== activePersona) {
+            window.__echoApplyPersona(target, true);
+          } else {
+            playCharacterTransition(target, target);
+          }
+        }
+      };
+      card.addEventListener('click', openPersonaStage);
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPersonaStage(); }
+      });
+    });
+
+    // Initial view from URL query (?view=stage|radio) or hash (#stage|#radio|#preview)
+    const qView = new URLSearchParams(location.search).get('view');
+    const h = (location.hash || '').replace(/^#/, '').toLowerCase();
+    const initialView = (qView === 'stage' || qView === 'radio' || qView === 'overview')
+      ? qView
+      : (h === 'stage' ? 'stage' : (h === 'radio' || h === 'preview' ? 'radio' : 'overview'));
+    setView(initialView, { force: true, silent: true, skipHash: !qView && !h });
+
+    window.addEventListener('hashchange', () => {
+      const nh = (location.hash || '').replace(/^#/, '').toLowerCase();
+      if (nh === 'stage' || nh === 'radio' || nh === 'overview') setView(nh, { skipHash: true });
+      else if (nh === 'preview') setView('radio', { skipHash: true });
+    });
+
+    // Progressive Disclosure Accordion (Capabilities: single-open editorial rhythm)
+    document.querySelectorAll('[data-accordion-group]').forEach((group) => {
+      const items = Array.from(group.querySelectorAll('.disclosure-item'));
+      items.forEach((item) => {
+        const trigger = item.querySelector('.disclosure-trigger');
+        if (!trigger) return;
+        trigger.addEventListener('click', () => {
+          const opening = !item.classList.contains('is-open');
+          items.forEach((other) => {
+            other.classList.remove('is-open');
+            const t = other.querySelector('.disclosure-trigger');
+            if (t) t.setAttribute('aria-expanded', 'false');
+          });
+          if (opening) {
+            item.classList.add('is-open');
+            trigger.setAttribute('aria-expanded', 'true');
+          }
+        });
+      });
+    });
+
+    // Segmented Reference Switcher (三步启动 | 七大模块 | 实机画面)
+    const refTabs = Array.from(document.querySelectorAll('[data-ref-tab]'));
+    refTabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const key = tab.dataset.refTab;
+        refTabs.forEach((t) => {
+          const on = t === tab;
+          t.classList.toggle('is-active', on);
+          t.setAttribute('aria-selected', String(on));
+        });
+        ['start', 'modules', 'desktop'].forEach((k) => {
+          const p = document.getElementById(`ref-panel-${k}`);
+          if (p) p.hidden = k !== key;
+        });
+      });
+    });
+
+    // Interactive 7-Module Explorer (Click chip -> reveal details)
+    const MODULES = {
+      desktop: {
+        title: 'Echo Desktop',
+        status: 'STAGE 01–04 · 已落地',
+        desc: 'Windows WPF 暮色电台与信号站双视图、DirectComposition 透明桌宠、月光初雪 / 暮色暖金双主题联动与本地 WebView2 Live2D 舞台宿主。'
+      },
+      core: {
+        title: 'Echo Core',
+        status: 'STAGE 01–02 · 已落地',
+        desc: '本地离线规则引擎、事件路由（start / message / tick / due）、专注状态机、今日计划表与可选 OpenAI SSE 流式对话。'
+      },
+      persona: {
+        title: 'Echo Persona',
+        status: '三角色常驻 · 已落地',
+        desc: '内置 Claude、牧濑红莉栖与 GPT 龙娘三位独立人格；切换时同步双站姿立绘、专属主题、日语字幕与各自隔离的记忆库。'
+      },
+      memory: {
+        title: 'Echo Memory',
+        status: 'M3 · 已落地',
+        desc: '用户主动保存、搜索、标签、置顶与修改的长期记忆，默认按角色严格隔离并原子保存于本机，可随时开关 API 上下文注入。'
+      },
+      voice: {
+        title: 'Echo Voice',
+        status: 'M4 · 已落地',
+        desc: '支持本地 GPT-SoVITS 原声引擎、浏览器朗读与按键说话，各角色音色严格隔离绝不借用，朗读时同步 Live2D 音素口型且随时可打断。'
+      },
+      life: {
+        title: 'Echo Life',
+        status: 'M5 · 已落地',
+        desc: '确定性角色日常节律与能量状态机，柔和驱动待机情绪与桌面陪伴氛围，并支持 127.0.0.1 本地 QQ / AstrBot 回环桥接。'
+      },
+      future: {
+        title: 'Echo Mobile & Robotics',
+        status: 'STAGE 05–06 · 规划中',
+        desc: '后续规划手机端安全配对与跨端消息同步，并逐步将表情与状态协议延伸至实体陪伴硬件。'
+      }
+    };
+    const modChips = Array.from(document.querySelectorAll('[data-mod]'));
+    modChips.forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const info = MODULES[chip.dataset.mod];
+        if (!info) return;
+        modChips.forEach((c) => c.classList.toggle('is-active', c === chip));
+        const t = document.getElementById('mod-title');
+        const s = document.getElementById('mod-status');
+        const d = document.getElementById('mod-desc');
+        if (t) t.textContent = info.title;
+        if (s) s.textContent = info.status;
+        if (d) d.textContent = info.desc;
+      });
+    });
+
+    // Stage Studio Control Rail 3-Tab Switcher (姿态与镜头 | 表情 | 互动动作)
+    const railTabs = Array.from(document.querySelectorAll('[data-rail-tab]'));
+    const railPanes = Array.from(document.querySelectorAll('[data-rail-pane]'));
+    railTabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const key = tab.dataset.railTab;
+        railTabs.forEach((t) => {
+          const on = t === tab;
+          t.classList.toggle('is-active', on);
+          t.setAttribute('aria-selected', String(on));
+        });
+        railPanes.forEach((p) => {
+          const on = p.dataset.railPane === key;
+          p.hidden = !on;
+          p.classList.toggle('is-active', on);
+        });
+      });
+    });
   }
 
   renderArchDial();
@@ -2875,3 +3384,13 @@
   initRadioSandbox();
   initUtilities();
 })();
+
+
+const skyToggle = document.querySelector('.sky-toggle');
+skyToggle?.addEventListener('click', () => {
+  const still = document.documentElement.classList.toggle('sky-still');
+  skyToggle.textContent = still ? '▶' : 'Ⅱ';
+  skyToggle.title = still ? '播放背景动效' : '暂停背景动效';
+  skyToggle.setAttribute('aria-label', skyToggle.title);
+  document.getElementById('dust-canvas').hidden = still;
+});

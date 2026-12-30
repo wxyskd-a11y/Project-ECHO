@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "profile": "gpt-dragon-mesh",
+  "renderer": "pixi-mesh-rig",
+  "dualStance": 1,
+  "folded": 1,
+  "armRig": 1,
+  "rich": 1,
+  "cubismReady": true
+}

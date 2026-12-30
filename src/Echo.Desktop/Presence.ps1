@@ -151,14 +151,21 @@ function Invoke-CompanionStageTap([string]$Area='body') {
     if ((Get-Variable -Name planner -ErrorAction SilentlyContinue) -and $planner.Proactive) {
         Touch-EchoUserActivity $planner.Proactive
     }
-    Play-TapBounce
-    if (Get-Command Trigger-ClaudeLiveTapExpression -ErrorAction SilentlyContinue) { Trigger-ClaudeLiveTapExpression }
+    if (Get-Command Notify-EchoLifeTap -ErrorAction SilentlyContinue) {
+        Notify-EchoLifeTap $state.Persona.id $Area
+    }
+    if (!($live2d.Enabled -and $live2d.Kind -eq 'gpt-mesh')) {
+        Play-TapBounce
+    }
+    if ($state.Persona.id -eq 'claude' -and (Get-Command Trigger-ClaudeLiveTapExpression -ErrorAction SilentlyContinue)) { Trigger-ClaudeLiveTapExpression }
     Show-Signal ($null -ne $state.Deadline)
     $reply=Get-EchoTapReply -Mode (Get-PresenceMode) -Persona $state.Persona -Focusing ($null -ne $state.Deadline) -Area $Area -Recent $presence.RecentTaps
     $presence.RecentTaps=@($reply)+@($presence.RecentTaps | Select-Object -First 1)
     $state.Text=$reply
-    Set-EchoLive2DEmotion $reply
-    $window.FindName('Reply').Text=$reply
+    if ($state.Persona.id -ne 'gpt' -or !($live2d.Enabled -and $live2d.Kind -eq 'gpt-mesh')) {
+        Set-EchoLive2DEmotion $reply
+    }
+    Set-EchoStationReply $reply
     $window.FindName('Dialogue').ScrollToTop()
     Add-ConversationTurn $reply $false '互动'
 }
@@ -182,7 +189,65 @@ $stageMenuStart=$menu.Items.Count
 function Update-EchoStageMenu {
     while ($menu.Items.Count -gt $stageMenuStart) { $menu.Items.RemoveAt($stageMenuStart) }
     $name=$state.Persona.name
-    if ($live2d.CubismClaude -or ($state.Persona.id -eq 'claude' -and $live2d.RigReady)) {
+    if (Test-GptMeshRig) {
+        Add-BackgroundOption "$name · 全身" { Set-ClaudeFraming $true }
+        Add-BackgroundOption "$name · 中景" { Set-ClaudeFraming $false -Medium }
+        Add-BackgroundOption "$name · 近景" { Set-ClaudeFraming $false }
+        Add-BackgroundOption "$name · 交叠站姿" {
+            $live2d.PreferFolded=$true
+            if ($live2d.Ready -and $live2d.Control -and $live2d.Control.CoreWebView2) {
+                try { [void]$live2d.Control.CoreWebView2.ExecuteScriptAsync("window.echoStage && window.echoStage.setStance && window.echoStage.setStance('folded');") } catch {}
+            }
+            Sync-Live2DState -Force
+        }
+        Add-BackgroundOption "$name · 垂手站姿" {
+            $live2d.PreferFolded=$false
+            if ($live2d.Ready -and $live2d.Control -and $live2d.Control.CoreWebView2) {
+                try { [void]$live2d.Control.CoreWebView2.ExecuteScriptAsync("window.echoStage && window.echoStage.setStance && window.echoStage.setStance('relaxed');") } catch {}
+            }
+            Sync-Live2DState -Force
+        }
+
+        $gptActs=[Windows.Controls.MenuItem]::new()
+        $gptActs.Header="$name · 专属互动"
+        $gptActMap=[ordered]@{
+            patHead='摸头（嫌弃→享受）'; pokeCheek='戳脸（鼓脸）'; touchHorn='触碰龙角（警觉）'
+            touchTail='触碰龙尾（收回瞪视）'; praise='夸奖回应（傲娇脸红）'; wave='挥手（自动展开双臂）'
+            settle='拢袖轻理（交叠待机）'; idleHair='整理发饰'; idleWing='舒展龙翼'; idleYawn='困倦打哈欠'
+            idleCloud='小蓝云落头顶→拍走'; userReturn='欢迎回来'; leaveToClaude='抱紧小蓝云（吃醋）'
+        }
+        foreach ($ak in $gptActMap.Keys) {
+            $ae=[Windows.Controls.MenuItem]::new()
+            $ae.Header=$gptActMap[$ak]; $ae.Tag=$ak
+            $ae.Add_Click({
+                param($sender,$eventArgs)
+                if ($live2d.Kind -eq 'gpt-mesh' -and $live2d.Enabled -and $live2d.Ready) {
+                    [void]$live2d.Control.CoreWebView2.ExecuteScriptAsync("window.echoStage && window.echoStage.play('$($sender.Tag)');")
+                }
+            })
+            [void]$gptActs.Items.Add($ae)
+        }
+        $gptActs.IsEnabled=$live2d.Kind -eq 'gpt-mesh' -and $live2d.Enabled -and $live2d.Ready -and (Test-MotionAllowed)
+        [void]$menu.Items.Add($gptActs)
+
+        $gptExprs=[Windows.Controls.MenuItem]::new()
+        $gptExprs.Header="$name · 16 表情"
+        $gptExprMap=[ordered]@{
+            ''='自动（随对话联动）'; daily='日常'; smile='浅笑'; proud='得意'; smirk='坏笑'
+            disdain='嫌弃'; speechless='无语'; tsundere='傲娇'; angry='生气'
+            puff='鼓脸'; shy='害羞'; hurt='委屈'; sleepy='困倦'
+            serious='认真'; surprised='惊讶'; gentle='温柔'; jealous='吃醋'
+        }
+        foreach ($ek in $gptExprMap.Keys) {
+            $ec=[Windows.Controls.MenuItem]::new()
+            $ec.Header=$gptExprMap[$ek]; $ec.Tag=$ek; $ec.IsCheckable=$true
+            $ec.IsChecked=($ek -eq $live2d.EmotionPin)
+            $ec.Add_Click({ param($sender,$eventArgs) Set-EchoLive2DExpressionPin $sender.Tag })
+            [void]$gptExprs.Items.Add($ec)
+        }
+        $gptExprs.IsEnabled=$live2d.Kind -eq 'gpt-mesh' -and $live2d.Enabled -and $live2d.Ready
+        [void]$menu.Items.Add($gptExprs)
+    } elseif ($live2d.CubismClaude -or ($state.Persona.id -eq 'claude' -and $live2d.RigReady)) {
         if ($live2d.CubismClaude -and $live2d.FoldedUrl) {
             $stances=[Windows.Controls.MenuItem]::new()
             $stances.Header="$name · 站姿"
@@ -312,6 +377,23 @@ function Update-EchoStageMenu {
             $window.FindName('Reply').Text=$hint
             Add-ConversationTurn $hint $false 'Live2D'
         }
+    }
+    if (Get-Command Set-EchoThemeMode -ErrorAction SilentlyContinue) {
+        $themeMenu=[Windows.Controls.MenuItem]::new()
+        $themeMenu.Header='界面主题'
+        $tMode=if ($theme.Config.theme.mode -eq 'fixed') { $theme.Config.theme.id } else { 'auto' }
+        foreach ($pair in @(@('auto','随角色自动（GPT 月下拾光 / 暮色暖金）'),@('snowbound','固定：月下拾光'),@('warm','固定：暮色暖金'))) {
+            $ti=[Windows.Controls.MenuItem]::new()
+            $ti.Header=$pair[1]; $ti.Tag=$pair[0]; $ti.IsCheckable=$true
+            $ti.IsChecked=($tMode -eq $pair[0])
+            $ti.Add_Click({
+                param($sender,$eventArgs)
+                if ($sender.Tag -eq 'auto') { Set-EchoThemeMode 'auto' }
+                else { Set-EchoThemeMode 'fixed' ([string]$sender.Tag) }
+            })
+            [void]$themeMenu.Items.Add($ti)
+        }
+        [void]$menu.Items.Add($themeMenu)
     }
 }
 $menu.Add_Opened({ Update-EchoStageMenu })

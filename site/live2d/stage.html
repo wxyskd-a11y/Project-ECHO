@@ -26,7 +26,11 @@
 <script src="vendor/live2dcubismcore.min.js"></script>
 <script src="vendor/pixi.min.js"></script>
 <script src="vendor/pixi-live2d-display-cubism4.min.js"></script>
-<script src="claude-original.js?v=echo-ja-25"></script>
+<script src="claude-original.js?v=scene-4"></script>
+<script src="gpt-dragon-speech.js?v=v8.2"></script>
+<script src="gpt-dragon-cloud.js?v=v8.2"></script>
+<script src="gpt-dragon-behavior.js?v=v8.2"></script>
+<script src="gpt-dragon-rig.js?v=v8.2"></script>
 </head>
 <body>
 <script>
@@ -41,10 +45,14 @@
     kurisu: {
       folded: 'model/Kurisu/Folded/KurisuFolded.model3.json',
       relaxed: 'model/Kurisu/Kurisu.model3.json'
+    },
+    gpt: {
+      mesh: 'model/GptDragon/GptDragon.rig.json?v=v8'
     }
   };
   const motionFor = (stance, persona) => ({ persona, arms: stance === 'relaxed', folded: stance === 'folded', rich: true });
-  let requestedPersona = new URLSearchParams(location.search).get('persona') === 'kurisu' ? 'kurisu' : 'claude';
+  const rawQueryPersona = new URLSearchParams(location.search).get('persona');
+  let requestedPersona = ['claude', 'kurisu', 'gpt'].includes(rawQueryPersona) ? rawQueryPersona : 'claude';
 
   function postParent(payload) {
     try {
@@ -57,15 +65,16 @@
   let state = {
     mode: 'gentle',
     mood: 'ready',
-    emotion: 'smile',
+    emotion: requestedPersona === 'gpt' ? 'daily' : 'smile',
     speaking: false,
     reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     motionSpeed: 1.0
   };
 
   let config = {
-    EchoClaude: true,
-    Original: true,
+    EchoClaude: requestedPersona !== 'gpt',
+    Original: requestedPersona !== 'gpt',
+    Renderer: requestedPersona === 'gpt' ? 'mesh' : 'cubism',
     Full: false,
     Medium: true,
     Persona: requestedPersona,
@@ -76,6 +85,9 @@
   let controller = null;
   let app = null;
   let model = null;
+  let gptRig = null;
+  let overview = new URLSearchParams(location.search).get("home") === "1";
+  let active = true;
   let frameTime = 0;
   let fade = null;
   let glints = null;
@@ -84,31 +96,39 @@
   const particles = [];
   const clock = () => frameTime;
 
-  // Reserve space for the fingertip arc on narrow stages. The existing
-  // damped camera handles entry, interruptions and the return to rest.
   const wideGestures = new Set(['wave','waveBoth','offerL','offerR','welcome','cheer']);
-  function kurisuMedium() {
-    if (!app || !controller || !wideGestures.has(controller.action)) return 1.67;
-    const ratio = app.screen.width / Math.max(1, app.screen.height);
-    return Math.min(1.67, Math.max(.94, 1.51 * ratio));
-  }
-
   function framing() {
-    if (config.Full) return .94;
-    if (!config.Medium) return 2.74;
-    return config.Persona === 'kurisu' ? kurisuMedium() : 1.78;
+    const aspect = app ? app.screen.width / Math.max(1, app.screen.height) : 1;
+    const dragon = config.Persona === 'gpt';
+    const lab = config.Persona === 'kurisu';
+    // Leave the face large enough for a real interaction on the cover. Keep the
+    // visitor's explicit close/medium/full setting when they return to the studio.
+    if (!overview && config.Full) return dragon ? Math.min(.965, aspect * 1.51) : .94;
+    let scale = overview ? (dragon ? 1.53 : lab ? 1.62 : 1.59)
+      : config.Medium ? (dragon ? 1.68 : lab ? 1.67 : 1.78) : (dragon ? 2.52 : 2.74);
+    if (dragon) {
+      const action = gptRig?.action;
+      if (action === 'touchTail') scale = Math.min(scale, 1.044, aspect * 1.46);
+      else if (action === 'idleWing') scale = Math.min(scale, 1.25, aspect * 1.38);
+      else if (action === 'wave' || action === 'swatCloud') scale = Math.min(scale, 1.73, aspect * 1.72);
+      else if (action === 'hugCloud') scale = Math.min(scale, 1.93);
+    } else if (wideGestures.has(controller?.action)) {
+      scale = Math.min(scale, Math.max(.94, (lab ? 1.51 : 1.67) * aspect));
+    }
+    return scale;
   }
 
   function spawnSparkles(name, head) {
     if (state.reducedMotion || !glints || !app) return;
-    const pet = name === 'pet';
+    const pet = name === 'pet' || name === 'patHead';
     const subtle = name === 'transition';
-    const aff = controller ? (controller.affection || 0) : 0;
+    const aff = controller ? (controller.affection || 0) : 1;
     const count = subtle ? 5 : pet ? 10 + 4 * aff : 7;
     const seed = frameTime * 0.013 + particles.length;
     const unit = app.screen.height * zoom;
     const radius = Math.min(0.4 * app.screen.width, unit * (head ? 0.101 : subtle ? 0.14 : 0.16));
     const cy = app.screen.height * 0.036 + unit * (head ? 0.081 : subtle ? 0.25 : 0.23);
+    const ice = !!gptRig;
     for (let i = 0; i < count; ++i) {
       const a = seed + i * 2.4;
       const r = radius * (0.76 + 0.24 * Math.sin(i * 7.8));
@@ -119,7 +139,8 @@
         age: 0,
         life: (subtle ? 0.72 : 1.08) + 0.14 * Math.sin(a),
         phase: a,
-        star: !subtle && i % 3 === 0
+        star: !subtle && i % 3 === 0,
+        ice
       });
     }
     if (particles.length > 80) particles.splice(0, particles.length - 80);
@@ -143,11 +164,14 @@
       const y = p.y - app.screen.height * u * 0.103;
       const a = Math.sin(Math.PI * Math.sqrt(u));
       const s = p.size * (0.7 + 0.3 * a);
-      glints.beginFill(0xffaf47, 0.13 * a).drawCircle(x, y, s * 1.8).endFill();
-      glints.beginFill(0xffce71, 0.34 * a).drawCircle(x, y, s).endFill();
+      const cOuter = p.ice ? 0xa3deff : 0xffaf47;
+      const cInner = p.ice ? 0xcbbeff : 0xffce71;
+      const cStar = p.ice ? 0xf6f8ff : 0xfff6cc;
+      glints.beginFill(cOuter, 0.13 * a).drawCircle(x, y, s * 1.8).endFill();
+      glints.beginFill(cInner, 0.34 * a).drawCircle(x, y, s).endFill();
       if (p.star) {
         const d = s * 0.27;
-        glints.beginFill(0xfff6cc, 0.98 * a).drawPolygon([
+        glints.beginFill(cStar, 0.98 * a).drawPolygon([
           x, y - 2 * s, x + d, y - d, x + 1.5 * s, y,
           x + d, y + d, x, y + 2 * s, x - d, y + d, x - 1.5 * s, y, x - d, y - d
         ]).endFill();
@@ -156,11 +180,28 @@
   }
 
   function play(name, tap, manual = tap) {
+    if (gptRig && name) {
+      gptRig.play(name, { manual });
+      if (tap || ['patHead', 'praise', 'proud', 'gentle', 'happyCloud'].includes(name)) {
+        spawnSparkles(name, true);
+      }
+      return;
+    }
     if (!controller || !name) return;
     controller.play(name, manual);
     if (tap || ['pet', 'happy', 'shy', 'welcome', 'wave', 'waveBoth', 'heart', 'pray', 'cheer', 'giggle', 'joy'].includes(name)) {
       spawnSparkles(name, name === 'pet' || name === 'wink' || name === 'tilt' || name === 'giggle' || name === 'peek');
     }
+  }
+
+  function fitGptRig(rig) {
+    if (!app || !rig) return;
+    const w = app.screen.width;
+    const h = app.screen.height;
+    const scale = (h / rig.baseHeight) * zoom;
+    rig.container.scale.set(scale);
+    const topPad = zoom < .9 ? h * (.5 - zoom / 2) : h * .012;
+    rig.container.position.set(w * 0.5 - (rig.baseWidth * scale) * 0.5, topPad);
   }
 
   function fit(target) {
@@ -174,12 +215,13 @@
   }
 
   function fitModel() {
+    if (gptRig) fitGptRig(gptRig);
     fit(model);
     if (fade) fit(fade.outgoing);
   }
 
   function advanceCamera(dt) {
-    if (!controller) return;
+    if (!controller && !gptRig) return;
     const target = framing();
     if (target === zoom && !zoomVelocity) return;
     const step = Math.min(dt, 0.05);
@@ -195,8 +237,12 @@
     fitModel();
   }
 
-  function setPointer(x, y) {
-    if (!model || state.reducedMotion || state.mode === 'silent' || state.mood === 'focus') return;
+  function setPointer(x, y, snx, sny) {
+    if ((!model && !gptRig) || state.reducedMotion || state.mode === 'silent' || state.mood === 'focus') return;
+    if (gptRig) {
+      gptRig.setPointer(x, y, snx, sny);
+      return;
+    }
     if (controller) controller.setPointer(x, y);
     if (fade && fade.controller) fade.controller.setPointer(x, y);
   }
@@ -209,9 +255,11 @@
 
   function finishFade() {
     if (!fade) return;
-    model.alpha = 1;
-    model.filters = null;
-    model.filterArea = null;
+    if (model) {
+      model.alpha = 1;
+      model.filters = null;
+      model.filterArea = null;
+    }
     fade.filter.destroy();
     if (fade.outFilter) {
       fade.outgoing.filters = null;
@@ -224,6 +272,7 @@
 
   let lastAction, sampleGesture;
   function stepRig(target, ms) {
+    if (!target || !target.internalModel) return;
     target.update(ms);
     target.internalModel.waveSeam?.(false);
     target.internalModel.update(target.deltaTime, target.elapsedTime);
@@ -232,7 +281,7 @@
     if (target === model && controller && controller.action !== lastAction) {
       lastAction = controller.action;
       sampleGesture(config.Persona, lastAction);
-      postParent({ type: 'action', action: lastAction, label: controller.actionLabel, stance: currentStance });
+      postParent({ type: 'action', persona: config.Persona, action: lastAction, label: controller.actionLabel, stance: currentStance });
     }
   }
 
@@ -248,18 +297,27 @@
     const ids = typeof core.getDrawableIds === 'function' ? core.getDrawableIds() : (d.ids || []);
     const indices = [];
     for (let i = 0; i < d.count; ++i) {
-      if ((ids[i] && ARM_DRAWABLE_IDS.has(ids[i])) || [300, 305, 310].includes(d.drawOrders[i])) {
-        indices.push(i);
-      }
+      if ((ids[i] && ARM_DRAWABLE_IDS.has(ids[i])) || [300, 305, 310].includes(d.drawOrders[i])) indices.push(i);
     }
     return indices;
   }
 
   function advance(ms) {
-    if (!model || state.reducedMotion) return;
+    if ((!model && !gptRig) || state.reducedMotion) return;
+    ms = Math.min(50, ms);
     frameTime += ms;
     advanceCamera(ms / 1000);
     drawSparkles(ms / 1000);
+
+    if (gptRig) {
+      gptRig.step(ms / 1000, state, app.screen.width, app.screen.height);
+      if (gptRig.action !== lastAction) {
+        lastAction = gptRig.action;
+        postParent({ type: 'action', persona: config.Persona, action: lastAction, label: gptRig.actionLabel, stance: currentStance });
+      }
+      return;
+    }
+
     if (fade) {
       const dur = fade.duration || 280;
       const u = Math.min(1, (frameTime - fade.start) / dur);
@@ -285,6 +343,18 @@
   function applyState(next) {
     const prevEmotion = state.emotion;
     state = Object.assign({}, state, next || {});
+    if (gptRig) {
+      if (state.reducedMotion) {
+        drawSparkles(0);
+        zoom = framing();
+        zoomVelocity = 0;
+        fitModel();
+        gptRig.step(0.016, state, app.screen.width, app.screen.height);
+      } else if (state.emotion !== prevEmotion && ['proud', 'shy', 'gentle'].includes(state.emotion)) {
+        spawnSparkles(state.emotion, true);
+      }
+      return;
+    }
     if (!model) return;
     if (state.reducedMotion) {
       controller?.cancelSwap?.();
@@ -303,8 +373,13 @@
   let playAfterTimer = 0;
   const waitMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+  const preloaded = new Set();
   function preloadStance(stance) {
+    if (overview || !active || config.Persona === 'gpt' || currentStance === stance ||
+        navigator.connection?.saveData || navigator.connection?.effectiveType?.includes('2g')) return;
     const url = MODELS[config.Persona][stance];
+    if (preloaded.has(url)) return;
+    preloaded.add(url);
     const base = url.slice(0, url.lastIndexOf('/') + 1);
     const name = config.Persona === 'kurisu' ? 'Kurisu' : 'Claude';
     for (const file of [url, ...['.moc3', '.2048/texture_00.png', '.physics3.json', '.cdi3.json'].map(ext => base + name + ext)]) {
@@ -313,21 +388,75 @@
   }
 
   async function switchStance(stanceKey, playAfter, persona = requestedPersona, manual = false) {
-    if (!app || !['claude', 'kurisu'].includes(persona) || !['folded', 'relaxed'].includes(stanceKey)) return;
+    if (!app || !['claude', 'kurisu', 'gpt'].includes(persona)) return;
+    if (persona !== 'gpt' && !['folded', 'relaxed'].includes(stanceKey)) return;
+    if (stanceKey !== 'relaxed') stanceKey = 'folded';
+    const changing = config.Persona !== persona;
     requestedPersona = persona;
     const request = ++loadId;
     controller?.cancelSwap?.();
     clearTimeout(playAfterTimer);
+    finishFade();
+
+    // Loading overlaps the exit gesture. The host holds the curtain until the
+    // requested model is installed. A superseded request may only free its own rig.
+    const farewell = changing && gptRig && persona === 'claude' && !state.reducedMotion;
+    if (farewell) gptRig.leaveToClaude(true);
+    else if (gptRig && gptRig.behavior.snapshot().leaveToClaudeActive) gptRig.behavior.cancelInteractions();
+    const covered = changing && !state.reducedMotion ? waitMs(farewell ? 580 : 145) : Promise.resolve();
+    const resetPersona = () => {
+      state = { ...state, emotion: persona === 'gpt' ? 'daily' : 'smile', emotionPinned: false,
+        chatTurn: null, speaking: false, thinking: false, mouthTrack: null, speechPending: false };
+      particles.length = 0;
+      glints?.clear();
+    };
+    if (persona === 'gpt') {
+      if (config.Persona === 'gpt' && gptRig) {
+        currentStance = stanceKey;
+        gptRig.setStance(stanceKey);
+        if (playAfter) play(playAfter, true, manual);
+        postParent({ type: 'stance', persona: 'gpt', stance: currentStance });
+        return;
+      }
+      try {
+        const newRig = await window.EchoGptRig.create({ manifestUrl: MODELS.gpt.mesh });
+        await covered;
+        if (request !== loadId) {
+          newRig.dispose();
+          return;
+        }
+        if (model) { dispose(model); model = null; controller = null; }
+        if (gptRig) { gptRig.dispose(); gptRig = null; }
+        resetPersona();
+        currentStance = stanceKey;
+        gptRig = newRig;
+        gptRig.setStance(stanceKey);
+        config.Persona = 'gpt';
+        config.Renderer = 'mesh';
+        config.EchoClaude = false;
+        config.Original = false;
+        lastAction = undefined;
+        zoom = framing();
+        zoomVelocity = 0;
+        app.stage.addChildAt(gptRig.container, 0);
+        fitModel();
+        gptRig.step(0.016, Object.assign({}, state, { stance: currentStance }), app.screen.width, app.screen.height);
+        if (playAfter) play(playAfter, true, manual);
+        postParent({ type: 'persona', persona: 'gpt', stance: currentStance });
+      } catch (err) {
+        if (request === loadId) postParent({ type: 'error', persona, message: err && err.message ? err.message : String(err) });
+      }
+      return;
+    }
+
     const samePersona = config.Persona === persona;
     if (samePersona && stanceKey === currentStance && model) {
       if (playAfter) play(playAfter, true, manual);
       postParent({ type: 'stance', persona, stance: currentStance, label: controller.actionLabel });
       return;
     }
-    finishFade();
     const toRelaxed = stanceKey === 'relaxed';
     const stanceSwap = samePersona && model && !state.reducedMotion;
-
     const single = stanceSwap && persona === 'kurisu';
     if (stanceSwap && !single && controller && typeof controller.beginTransition === 'function') {
       controller.beginTransition(toRelaxed ? 'unfold-out' : 'fold-out', { duration: 0.30 });
@@ -341,7 +470,7 @@
       });
       const [loaded] = await Promise.all([
         loadTask,
-        stanceSwap && !single ? waitMs(190) : Promise.resolve()
+        stanceSwap && !single ? waitMs(190) : covered
       ]);
       incoming = loaded;
       if (request !== loadId) {
@@ -349,8 +478,6 @@
         return;
       }
       const nextMotion = motionFor(stanceKey, persona);
-      // Both Kurisu bundles contain a full face and torso. Load offstage,
-      // finish the arm movement, then replace the entire model in one frame.
       if (single) {
         await controller.prepareSwap(toRelaxed);
         if (request !== loadId) {
@@ -362,9 +489,8 @@
       const previous = controller;
       const snap = stanceSwap && previous && previous.snapshot ? previous.snapshot() : null;
       const incomingController = window.EchoOriginal.bind(incoming, nextMotion, () => state, clock);
-      const crossfade = !single && !!(outgoing && !state.reducedMotion);
+      const crossfade = stanceSwap && !single;
 
-      // Match the pose and carry the hair physics across the cut.
       if (stanceSwap && !state.reducedMotion) {
         if (incomingController.hydrate && snap) incomingController.hydrate(snap);
         if (typeof incomingController.beginTransition === 'function') {
@@ -387,44 +513,33 @@
         }
       }
       if (crossfade) {
-        // Cubism renders its own meshes. Fade the composited silhouettes once.
         const filter = new window.PIXI.filters.AlphaFilter(0);
         filter.resolution = app.renderer.resolution;
         incoming.filters = [filter];
         incoming.filterArea = app.screen;
-        incoming.alpha = samePersona ? 0 : 1;
-        let outFilter = null;
-        if (!samePersona) {
-          outFilter = new window.PIXI.filters.AlphaFilter(1);
-          outFilter.resolution = app.renderer.resolution;
-          outgoing.filters = [outFilter];
-          outgoing.filterArea = app.screen;
-        }
-        fade = {
-          outgoing,
-          controller: previous,
-          start: frameTime,
-          duration: samePersona ? 280 : 240,
-          filter,
-          outFilter,
-          armIndices: samePersona ? findArmDrawableIndices(outgoing) : []
-        };
+        incoming.alpha = 0;
+        fade = { outgoing, controller: previous, start: frameTime, duration: 280, filter,
+          armIndices: findArmDrawableIndices(outgoing) };
         if (stanceSwap) spawnSparkles('transition', false);
       } else if (outgoing) {
         dispose(outgoing);
       }
 
+      if (gptRig) { gptRig.dispose(); gptRig = null; }
+      if (changing) resetPersona();
       currentStance = stanceKey;
       config.Persona = persona;
+      config.Renderer = 'cubism';
+      config.EchoClaude = config.Original = true;
       config.Motion = nextMotion;
       model = incoming;
       controller = incomingController;
+      if (changing) { zoom = framing(); zoomVelocity = 0; }
       lastAction = undefined;
       app.stage.addChildAt(model, crossfade ? 1 : 0);
       fitModel();
       applyState(state);
 
-      // Stage 3: If an arm gesture triggered the switch, blend it right out of the unfold arc
       if (playAfter) {
         if (crossfade || single) {
           playAfterTimer = setTimeout(() => {
@@ -435,24 +550,23 @@
         }
       }
       postParent({ type: samePersona ? 'stance' : 'persona', persona, stance: currentStance });
+      if (changing) setTimeout(() => preloadStance('relaxed'), 1350);
     } catch (err) {
       if (incoming && incoming !== model) dispose(incoming);
       if (request !== loadId) return;
-      postParent({ type: 'error', message: err && err.message ? err.message : String(err) });
+      if (gptRig) gptRig.behavior.cancelInteractions();
+      postParent({ type: 'error', persona, recoverable: samePersona, message: err && err.message ? err.message : String(err) });
     }
   }
+
+  let headPatPointerId = null;
 
   async function boot() {
     try {
       if (window.location.protocol === 'file:') {
         throw new Error('Live2D requires HTTP/HTTPS origin');
       }
-      if (!window.PIXI || !window.PIXI.live2d || !window.PIXI.live2d.Live2DModel || !window.EchoOriginal) {
-        throw new Error('Live2D runtime scripts not available');
-      }
-      if (typeof window.PIXI.live2d.Live2DModel.registerTicker === 'function' && window.PIXI.Ticker) {
-        window.PIXI.live2d.Live2DModel.registerTicker(window.PIXI.Ticker);
-      }
+      if (!window.PIXI) throw new Error('PIXI runtime script not available');
 
       app = new window.PIXI.Application({
         resizeTo: window,
@@ -460,40 +574,94 @@
         transparent: true,
         antialias: true,
         autoDensity: true,
-        resolution: Math.min(window.devicePixelRatio || 1, 2)
+        resolution: Math.min(Math.max(window.devicePixelRatio || 1, 1.65), 2,
+          Math.max(1, Math.sqrt(2000000 / Math.max(1, innerWidth * innerHeight))))
       });
-      sampleGesture = window.EchoOriginal.gestureSampling(app.renderer);
+      sampleGesture = window.EchoOriginal ? window.EchoOriginal.gestureSampling(app.renderer) : () => {};
       document.body.appendChild(app.view);
 
-      model = await window.PIXI.live2d.Live2DModel.from(MODELS[config.Persona].folded, {
-        autoInteract: false,
-        autoUpdate: false
-      });
-      controller = window.EchoOriginal.bind(model, config.Motion, () => state, clock);
-      zoom = framing();
-      zoomVelocity = 0;
-      app.stage.addChildAt(model, 0);
-      fitModel();
+      if (window.PIXI.live2d?.Live2DModel?.registerTicker) window.PIXI.live2d.Live2DModel.registerTicker(window.PIXI.Ticker);
+      if (config.Persona === 'gpt') {
+        if (!window.EchoGptRig) throw new Error('GPT Dragon mesh runtime not available');
+        gptRig = await window.EchoGptRig.create({ manifestUrl: MODELS.gpt.mesh });
+        gptRig.setStance(currentStance);
+        zoom = framing();
+        zoomVelocity = 0;
+        app.stage.addChildAt(gptRig.container, 0);
+        fitModel();
+        gptRig.step(0.016, Object.assign({}, state, { stance: currentStance }), app.screen.width, app.screen.height);
+      } else {
+        if (!window.PIXI.live2d || !window.PIXI.live2d.Live2DModel || !window.EchoOriginal) {
+          throw new Error('Live2D Cubism runtime scripts not available');
+        }
+        model = await window.PIXI.live2d.Live2DModel.from(MODELS[config.Persona].folded, {
+          autoInteract: false,
+          autoUpdate: false
+        });
+        controller = window.EchoOriginal.bind(model, config.Motion, () => state, clock);
+        zoom = framing();
+        zoomVelocity = 0;
+        app.stage.addChildAt(model, 0);
+        fitModel();
+      }
 
       glints = new window.PIXI.Graphics();
       app.stage.addChild(glints);
 
       app.renderer.on('resize', fitModel);
       app.ticker.add(() => advance(app.ticker.deltaMS));
-      if (state.reducedMotion) stepRig(model, 16);
+      if (state.reducedMotion && model) stepRig(model, 16);
 
+      const point = (snx, sny) => {
+        const eyeLine = gptRig ? (.012 + .162 * zoom) : (.036 + .092 * zoom);
+        setPointer((snx - .5) * 2, (sny - eyeLine) * 2, snx, sny);
+      };
       window.addEventListener('pointermove', (e) => {
-        const eyeLine = 0.036 + 0.092 * zoom;
-        setPointer((e.clientX / Math.max(1, innerWidth) - 0.5) * 2, (e.clientY / Math.max(1, innerHeight) - eyeLine) * 2);
+        const snx = e.clientX / Math.max(1, innerWidth);
+        const sny = e.clientY / Math.max(1, innerHeight);
+        if (gptRig && e.pointerId === headPatPointerId) gptRig.moveHeadPat(snx);
+        if (e.pointerType !== 'touch' || e.pointerId === headPatPointerId) point(snx, sny);
       });
 
       let headTapIdx = 0;
       let bodyTapIdx = 0;
       let lastTap = -Infinity;
-      app.view.addEventListener('pointerdown', (e) => {
+      function handleTap(e, hit) {
+        if (gptRig) {
+          if (!hit || !hit.area) return;
+          if (hit.area === 'cloud') {
+            gptRig.triggerCloudDodge(hit.stageNx, hit.stageNy);
+            postParent({ type: 'tap', persona: 'gpt', area: 'cloud', action: 'dodge' });
+            return;
+          }
+          if (hit.area === 'hornL' || hit.area === 'hornR') {
+            gptRig.play('touchHorn', { side: hit.side, manual: true });
+            postParent({ type: 'tap', persona: 'gpt', area: hit.area, action: 'touchHorn' });
+            return;
+          }
+          if (hit.area === 'cheekL' || hit.area === 'cheekR') {
+            gptRig.play('pokeCheek', { side: hit.side, manual: true });
+            postParent({ type: 'tap', persona: 'gpt', area: hit.area, action: 'pokeCheek' });
+            return;
+          }
+          if (hit.area === 'tail') {
+            gptRig.play('touchTail', { manual: true });
+            postParent({ type: 'tap', persona: 'gpt', area: 'tail', action: 'touchTail' });
+            return;
+          }
+          gptRig.play('patHeadShort');
+          postParent({ type: 'tap', persona: 'gpt', area: 'body', action: 'patHeadShort' });
+          return;
+        }
         if (!model || !controller) return;
         const rect = app.view.getBoundingClientRect();
         const y = e.clientY - rect.top;
+        const x = Math.abs(e.clientX - rect.left - rect.width / 2);
+        const scale = zoom * rect.height;
+        if (y < rect.height * .036 || y > scale + rect.height * .036) return;
+        const headZone = y < rect.height * .036 + scale * .155;
+        const halfSpan = headZone ? .127 : (config.Persona === 'kurisu' ? .166 : .193);
+        if (x > scale * (wideGestures.has(controller.action) ? .29 : halfSpan)) return;
         const chin = 0.036 + 0.14 * zoom;
         const head = (y / Math.max(1, rect.height)) < chin;
         let action = '';
@@ -510,33 +678,82 @@
         }
         play(action, true);
         postParent({ type: 'tap', persona: config.Persona, area: head ? 'head' : 'body', action, affection: controller.affection || 0 });
+      }
+
+      // Treat a mobile scroll and pointer cancellation as gestures, never as a tap.
+      let down = null;
+      function cancelTap() {
+        if (headPatPointerId !== null) gptRig?.behavior.cancelInteractions();
+        down = null;
+        headPatPointerId = null;
+      }
+      app.view.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || !e.isPrimary || config.Persona !== requestedPersona) return;
+        const rect = app.view.getBoundingClientRect();
+        const hit = gptRig?.hitTest(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height);
+        down = { id: e.pointerId, x: e.clientX, y: e.clientY, hit, loadId };
+        if (hit?.area === 'head' && gptRig.beginHeadPat(hit.stageNx)) headPatPointerId = e.pointerId;
+        try { app.view.setPointerCapture(e.pointerId); } catch (_) {}
       });
+      window.addEventListener('pointerup', e => {
+        if (!down || down.id !== e.pointerId) return;
+        const start = down;
+        down = null;
+        if (start.loadId !== loadId) return cancelTap();
+        if (headPatPointerId !== null && gptRig) {
+          headPatPointerId = null;
+          gptRig.endHeadPat();
+          spawnSparkles('patHead', true);
+          postParent({ type: 'tap', persona: 'gpt', area: 'head', action: 'patHead' });
+        } else if (Math.hypot(e.clientX - start.x, e.clientY - start.y) <= 12) handleTap(e, start.hit);
+      });
+      window.addEventListener('pointercancel', cancelTap);
+      window.addEventListener('blur', cancelTap);
+      app.view.addEventListener('lostpointercapture', e => { if (down?.id === e.pointerId) cancelTap(); });
 
       window.addEventListener('message', (event) => {
         const msg = event.data;
         if (event.source !== window.parent || !msg || msg.source !== 'echo-host') return;
-        if (msg.type === 'setState') {
-          applyState(msg.state);
+        if (msg.type === 'setActivity') {
+          active = msg.active !== false;
+          if (active) app.start();
+          else { cancelTap(); app.stop(); }
+        } else if (msg.type === 'setState') {
+          if (!msg.persona || msg.persona === config.Persona) applyState(msg.state);
         } else if (msg.type === 'setPointer') {
-          setPointer(Number(msg.x) || 0, Number(msg.y) || 0);
+          if (active && config.Persona === requestedPersona) {
+            if (Number.isFinite(msg.snx) && Number.isFinite(msg.sny)) point(msg.snx, msg.sny);
+            else setPointer(Number(msg.x) || 0, Number(msg.y) || 0);
+          }
         } else if (msg.type === 'setFraming') {
+          const moved = overview !== !!msg.overview;
+          overview = !!msg.overview;
+          if (moved) {
+            requestAnimationFrame(() => { app.resize(); fitModel(); });
+            if (!overview) setTimeout(() => preloadStance('relaxed'), 950);
+          }
           config.Full = !!msg.full;
           config.Medium = !config.Full && !!msg.medium;
-          if (state.reducedMotion) {
+          if (moved || state.reducedMotion) {
             zoom = framing();
             zoomVelocity = 0;
             fitModel();
           }
         } else if (msg.type === 'setPersona') {
+          cancelTap();
           switchStance(msg.stance || currentStance, null, msg.persona);
         } else if (msg.type === 'setStance') {
-          switchStance(msg.stance, msg.playAfter);
+          if (msg.persona === requestedPersona) switchStance(msg.stance, msg.playAfter);
         } else if (msg.type === 'play') {
+          if (msg.persona && msg.persona !== config.Persona) return;
+          if (config.Persona === 'gpt') {
+            play(msg.action, true, !!msg.manual);
+            return;
+          }
           const armOnly = ['wave', 'waveBoth', 'heart', 'welcome', 'offerR', 'offerL'].includes(msg.action);
           if (msg.manual) {
-            // Supersede any pending stance load or delayed gesture on rapid clicks.
             const needsArms = armOnly || ['pray', 'cheer', 'giggle', 'peek', 'sigh'].includes(msg.action);
-            switchStance(needsArms ? 'relaxed' : currentStance, msg.action, requestedPersona, true);
+            switchStance(needsArms ? 'relaxed' : (msg.action === 'settle' ? 'folded' : currentStance), msg.action, requestedPersona, true);
           } else if (armOnly && (currentStance !== 'relaxed' || requestedPersona !== config.Persona)) {
             switchStance('relaxed', msg.action);
           } else if (msg.action === 'settle' && (currentStance !== 'folded' || requestedPersona !== config.Persona)) {
@@ -548,8 +765,9 @@
       });
 
       postParent({ type: 'ready', persona: config.Persona, stance: currentStance });
-      // Quietly warm browser cache for the alternate stance so switching is instant
-      setTimeout(() => preloadStance('relaxed'), 1500);
+      if (config.Persona !== 'gpt') {
+        setTimeout(() => preloadStance('relaxed'), 1500);
+      }
     } catch (err) {
       postParent({ type: 'error', message: err && err.message ? err.message : String(err) });
     }

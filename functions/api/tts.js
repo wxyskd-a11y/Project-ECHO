@@ -9,7 +9,8 @@ const LIMIT_PER_HOUR = 120;
 const HEALTH_CACHE_TTL_SEC = 20;
 const HEALTH_TIMEOUT_MS = 2500;
 const ALLOWED_EMOTIONS = new Set([
-  'smile', 'happy', 'joy', 'shy', 'sad', 'angry', 'surprised', 'focus', 'comfort', 'care', 'neutral'
+  'smile', 'happy', 'joy', 'shy', 'sad', 'angry', 'surprised', 'focus', 'comfort', 'care', 'neutral',
+  'daily', 'proud', 'smirk', 'disdain', 'speechless', 'tsundere', 'puff', 'hurt', 'sleepy', 'serious', 'gentle', 'jealous'
 ]);
 
 function jsonResponse(payload, status = 200, extraHeaders = {}) {
@@ -208,7 +209,7 @@ export async function onRequestGet(context) {
     online,
     device,
     provider: 'echo-gsv-proxy',
-    personas: ['claude', 'kurisu'],
+    personas: ['claude', 'kurisu', 'gpt'],
     limits: { perMinute: LIMIT_PER_MINUTE, perHour: LIMIT_PER_HOUR, maxChars: MAX_TEXT_CHARS }
   });
 }
@@ -245,7 +246,7 @@ export async function onRequestPost(context) {
   if (!text) {
     return jsonResponse({ error: '缺少朗读文本。' }, 400);
   }
-  const persona = body?.persona === 'kurisu' ? 'kurisu' : 'claude';
+  const persona = body?.persona === 'kurisu' ? 'kurisu' : (body?.persona === 'gpt' ? 'gpt' : 'claude');
   const rawEmo = typeof body?.emotion === 'string' ? body.emotion.trim().toLowerCase() : '';
   const emotion = ALLOWED_EMOTIONS.has(rawEmo) ? rawEmo : '';
 

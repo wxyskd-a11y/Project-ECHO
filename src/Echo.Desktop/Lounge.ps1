@@ -51,7 +51,7 @@ function Sync-Lounge {
     (Get-DeskPart TimerAction).Content=if(!$state.Deadline){'开始专注'}elseif($null -ne $ui.Paused){'恢复'}else{'暂停'}
     (Get-DeskPart Stop).Visibility=$window.FindName('ActiveActions').Visibility
     (Get-DeskPart Time).Text=$window.FindName('Status').Text
-    (Get-DeskPart Invitation).Text=if ($p.id -eq 'kurisu') {'今天想先攻克哪个课题？'} else {'今天，想从哪里聊起？'}
+    (Get-DeskPart Invitation).Text=if ($p.id -eq 'kurisu') {'今天想先攻克哪个课题？'} elseif ($p.id -eq 'gpt') {'雪、降ってるよ。今天先解决哪件事？'} else {'今天，想从哪里聊起？'}
     $hr=(Get-Date).Hour
     (Get-DeskPart Salute).Text=if($hr -lt 5){'夜深了。'}elseif($hr -lt 12){'早上好。'}elseif($hr -lt 18){'下午好。'}else{'晚上好。'}
     (Get-DeskPart Date).Text=(Get-Date).ToString('MM 月 dd 日  dddd',[Globalization.CultureInfo]::GetCultureInfo('zh-CN'))
@@ -130,7 +130,8 @@ function Add-TurnView($Turn) {
     if ($Turn.Mine) {
         $line.Text=$Turn.Text
         $bubble=[Windows.Controls.Border]::new()
-        $bubble.Background=[Windows.Media.BrushConverter]::new().ConvertFromString('#382C22')
+        $bubbleHex=if ((Get-Variable -Name theme -ErrorAction SilentlyContinue) -and $theme.Effective) { $theme.Effective.Palette.UserBubble } else { '#382C22' }
+        $bubble.Background=[Windows.Media.BrushConverter]::new().ConvertFromString($bubbleHex)
         $bubble.HorizontalAlignment='Right'
         $bubble.CornerRadius=[Windows.CornerRadius]::new(13,13,2,13)
         $bubble.Padding=[Windows.Thickness]::new(16,10,16,10)
@@ -202,7 +203,8 @@ function Add-TurnView($Turn) {
         $zh=[Windows.Controls.TextBlock]::new()
         $zh.Text=$sub.Zh
         $zh.TextWrapping='Wrap'
-        $zh.Foreground=[Windows.Media.BrushConverter]::new().ConvertFromString('#BFA992')
+        $zhHex=if ((Get-Variable -Name theme -ErrorAction SilentlyContinue) -and $theme.Effective) { $theme.Effective.Palette.ZhColor } else { '#BFA992' }
+        $zh.Foreground=[Windows.Media.BrushConverter]::new().ConvertFromString($zhHex)
         $zh.FontFamily=$lounge.FontFamily
         $zh.FontSize=13
         $zh.LineHeight=20

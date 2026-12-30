@@ -19,3 +19,7 @@ __pycache__/
 !site/assets/kurisu.png
 !site/live2d/model/Kurisu/Kurisu.2048/texture_00.png
 !site/live2d/model/Kurisu/Folded/Kurisu.2048/texture_00.png
+!assets/gpt.png
+!site/assets/gpt.png
+!site/live2d/model/GptDragon/atlas/*.png
+site/assets/wallpapers/gpt-snowbound.*

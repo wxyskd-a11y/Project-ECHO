@@ -108,6 +108,8 @@ namespace Echo {
 
         bool _leftDown;
         bool _dragging;
+        bool _holdingStage;
+        long _downTickMs;
         WinPoint _downScreen;
         WinPoint _downClient;
         WinRect _downWinRect;
@@ -281,6 +283,8 @@ namespace Echo {
                 case WM_LBUTTONDOWN: {
                     _leftDown = true;
                     _dragging = false;
+                    _holdingStage = false;
+                    _downTickMs = Environment.TickCount;
                     GetCursorPos(out _downScreen);
                     _downClient = new WinPoint { X = LowWord(lParam), Y = HighWord(lParam) };
                     GetWindowRect(hwnd, out _downWinRect);
@@ -294,7 +298,14 @@ namespace Echo {
                         GetCursorPos(out cur);
                         int dx = cur.X - _downScreen.X;
                         int dy = cur.Y - _downScreen.Y;
-                        if (!_dragging && (Math.Abs(dx) > 5 || Math.Abs(dy) > 5)) {
+                        int heldMs = unchecked(Environment.TickCount - (int)_downTickMs);
+                        // Hold >=300ms inside upper head area engages sustained head-patting without moving window!
+                        bool inHeadZone = _downClient.Y < (int)(HeightPx * 0.36);
+                        if (!_dragging && !_holdingStage && inHeadZone && heldMs >= 300 && Math.Abs(dx) <= 14 && Math.Abs(dy) <= 14 && _controller != null) {
+                            _holdingStage = true;
+                            try { _controller.SendMouseInput(CoreWebView2MouseEventKind.LeftButtonDown, CoreWebView2MouseEventVirtualKeys.LeftButton, 0, new Point(_downClient.X, _downClient.Y)); } catch {}
+                        }
+                        if (!_dragging && !_holdingStage && (Math.Abs(dx) > 6 || Math.Abs(dy) > 6)) {
                             _dragging = true;
                         }
                         if (_dragging) {
@@ -314,13 +325,17 @@ namespace Echo {
                     int cx = LowWord(lParam), cy = HighWord(lParam);
                     bool wasDown = _leftDown;
                     bool wasDragging = _dragging;
+                    bool wasHolding = _holdingStage;
                     _leftDown = false;
                     _dragging = false;
+                    _holdingStage = false;
                     ReleaseCapture();
                     if (wasDragging) {
                         UiEvents.Enqueue("drag_end|" + LeftPx + "|" + TopPx);
+                    } else if (wasHolding && _controller != null) {
+                        try { _controller.SendMouseInput(CoreWebView2MouseEventKind.LeftButtonUp, CoreWebView2MouseEventVirtualKeys.None, 0, new Point(cx, cy)); } catch {}
                     } else if (wasDown && _controller != null) {
-                        // Forward quick tap into Live2D stage (head pet / body gesture + tap event).
+                        // Forward quick tap into Live2D stage (head pet / horn / cheek / tail / cloud).
                         var pt = new Point(cx, cy);
                         try {
                             _controller.SendMouseInput(CoreWebView2MouseEventKind.LeftButtonDown, CoreWebView2MouseEventVirtualKeys.LeftButton, 0, pt);
@@ -355,8 +370,12 @@ namespace Echo {
                 }
                 case WM_CAPTURECHANGED: {
                     if (_dragging) UiEvents.Enqueue("drag_end|" + LeftPx + "|" + TopPx);
+                    if (_holdingStage && _controller != null) {
+                        try { _controller.SendMouseInput(CoreWebView2MouseEventKind.LeftButtonUp, CoreWebView2MouseEventVirtualKeys.None, 0, new Point(_downClient.X, _downClient.Y)); } catch {}
+                    }
                     _leftDown = false;
                     _dragging = false;
+                    _holdingStage = false;
                     return IntPtr.Zero;
                 }
             }

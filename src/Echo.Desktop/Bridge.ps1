@@ -359,14 +359,16 @@ function Handle-IncomingEchoQQEvent($Event) {
 
         if ($replyObj.NeedsModel -and $api.Profile.Enabled) {
             try {
-                $ctxKey=if ($umo) {$umo} else {"$chatType`:$targetId"}
+                $pId=$state.Persona.id
+                $baseKey=if ($umo) {$umo} else {"$chatType`:$targetId"}
+                $ctxKey="${pId}|${baseKey}"
                 if (!$bridge.Contexts.ContainsKey($ctxKey)) { $bridge.Contexts[$ctxKey]=[Collections.ArrayList]::new() }
                 $memCtx=if (Get-Command Get-ActiveMemoryContext -ErrorAction SilentlyContinue) { Get-ActiveMemoryContext } else { '' }
                 $msgs=New-EchoMessages $state.Persona $text $bridge.Contexts[$ctxKey] $api.Profile.SystemPrompt $memCtx
                 $key=Get-EchoMemoryKey $api.Profile.Endpoint
                 $job=Start-EchoRequest -Client $api.Client -Profile $api.Profile -Key $key -Messages $msgs -TimeoutMs $api.Timeout -NoStream
                 [void]$bridge.PendingReplies.Add([pscustomobject]@{
-                    Job=$job; Umo=$umo; ChatType=$chatType; TargetId=$targetId; CtxKey=$ctxKey; UserText=$text
+                    Job=$job; Umo=$umo; ChatType=$chatType; TargetId=$targetId; CtxKey=$ctxKey; PersonaId=$pId; UserText=$text
                 })
             } catch {
                 [void](Send-EchoQQMessage $chatType $targetId '模型暂时不可用，请检查 Echo 的模型设置。' $umo)
@@ -396,9 +398,12 @@ function Step-EchoBridgeTick {
             $sr=Send-EchoQQMessage $p.ChatType $p.TargetId $outText $p.Umo
             if ($sr.OK -and $bridge.Config.SyncQQToTranscript) {
                 Add-ConversationTurn $outText $false 'ECHO -> QQ'
-                $state.Text=$outText
-                $window.FindName('Reply').Text=$outText
-                Set-EchoLive2DEmotion $outText
+                $replyOwner=if ($p.PSObject.Properties['PersonaId']) { [string]$p.PersonaId } else { $state.Persona.id }
+                if ($replyOwner -eq $state.Persona.id) {
+                    $state.Text=$outText
+                    Set-EchoStationReply $outText
+                    Set-EchoLive2DEmotion $outText
+                }
             }
         }
     }
@@ -471,10 +476,11 @@ function Step-EchoBridgeTick {
     if ($bridge.PullMemJob) {
         $pullRes=Read-EchoBridgeCall $bridge.PullMemJob
         if ($pullRes -and $pullRes.Done) {
+            $pullOwner=if ($bridge.ContainsKey('PullMemPersonaId') -and $bridge.PullMemPersonaId) { $bridge.PullMemPersonaId } else { $state.Persona.id }
             $bridge.PullMemJob=$null
             if ($pullRes.OK -and $pullRes.Data -and $pullRes.Data.PSObject.Properties['items']) {
                 if ($pullRes.Data.PSObject.Properties['counts']) { $bridge.MemoryCounts=$pullRes.Data.counts }
-                $merged=Merge-EchoAstrBotMemories -Store $memory.Store -PersonaId $state.Persona.id -RemoteItems @($pullRes.Data.items)
+                $merged=Merge-EchoAstrBotMemories -Store $memory.Store -PersonaId $pullOwner -RemoteItems @($pullRes.Data.items)
                 if ($merged.Added -gt 0 -or $merged.Updated -gt 0) {
                     Save-EchoMemory
                     Render-EchoMemoryShelf
@@ -488,6 +494,7 @@ function Step-EchoBridgeTick {
         try {
             $tok=Get-EchoBridgeActiveToken
             $q="?include_companion=$(if($bridge.Config.SyncCompanion){'1'}else{'0'})&include_notebook=$(if($bridge.Config.SyncNotebook){'1'}else{'0'})"
+            $bridge.PullMemPersonaId=$state.Persona.id
             $bridge.PullMemJob=Start-EchoBridgeCall -Client $bridge.Client -BaseUrl $bridge.Config.BaseUrl -Path "/v1/memories$q" -Method 'GET' -Token $tok -TimeoutMs 5000 -Tag 'pull_mem'
         } catch {}
     }

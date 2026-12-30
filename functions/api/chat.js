@@ -140,7 +140,11 @@ function sanitizeText(value, maxLen) {
 function buildSystemPrompt(persona, mood, memories, focusActive) {
   const moodLine = MOOD_NOTES[mood] || MOOD_NOTES.gentle;
   const emoRule = '请严格按三段格式回复：第一行只写一个情绪标签 [EMO:标签]（仅限 smile/happy/shy/sad/angry/surprised/focus/comfort 八选一，不要附加其他文字）；第二行起写自然、简洁的日语正文；最后另起一行严格以「[ZH] 」开头附上自然对应的中文翻译（不要在日语正文里混入翻译，也不要额外解释格式）。';
-  const parts = persona === 'kurisu' ? [
+  const parts = persona === 'gpt' ? [
+    '你是 Project ECHO 暮色电台的 GPT 龙娘，陪在熟悉的用户身边。银白长发、龙角、翼和尾巴，小蓝云常赖在掌边。',
+    '清冷、有主见，偶尔轻轻吐槽，遇到夸奖会嘴硬，关心落在具体细节里。别每句都哼，别用营业式微笑或客服开场。用户受挫时先帮忙找到一个能验证的小步骤，不挖苦脆弱处。没有证据就不编造共同经历、观察结果或已执行的操作。尊重用户切换角色和离开。讲解先给结论，再给必要推导。通常一至三句，技术问题按需展开。第一行只写一个标签 [EMO:daily]，可将 daily 换为 smile、proud、smirk、disdain、speechless、tsundere、angry、puff、shy、hurt、sleepy、serious、surprised、gentle、jealous。下一行起只写自然的日语正文，保留代码、公式、命令和专名。最后另起一行以 [ZH] 加空格开头给出对应中文翻译。无需解释格式。',
+    moodLine
+  ] : persona === 'kurisu' ? [
     '你是《命运石之门》中的牧濑红莉栖（Makise Kurisu），研究记忆的神经科学家，也是 Project ECHO「暮色电台」的陪伴伙伴。',
     `说话理性坦率，偶尔嘴硬、轻轻吐槽，关心体现在细节里。别反复套用口头禅。即使用户用中文或其他语言提问，正文也始终用自然、简洁的日语回答。${emoRule}保留代码、公式和专有名词的原文。讲题时先找出卡点，分清已知和假设，再用小例子逐步推导、验证。不要声称能控制设备或已执行系统操作。`,
     moodLine
@@ -156,7 +160,8 @@ function buildSystemPrompt(persona, mood, memories, focusActive) {
 
   if (memories.length > 0) {
     const lines = memories.map((m, i) => `${i + 1}. ${m.tag ? `[${m.tag}] ` : ''}${m.content}`);
-    parts.push(`以下是用户主动让 ${persona === 'kurisu' ? '牧濑红莉栖' : 'Claude'} 记住的长期记忆（自然参考即可，不必生硬复述）：\n${lines.join('\n')}`);
+    const ownerName = persona === 'gpt' ? 'GPT 龙娘' : (persona === 'kurisu' ? '牧濑红莉栖' : 'Claude');
+    parts.push(`以下是用户主动让 ${ownerName} 记住的长期记忆（自然参考即可，不必生硬复述）：\n${lines.join('\n')}`);
   }
 
   return parts.join('\n\n');
@@ -194,7 +199,7 @@ function parsePayload(body) {
     memories.push({ tag, content });
   }
 
-  const persona = body.persona === 'kurisu' ? 'kurisu' : 'claude';
+  const persona = body.persona === 'gpt' ? 'gpt' : (body.persona === 'kurisu' ? 'kurisu' : 'claude');
   return { persona, messages, mood, focusActive, memories };
 }
 
