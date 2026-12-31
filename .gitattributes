@@ -1,0 +1,7 @@
+# Match the byte layout used by the desktop GptDragon package and checksums.json.
+site/live2d/model/GptDragon/*.json text eol=lf
+site/live2d/model/GptDragon/GptDragon.echo.json text eol=crlf
+site/live2d/model/GptDragon/parameters.json text eol=crlf
+site/live2d/model/GptDragon/expressions/*.json text eol=crlf
+
+site/live2d/model/Moonlit/**/*.json text eol=lf

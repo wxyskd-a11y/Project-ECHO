@@ -353,10 +353,7 @@
 <script src="claude-cubism.js"></script>
 <script src="claude-portrait.js"></script>
 <script src="claude-original.js?v=echo-ja-25"></script>
-<script src="gpt-dragon-speech.js?v=echo-gpt-8.2"></script>
-<script src="gpt-dragon-cloud.js?v=echo-gpt-8.2"></script>
-<script src="gpt-dragon-behavior.js?v=echo-gpt-8.2"></script>
-<script src="gpt-dragon-rig.js?v=echo-gpt-8.2"></script>
+<script src="moonlit.js?v=moon-3"></script>
 </head>
 <body>
 <div id="backdropLayer">
@@ -559,6 +556,7 @@
   const stageFx = document.getElementById('stage-transition-fx');
   const stageFxTracks = new Set();
   const stageFxReduced = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  const reduceTransition = () => state.reducedMotion || stageFxReduced.matches;
   let stageFxMain = null;
 
   (function initStageFxGeometry() {
@@ -629,7 +627,7 @@
   function playStageTransition(id, farewell = false, force = false) {
     resetStageTransition();
     if (isPet || !stageFx || !stageFx.animate || !STAGE_FX_TITLES[id]) return 0;
-    if (!force && (manual || state.reducedMotion || stageFxReduced.matches)) return 0;
+    if (reduceTransition() || (manual && !force)) return 0;
     const delay = farewell ? 395 : 0;
     const duration = STAGE_FX_DURATION;
     stageFx.dataset.target = id;
@@ -723,7 +721,11 @@
 
   if (stageFxReduced.addEventListener) {
     stageFxReduced.addEventListener('change', () => {
-      if (stageFxReduced.matches) resetStageTransition();
+      if (stageFxReduced.matches) {
+        resetStageTransition();
+        finishGptOutgoing();
+        finishFade();
+      }
     });
   }
 
@@ -922,7 +924,10 @@
     var prevMode = state.mode;
     var prevMood = state.mood;
     state = Object.assign({}, state, next || {});
-    if (state.reducedMotion) resetStageTransition();
+    if (state.reducedMotion) {
+      resetStageTransition();
+      finishGptOutgoing();
+    }
     if (backdropState.kind === 'video') {
       const vid = document.getElementById('backdropVideo');
       if (vid) {
@@ -937,7 +942,6 @@
     }
     if (gptRig) {
       if (state.reducedMotion) {
-        finishGptOutgoing();
         drawSparkles(0);
         zoom = framing();
         zoomVelocity = 0;
@@ -1137,7 +1141,7 @@
       else if (!isPet && options.wallpaperUrl) window.echoStage.setWallpaper(options.wallpaperUrl);
 
       if (isGptMesh(config)) {
-        if (!window.EchoGptRig) throw new Error('GPT Dragon mesh renderer scripts not loaded');
+        if (!window.EchoGptRig) throw new Error('Moonlit Cubism renderer scripts not loaded');
         gptRig = await window.EchoGptRig.create({ manifestUrl: modelUrl, seed: options.seed || 20261229 });
         zoom = framing();
         zoomVelocity = 0;
@@ -1386,7 +1390,7 @@
 
       // Case B: Switching OUT OF GPT Dragon Girl into Claude or Kurisu
       if (gptRig) {
-        const toClaude = pendingConfig.Persona === 'claude' && !state.reducedMotion && !manual;
+        const toClaude = pendingConfig.Persona === 'claude' && !reduceTransition() && !manual;
         const outgoingRig = gptRig;
         if (toClaude) {
           outgoingRig.leaveToClaude(true);
@@ -1413,8 +1417,8 @@
         zoomVelocity = 0;
         if (!controller) model.autoUpdate = !manual;
 
-        if (toClaude) {
-          // Bounded 760ms jealous hug-cloud departure while Claude smoothly fades in at 560-760ms!
+        if (toClaude && !reduceTransition()) {
+          // Recheck after the async model load in case motion was disabled mid-switch.
           const inFilter = new window.PIXI.filters.AlphaFilter(0);
           inFilter.resolution = app.renderer.resolution;
           model.filters = [inFilter];
@@ -1435,7 +1439,7 @@
       // Case C: Original Claude <-> Kurisu or Stance Swap (100% preserved!)
       const samePersona = !config.Persona || !pendingConfig.Persona || config.Persona === pendingConfig.Persona;
       const stanceSwap = !!(samePersona && model && isOriginal(config) && isOriginal(pendingConfig) &&
-        Boolean(config.Motion?.folded) !== Boolean(pendingConfig.Motion?.folded) && !state.reducedMotion);
+        Boolean(config.Motion?.folded) !== Boolean(pendingConfig.Motion?.folded) && !reduceTransition());
       const toRelaxed = stanceSwap && !pendingConfig.Motion?.folded;
       const single = stanceSwap && config.Persona === 'kurisu';
       if (stanceSwap && !single && !manual && typeof controller?.beginTransition === 'function') {
@@ -1459,11 +1463,11 @@
         }
       }
       const outgoing = model;
-      const crossfade = !single && (stanceSwap || !samePersona) && outgoing && isOriginal(config) && isOriginal(pendingConfig) && !state.reducedMotion;
+      const crossfade = !single && (stanceSwap || !samePersona) && outgoing && isOriginal(config) && isOriginal(pendingConfig) && !reduceTransition();
       const snap = stanceSwap && controller?.snapshot?.();
       const previous = controller;
       const incomingController = pendingConfig.Original ? bindController(incoming, pendingConfig) : null;
-      if (stanceSwap && !state.reducedMotion) {
+      if (stanceSwap && !reduceTransition()) {
         incomingController.hydrate?.(snap);
         if (typeof incomingController?.beginTransition === 'function') {
           incomingController.beginTransition(toRelaxed ? 'unfold-in' : 'fold-in', {
@@ -1524,6 +1528,7 @@
     } catch (err) {
       if (incoming && incoming !== model) dispose(incoming);
       if (request !== loadId) return;
+      resetStageTransition();
       pendingConfig = null;
       postHost({ type: 'error', message: err && err.message ? err.message : String(err) });
     }

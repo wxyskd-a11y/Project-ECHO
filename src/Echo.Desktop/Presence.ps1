@@ -194,14 +194,14 @@ function Update-EchoStageMenu {
         Add-BackgroundOption "$name · 中景" { Set-ClaudeFraming $false -Medium }
         Add-BackgroundOption "$name · 近景" { Set-ClaudeFraming $false }
         Add-BackgroundOption "$name · 交叠站姿" {
-            $live2d.PreferFolded=$true
+            $live2d.GptFolded=$true
             if ($live2d.Ready -and $live2d.Control -and $live2d.Control.CoreWebView2) {
                 try { [void]$live2d.Control.CoreWebView2.ExecuteScriptAsync("window.echoStage && window.echoStage.setStance && window.echoStage.setStance('folded');") } catch {}
             }
             Sync-Live2DState -Force
         }
         Add-BackgroundOption "$name · 垂手站姿" {
-            $live2d.PreferFolded=$false
+            $live2d.GptFolded=$false
             if ($live2d.Ready -and $live2d.Control -and $live2d.Control.CoreWebView2) {
                 try { [void]$live2d.Control.CoreWebView2.ExecuteScriptAsync("window.echoStage && window.echoStage.setStance && window.echoStage.setStance('relaxed');") } catch {}
             }

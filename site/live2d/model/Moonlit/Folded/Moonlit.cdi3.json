@@ -1,0 +1,293 @@
+{
+  "Version": 3,
+  "Parameters": [
+    {
+      "Id": "ParamAngleX",
+      "GroupId": "",
+      "Name": "AngleX"
+    },
+    {
+      "Id": "ParamAngleY",
+      "GroupId": "",
+      "Name": "AngleY"
+    },
+    {
+      "Id": "ParamAngleZ",
+      "GroupId": "",
+      "Name": "AngleZ"
+    },
+    {
+      "Id": "ParamBodyAngleX",
+      "GroupId": "",
+      "Name": "BodyAngleX"
+    },
+    {
+      "Id": "ParamBodyAngleZ",
+      "GroupId": "",
+      "Name": "BodyAngleZ"
+    },
+    {
+      "Id": "ParamBreath",
+      "GroupId": "",
+      "Name": "Breath"
+    },
+    {
+      "Id": "ParamHair",
+      "GroupId": "",
+      "Name": "Hair"
+    },
+    {
+      "Id": "ParamDrift",
+      "GroupId": "",
+      "Name": "Drift"
+    },
+    {
+      "Id": "ParamSkirt",
+      "GroupId": "",
+      "Name": "Skirt"
+    },
+    {
+      "Id": "ParamSleeveR",
+      "GroupId": "",
+      "Name": "SleeveR"
+    },
+    {
+      "Id": "ParamSleeveL",
+      "GroupId": "",
+      "Name": "SleeveL"
+    },
+    {
+      "Id": "ParamWind",
+      "GroupId": "",
+      "Name": "Wind"
+    },
+    {
+      "Id": "ParamWing",
+      "GroupId": "",
+      "Name": "Wing"
+    },
+    {
+      "Id": "ParamTail",
+      "GroupId": "",
+      "Name": "Tail"
+    },
+    {
+      "Id": "ParamEars",
+      "GroupId": "",
+      "Name": "Ears"
+    },
+    {
+      "Id": "ParamTassel",
+      "GroupId": "",
+      "Name": "Tassel"
+    },
+    {
+      "Id": "ParamFringe",
+      "GroupId": "",
+      "Name": "Fringe"
+    },
+    {
+      "Id": "ParamBrowRY",
+      "GroupId": "",
+      "Name": "BrowRY"
+    },
+    {
+      "Id": "ParamBrowLY",
+      "GroupId": "",
+      "Name": "BrowLY"
+    },
+    {
+      "Id": "ParamBrowRAngle",
+      "GroupId": "",
+      "Name": "BrowRAngle"
+    },
+    {
+      "Id": "ParamBrowLAngle",
+      "GroupId": "",
+      "Name": "BrowLAngle"
+    },
+    {
+      "Id": "ParamEyeBallX",
+      "GroupId": "",
+      "Name": "EyeBallX"
+    },
+    {
+      "Id": "ParamEyeBallY",
+      "GroupId": "",
+      "Name": "EyeBallY"
+    },
+    {
+      "Id": "ParamMouthSkew",
+      "GroupId": "",
+      "Name": "MouthSkew"
+    },
+    {
+      "Id": "ParamCloudX",
+      "GroupId": "",
+      "Name": "CloudX"
+    },
+    {
+      "Id": "ParamCloudY",
+      "GroupId": "",
+      "Name": "CloudY"
+    },
+    {
+      "Id": "ParamCloudRoll",
+      "GroupId": "",
+      "Name": "CloudRoll"
+    },
+    {
+      "Id": "ParamMouthWidth",
+      "GroupId": "",
+      "Name": "MouthWidth"
+    },
+    {
+      "Id": "ParamUpperLip",
+      "GroupId": "",
+      "Name": "UpperLip"
+    },
+    {
+      "Id": "ParamLowerLip",
+      "GroupId": "",
+      "Name": "LowerLip"
+    },
+    {
+      "Id": "ParamLipCorner",
+      "GroupId": "",
+      "Name": "LipCorner"
+    },
+    {
+      "Id": "ParamMouthForm",
+      "GroupId": "",
+      "Name": "MouthForm"
+    },
+    {
+      "Id": "ParamHairR",
+      "GroupId": "",
+      "Name": "HairR"
+    },
+    {
+      "Id": "ParamHairL",
+      "GroupId": "",
+      "Name": "HairL"
+    },
+    {
+      "Id": "ParamWingR",
+      "GroupId": "",
+      "Name": "WingR"
+    },
+    {
+      "Id": "ParamWingL",
+      "GroupId": "",
+      "Name": "WingL"
+    },
+    {
+      "Id": "ParamRippleR",
+      "GroupId": "",
+      "Name": "RippleR"
+    },
+    {
+      "Id": "ParamRippleL",
+      "GroupId": "",
+      "Name": "RippleL"
+    },
+    {
+      "Id": "ParamCurl",
+      "GroupId": "",
+      "Name": "Curl"
+    },
+    {
+      "Id": "ParamTip",
+      "GroupId": "",
+      "Name": "Tip"
+    },
+    {
+      "Id": "ParamEyeLOpen",
+      "GroupId": "",
+      "Name": "EyeLOpen"
+    },
+    {
+      "Id": "ParamEyeROpen",
+      "GroupId": "",
+      "Name": "EyeROpen"
+    },
+    {
+      "Id": "ParamCheek",
+      "GroupId": "",
+      "Name": "Cheek"
+    },
+    {
+      "Id": "ParamHug",
+      "GroupId": "",
+      "Name": "Hug"
+    },
+    {
+      "Id": "ParamCloudJoy",
+      "GroupId": "",
+      "Name": "CloudJoy"
+    },
+    {
+      "Id": "ParamMouthRound",
+      "GroupId": "",
+      "Name": "MouthRound"
+    },
+    {
+      "Id": "ParamPuff",
+      "GroupId": "",
+      "Name": "Puff"
+    },
+    {
+      "Id": "ParamEyeSmile",
+      "GroupId": "",
+      "Name": "EyeSmile"
+    },
+    {
+      "Id": "ParamMouthOpenY",
+      "GroupId": "",
+      "Name": "MouthOpenY"
+    }
+  ],
+  "Parts": [
+    {
+      "Id": "PartSilk",
+      "Name": "Silk"
+    },
+    {
+      "Id": "PartTail",
+      "Name": "Tail"
+    },
+    {
+      "Id": "PartWings",
+      "Name": "Wings"
+    },
+    {
+      "Id": "PartCascade",
+      "Name": "Cascade"
+    },
+    {
+      "Id": "PartSleeves",
+      "Name": "Sleeves"
+    },
+    {
+      "Id": "PartHands",
+      "Name": "Hands"
+    },
+    {
+      "Id": "PartFace",
+      "Name": "Face"
+    },
+    {
+      "Id": "PartEyes",
+      "Name": "Eyes"
+    },
+    {
+      "Id": "PartLips",
+      "Name": "Lips"
+    },
+    {
+      "Id": "PartCloud",
+      "Name": "Cloud"
+    }
+  ],
+  "ParameterGroups": []
+}

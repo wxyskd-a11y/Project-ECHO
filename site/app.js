@@ -578,7 +578,7 @@
       }
       if (!frame.hasAttribute('src') && window.location.protocol !== 'file:') {
         target.classList.add('is-live2d-loading');
-        frame.src = 'live2d/stage.html?persona=' + activePersona + '&home=' + Number(this.overview) + '&v=scene-4';
+        frame.src = 'live2d/stage.html?persona=' + activePersona + '&home=' + Number(this.overview) + '&v=scene-9';
       }
       this.inView = true;
       this.updateViewport();
@@ -2948,7 +2948,7 @@
       activePersona = next;
       document.getElementById('home-reply')?.classList.remove('is-visible');
       if (next !== prevPersona) {
-        live2dBridge.stance = 'folded';
+        live2dBridge.stance = next === 'gpt' ? 'relaxed' : 'folded';
         document.querySelectorAll('.is-playing').forEach(b => b.classList.remove('is-playing'));
       }
       const isGpt = next === 'gpt';

@@ -284,14 +284,15 @@ function Find-EchoLive2DAssets([string]$RuntimeDir) {
         [void]$missing.Add('Live2D 模型文件（请将 *.model3.json 及贴图文件夹放入 runtime\live2d\model\）')
     }
 
-    $gptManifest=Join-Path $modelDir 'GptDragon\GptDragon.rig.json'
-    $gptEcho=Join-Path $modelDir 'GptDragon\GptDragon.echo.json'
-    $rigReadyGpt=([bool]$coreDll -and [bool]$wpfDll -and $hasPixi -and (Test-Path -LiteralPath $gptManifest) -and (Test-Path -LiteralPath $gptEcho))
+    $gptManifest=Join-Path $modelDir 'Moonlit\Moonlit.model3.json'
+    $gptFold=Join-Path $modelDir 'Moonlit\Folded\Moonlit.model3.json'
+    $rigReadyGpt=([bool]$coreDll -and [bool]$wpfDll -and $hasPixi -and $hasDisplay -and $hasCubism -and (Test-Path -LiteralPath $gptManifest) -and (Test-Path -LiteralPath $gptFold))
 
     return [pscustomobject]@{
         Ready=($missing.Count -eq 0)
         RigReadyGpt=$rigReadyGpt
         GptManifestPath=if ($rigReadyGpt) { $gptManifest } else { '' }
+        GptCubismUrl=if ($rigReadyGpt) { 'Moonlit/Moonlit.model3.json' } else { '' }
         GptManifestUrl=if ($rigReadyGpt) { 'GptDragon/GptDragon.rig.json' } else { '' }
         RootDir=$root
         ModelDir=$modelDir

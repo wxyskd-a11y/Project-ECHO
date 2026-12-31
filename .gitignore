@@ -23,3 +23,5 @@ __pycache__/
 !site/assets/gpt.png
 !site/live2d/model/GptDragon/atlas/*.png
 site/assets/wallpapers/gpt-snowbound.*
+
+!site/live2d/model/Moonlit/**/*.png

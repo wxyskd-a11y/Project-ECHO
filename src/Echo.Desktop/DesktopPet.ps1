@@ -765,7 +765,7 @@ function Sync-EchoPetPersonaModel([switch]$Force) {
     }
     if (!$pet.DirectComp -or !$pet.Live2DReady) { return }
     $targetRel=if ($state.Persona.id -eq 'gpt' -and $live2d.Assets.RigReadyGpt) {
-        $live2d.Assets.GptManifestUrl
+        $live2d.Assets.GptCubismUrl
     } elseif ($live2d.CubismClaude -and $live2d.ClaudeUrl) {
         $live2d.ClaudeUrl
     } else {
@@ -843,7 +843,7 @@ function Step-EchoPetFastTick {
                 switch ($msg.type) {
                     'boot' {
                         $targetRel=if ($state.Persona.id -eq 'gpt' -and $live2d.Assets.RigReadyGpt) {
-                            $live2d.Assets.GptManifestUrl
+                            $live2d.Assets.GptCubismUrl
                         } elseif ($live2d.CubismClaude -and $live2d.ClaudeUrl) {
                             $live2d.ClaudeUrl
                         } else {

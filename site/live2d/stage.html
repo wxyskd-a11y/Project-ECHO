@@ -27,10 +27,7 @@
 <script src="vendor/pixi.min.js"></script>
 <script src="vendor/pixi-live2d-display-cubism4.min.js"></script>
 <script src="claude-original.js?v=scene-4"></script>
-<script src="gpt-dragon-speech.js?v=v8.2"></script>
-<script src="gpt-dragon-cloud.js?v=v8.2"></script>
-<script src="gpt-dragon-behavior.js?v=v8.2"></script>
-<script src="gpt-dragon-rig.js?v=v8.2"></script>
+<script src="moonlit.js?v=moon-3"></script>
 </head>
 <body>
 <script>
@@ -47,7 +44,7 @@
       relaxed: 'model/Kurisu/Kurisu.model3.json'
     },
     gpt: {
-      mesh: 'model/GptDragon/GptDragon.rig.json?v=v8'
+      mesh: 'model/Moonlit/Moonlit.model3.json'
     }
   };
   const motionFor = (stance, persona) => ({ persona, arms: stance === 'relaxed', folded: stance === 'folded', rich: true });
@@ -81,7 +78,7 @@
     Motion: motionFor('folded', requestedPersona)
   };
 
-  let currentStance = 'folded';
+  let currentStance = new URLSearchParams(location.search).get('persona') === 'gpt' ? 'relaxed' : 'folded';
   let controller = null;
   let app = null;
   let model = null;
@@ -582,7 +579,7 @@
 
       if (window.PIXI.live2d?.Live2DModel?.registerTicker) window.PIXI.live2d.Live2DModel.registerTicker(window.PIXI.Ticker);
       if (config.Persona === 'gpt') {
-        if (!window.EchoGptRig) throw new Error('GPT Dragon mesh runtime not available');
+        if (!window.EchoGptRig) throw new Error('Moonlit Cubism runtime not available');
         gptRig = await window.EchoGptRig.create({ manifestUrl: MODELS.gpt.mesh });
         gptRig.setStance(currentStance);
         zoom = framing();

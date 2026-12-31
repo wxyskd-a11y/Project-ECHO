@@ -10,6 +10,7 @@ $live2d=@{
     Bundles=@{}
     BuiltInUrls=@()
     ActivePersona=''
+    GptFolded=($PreviewPersona -eq 'gpt' -and $PreviewStance -eq 'folded')
     PreferFolded=!($PreviewPersona -and $PreviewStance -eq 'relaxed')
     LoadingUrl=''
     ShowMedium=$false
@@ -100,7 +101,7 @@ function Test-GptMeshRig {
 }
 function Get-StageConfig {
     if ($state.Persona.id -eq 'gpt' -and $live2d.Assets.RigReadyGpt) {
-        $folded=[bool]$live2d.PreferFolded
+        $folded=[bool]$live2d.GptFolded
         return @{
             Persona='gpt'
             Renderer='mesh'
@@ -262,11 +263,11 @@ function Initialize-EchoLive2DHost {
                                     } | ConvertTo-Json -Depth 6 -Compress
                                     [void]$s.ExecuteScriptAsync("window.echoRig && window.echoRig.init($initObj);")
                                 } elseif ($live2d.Kind -eq 'gpt-mesh') {
-                                    $live2d.LoadingUrl=$live2d.Assets.GptManifestUrl
+                                    $live2d.LoadingUrl=$live2d.Assets.GptCubismUrl
                                     $effTheme=if ((Get-Variable -Name theme -ErrorAction SilentlyContinue) -and $theme.Effective) { $theme.Effective.ThemeId } else { 'snowbound' }
                                     $initObj=[ordered]@{
-                                        modelUrl='https://echo.model/'+$live2d.Assets.GptManifestUrl
-                                        manifestUrl='https://echo.model/'+$live2d.Assets.GptManifestUrl
+                                        modelUrl='https://echo.model/'+$live2d.Assets.GptCubismUrl
+                                        manifestUrl='https://echo.model/'+$live2d.Assets.GptCubismUrl
                                         config=(Get-StageConfig)
                                         theme=$effTheme
                                         wallpaperUrl=$live2d.WallpaperUrl
@@ -420,7 +421,7 @@ function Get-Live2DStatePayload {
         expression=$prof.Live2DExpression
         motion=$prof.Live2DMotionGroup
         motionSpeed=$prof.Live2DMotionSpeed
-        stance=if ($live2d.PreferFolded) {'folded'} else {'relaxed'}
+        stance=if ($state.Persona.id -eq 'gpt') { if ($live2d.GptFolded) {'folded'} else {'relaxed'} } elseif ($live2d.PreferFolded) {'folded'} else {'relaxed'}
         life=$lifeSummary
     }
 }
@@ -572,8 +573,8 @@ function Enable-GptMeshStage([bool]$Enable) {
         if ($live2d.Control.Source -eq $stageUri) { $live2d.Control.Reload() }
         else { $live2d.Control.Source=$stageUri }
     } elseif ($live2d.Control -and $live2d.Control.CoreWebView2 -and $live2d.Ready) {
-        $live2d.LoadingUrl=$live2d.Assets.GptManifestUrl
-        $url='https://echo.model/'+$live2d.Assets.GptManifestUrl
+        $live2d.LoadingUrl=$live2d.Assets.GptCubismUrl
+        $url='https://echo.model/'+$live2d.Assets.GptCubismUrl
         $cfgJson=(Get-StageConfig) | ConvertTo-Json -Depth 5 -Compress
         $urlJson=ConvertTo-Json $url
         try { [void]$live2d.Control.CoreWebView2.ExecuteScriptAsync("window.echoStage && window.echoStage.loadModel($urlJson, $cfgJson);") } catch {}
