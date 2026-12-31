@@ -36,4 +36,10 @@ $desk=Get-Content "$root/src/Echo.Desktop/Backdrop.ps1" -Raw -Encoding UTF8
 foreach ($asset in 'claude-study.webp','kurisu-lab.webp','gpt-observatory.webp') {
     if (!$web.Contains($asset) -or !$desk.Contains($asset) -or !(Test-Path "$root/site/assets/wallpapers/$asset")) {throw "missing $asset"}
 }
+# The snowbound stage overrides the general room position to keep the moon visible.
+$stage=Get-Content "$root/src/Echo.Desktop/live2d/stage.html" -Raw -Encoding UTF8
+$position=[regex]::Match($web,'html\[data-theme="snowbound"\]\s+\.studio-backdrop\s*\{\s*background-position:\s*([^;]+);')
+if (!$position.Success -or !$stage.Contains('gpt-observatory.webp"] { object-position:'+$position.Groups[1].Value+';')) {
+    throw 'Moonlit desktop crop must match the web stage'
+}
 Write-Output 'PASS desktop persona changes, voice interruption, focus and three web scenes'
