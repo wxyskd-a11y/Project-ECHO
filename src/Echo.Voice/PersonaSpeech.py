@@ -418,6 +418,11 @@ def _render_clause(who,style,s,tempo_key=100):
 def _synthesize_uncached(who,text,emotion='',tempo=1.0):
     spoken=_normalize_ja_readings(text)
     style=_select_voice_style(who,spoken,emotion)
+    if who=='gpt':
+        # Pronounce the dragon's horns as tsuno. Keep geometric angles and street
+        # corners intact. Resolve emotion on the original text before substitution.
+        spoken=re.sub(r'(?<!曲がり)角(?=より先|も尻尾|は飾り|に触|をなで|を撫で|を触)', 'つの', spoken)
+        spoken=spoken.replace('その行、','そのギョウ、').replace('最後の一行','さいごのいちぎょう')
     cfg=_PROFILES[who,style]
     tempo_key=max(75,min(130,int(round(float(tempo)*100))))
     sentences=_split_sentences_natural(spoken)

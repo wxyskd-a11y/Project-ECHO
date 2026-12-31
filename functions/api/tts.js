@@ -299,6 +299,10 @@ export async function onRequestPost(context) {
     return jsonResponse({ error: `上游语音合成返回 HTTP ${upstreamResp.status}。`, code: 'GSV_ERROR' }, 502);
   }
 
+  const reportedPersona = upstreamResp.headers.get('X-Echo-Persona');
+  if (reportedPersona && reportedPersona !== persona) {
+    return jsonResponse({ error: '语音服务返回了其他角色的音频。', code: 'GSV_PERSONA_MISMATCH' }, 502);
+  }
   const audioBytes = await upstreamResp.arrayBuffer();
   const outHeaders = {
     'Content-Type': upstreamResp.headers.get('Content-Type') || 'audio/wav',

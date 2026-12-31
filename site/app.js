@@ -1435,7 +1435,7 @@
     const keyStore = 'echo_web_voice_key_v1';
     const defaults = {
       engine: 'browser', format: 'gsv_v2', url: 'http://127.0.0.1:9880',
-      ref: '', prompt: '', promptLang: 'ja', textLang: 'ja', speed: 1, voice: 'hayami_saori'
+      ref: '', prompt: '', promptLang: 'ja', textLang: 'ja', speed: 1, voice: ''
     };
     let voiceConfig = { ...defaults };
     let voiceKey = '';
@@ -1465,9 +1465,9 @@
         if (!quiet && !gsv('status').textContent) {
           if (cloudTtsAvailable) {
             const dev = info.device === 'cuda' ? 'GPU 加速 · ' : '';
-            gsv('status').textContent = `公网实时双角色 GSV 已在线（${dev}免配置自动生效）`;
+            gsv('status').textContent = `实时角色语音已连接（${dev}免配置自动生效）`;
           } else if (info && info.configured) {
-            gsv('status').textContent = '公网实时 GSV 当前离线（内置 87 条原声可播；AI 回复自动切浏览器朗读）';
+            gsv('status').textContent = '实时合成暂时离线。三位角色的内置日语台词仍可播放，其他回复使用浏览器朗读。';
           }
         }
       } catch {
@@ -1484,7 +1484,9 @@
 
     let voiceGeneration = 0;
     const primed = new Map();
-    // These six clips can play even before the full library loads.
+    // The three previews per persona also work before the full manifest arrives.
+    const clipVersion = '?v=23';
+    const personaRate = id => id === 'claude' ? 0.95 : 1.0;
     const sampleFiles = {
       "claude": [
         "audio/claude/1d2306b52378.mp3",
@@ -1495,24 +1497,31 @@
         "audio/kurisu/5a5875e6d153.mp3",
         "audio/kurisu/584c9c860e42.mp3",
         "audio/kurisu/016e57115a8d.mp3"
+      ],
+      "gpt": [
+        "audio/gpt/5470ca63f1c7.mp3",
+        "audio/gpt/878a17058422.mp3",
+        "audio/gpt/29eb0a7d1e15.mp3"
       ]
     };
     const samples = new Map();
     const sampleIndex = new Map();
+    const nextSample = new Map();
     for (const [who, files] of Object.entries(sampleFiles)) {
       const p = PERSONAS[who];
       const lines = [p.lines.welcome, p.lines.greeting, p.tapWhispers.pet[0]];
       samples.set(who, lines);
       lines.forEach((line, i) => {
-        const url = files[i] + '?v=22';
+        const url = files[i] + clipVersion;
         sampleIndex.set(who + ':' + line.replace(/\s+/g, ' ').trim(), url);
-        if (ttsEnabled && !navigator.connection?.saveData) {
+        // On a cold visit preload the current previews and the others' switch greeting.
+        if (ttsEnabled && !navigator.connection?.saveData && (who === activePersona || i === 1)) {
           primed.set(url, fetch(url).then(r => r.ok ? r.blob() : null).catch(() => null));
         }
       });
     }
-    samples.set('gpt', [PERSONAS.gpt.lines.welcome, PERSONAS.gpt.lines.greeting, PERSONAS.gpt.tapWhispers.patHead[0]]);
-    const manifestReady = fetch('audio/manifest.json?v=20', { cache: 'default' })
+    samples.get('gpt').push(PERSONAS.gpt.tapWhispers.touchHorn[0], PERSONAS.gpt.tapWhispers.hugCloud[0]);
+    const manifestReady = fetch('audio/manifest.json' + clipVersion, { cache: 'default' })
       .then(res => res.ok ? res.json() : null)
       .then(data => { if (data && typeof data === 'object') audioManifest = data; })
       .catch(() => {});
@@ -1520,15 +1529,22 @@
     probeCloudTts(false);
 
     function findStaticAudioUrl(text, persona) {
-      if (!audioManifest || !text || persona === 'gpt') return '';
-      const who = persona === 'kurisu' ? 'kurisu' : 'claude';
-      const table = audioManifest[who];
+      if (!audioManifest || !text || !samples.has(persona)) return '';
+      const table = audioManifest[persona];
       if (!table) return '';
       const norm = text.replace(/\s+/g, ' ').trim();
-      if (table[norm]) return table[norm] + '?v=20';
-      const planWrap = norm.match(/^已为你开启「.+?」专注（\d+ 分钟）。(.+)$/);
-      if (planWrap && table[planWrap[1].trim()]) return table[planWrap[1].trim()];
-      return '';
+      const plan = norm.match(/^已为你开启「.+?」专注（\d+ 分钟）。(.+)$/);
+      const rel = table[norm] || (plan && table[plan[1].trim()]);
+      // A bad manifest must not switch the voice or fetch an unrelated URL.
+      if (typeof rel !== 'string' || !rel.startsWith('audio/' + persona + '/') ||
+          !/^[a-zA-Z0-9_-]+\.mp3$/.test(rel.split('/').slice(2).join('/'))) return '';
+      return rel + clipVersion;
+    }
+
+    function verifyVoice(response, persona) {
+      const actual = response.headers.get('X-Echo-Persona');
+      if (actual && actual !== persona) throw new Error('Voice identity mismatch');
+      return actual;
     }
 
     function voiceNotice(message) {
@@ -1639,11 +1655,11 @@
         if (res.ok) {
           const info = await res.json();
           const dev = info?.device === 'cuda' ? 'GPU 加速' : 'CPU';
-          voiceNotice(`已连接本机双角色 GSV（${dev} · 切换 Claude / 红莉栖自动换音色）。`);
+          voiceNotice(`已连接本机角色语音（${dev} · 按当前角色切换音色）。`);
           return;
         }
       } catch {}
-      voiceNotice('已切换到本机双角色 GSV（127.0.0.1:9880）。请先在电脑运行 .\\scripts\\Start-EchoWebVoice.ps1');
+      voiceNotice('已切换到本机角色语音（127.0.0.1:9880）。请先在电脑运行 .\\scripts\\Start-EchoWebVoice.ps1');
     });
     gsv('preset-hayami').addEventListener('click', () => enableVoice('gsv', true));
     gsv('save').addEventListener('click', () => enableVoice(gsv('engine').value));
@@ -1657,14 +1673,17 @@
     gsv('test').addEventListener('click', () => {
       stopSpeech();
       abortListening();
-      speakGsv('こんにちは。今日も一緒に頑張ろうね。', null, readVoiceFields(), gsv('key').value.trim(), activePersona);
+      speakGsv(companion().lines.greeting, null, readVoiceFields(), gsv('key').value.trim(), activePersona);
     });
 
     function speechPayload(cfg, text, persona = activePersona, emotion = '') {
       const textLang = /[ぁ-ゖァ-ヺ]/.test(text) && ['zh','all_zh'].includes(cfg.textLang) ? 'ja' : cfg.textLang;
-      const who = persona === 'kurisu' ? 'kurisu' : 'claude';
+      if (!samples.has(persona)) throw new Error('Unknown voice persona');
+      const who = persona;
+      const usePreset = !cfg.voice || samples.has(cfg.voice) || (cfg.voice === 'hayami_saori' && who !== 'claude');
+      const voice = usePreset ? who : cfg.voice;
       if (cfg.format === 'openai_tts') return {
-        model: 'gpt-sovits', voice: cfg.voice || who, persona: who, emotion, input: text, response_format: 'wav', speed: cfg.speed
+        model: 'gpt-sovits', voice, persona: who, emotion, input: text, response_format: 'wav', speed: cfg.speed
       };
       if (cfg.format === 'gsv_v1') return {
         text, persona: who, emotion, text_language: textLang, refer_wav_path: cfg.ref, prompt_text: cfg.prompt,
@@ -1727,21 +1746,19 @@
         if (playback !== job) return;
         // Do not hold the first audible sample behind the lip analysis.
         let levels = null;
-        speechLevels(blob, playbackRate).then(result => {
-          if (playback !== job || !result) return;
-          levels = result;
-          if (live2dBridge.mouthTrack && isTtsSpeaking) {
-            live2dBridge.mouthTrack.levels = levels;
-            live2dBridge.syncState();
-          }
-        });
-        if (playback !== job) return;
         job.url = URL.createObjectURL(blob);
         const audio = job.audio = new Audio(job.url);
         audio.preservesPitch = true;
         audio.playbackRate = playbackRate;
+        let preview;
+        audio.ontimeupdate = () => {
+          if (preview && playback === job && audio.duration > 0) {
+            preview.style.setProperty('--sample-position', String(audio.currentTime / audio.duration));
+          }
+        };
         audio.onplaying = () => {
           if (playback !== job) return;
+          preview = updateSampleLabel(text);
           const startedMs = Date.now() - audio.currentTime * 1000 / playbackRate;
           live2dBridge.mouthTrack = levels
             ? { text, levels, startedMs, rate: rate || 1 }
@@ -1753,7 +1770,16 @@
         };
         audio.onended = () => complete('朗读完成。', true);
         audio.onerror = () => complete('无法播放返回的音频。');
-        await audio.play();
+        const playing = audio.play();
+        speechLevels(blob, playbackRate).then(result => {
+          if (playback !== job || !result) return;
+          levels = result;
+          if (live2dBridge.mouthTrack && isTtsSpeaking) {
+            live2dBridge.mouthTrack.levels = levels;
+            live2dBridge.syncState();
+          }
+        });
+        await playing;
       } catch (err) {
         if (playback !== job) return;
         if (onFallback && !job.audio && err?.name !== 'AbortError') {
@@ -1766,7 +1792,7 @@
     }
 
     async function speakStaticAudio(url, text, button, persona) {
-      const rate = persona === 'kurisu' ? 1.0 : 0.95;
+      const rate = personaRate(persona);
       return playFetchedAudio(async (signal) => {
         const ready = await primed.get(url);
         if (ready) return ready;
@@ -1777,7 +1803,7 @@
     }
 
     async function speakCloudTts(text, button, persona, emotion = '') {
-      const rate = persona === 'kurisu' ? 1.0 : 0.95;
+      const rate = personaRate(persona);
       gsv('status').textContent = '角色语音合成中…';
       return playFetchedAudio(async (signal) => {
         const resp = await fetch('/api/tts', {
@@ -1792,7 +1818,7 @@
         }
         return {
           blob: await resp.blob(),
-          echoPersona: resp.headers.get('X-Echo-Persona') || persona,
+          echoPersona: verifyVoice(resp, persona) || persona,
           echoTempo: resp.headers.get('X-Echo-Tempo') || ''
         };
       }, text, button, rate, () => speakBrowser(text, button));
@@ -1813,8 +1839,7 @@
         });
         if (!response.ok) throw Object.assign(new Error(), { echoMsg: '合成失败，HTTP ' + response.status });
         // Only the ECHO bridge sends native-speed audio with this header.
-        const echoPersona = response.headers.get('X-Echo-Persona');
-        if (echoPersona && echoPersona !== persona) throw new Error('Voice identity mismatch');
+        const echoPersona = verifyVoice(response, persona);
         return {
           blob: await response.blob(),
           echoPersona,
@@ -1839,7 +1864,7 @@
             if (playback !== job || generation !== voiceGeneration) return;
             let levels = null;
             speechLevels(clip.blob, clip.playbackRate).then((res) => {
-              if (playback !== job || !res) return;
+              if (playback !== job || job.audio !== audio || !res) return;
               levels = res;
               if (live2dBridge.mouthTrack && isTtsSpeaking) {
                 live2dBridge.mouthTrack.levels = levels;
@@ -1965,9 +1990,9 @@
         const staticUrl = sampleIndex.get(persona + ':' + norm) || findStaticAudioUrl(norm, persona);
         if (staticUrl) {
           const ready = await primed.get(staticUrl);
-          if (ready) return { blob: ready, text: clause, playbackRate: persona === 'kurisu' ? 1.0 : 0.95, rate: persona === 'kurisu' ? 1.0 : 0.95 };
+          if (ready) return { blob: ready, text: clause, playbackRate: personaRate(persona), rate: personaRate(persona) };
           const r = await fetch(staticUrl, { signal, cache: 'default' });
-          if (r.ok) return { blob: await r.blob(), text: clause, playbackRate: persona === 'kurisu' ? 1.0 : 0.95, rate: persona === 'kurisu' ? 1.0 : 0.95 };
+          if (r.ok) return { blob: await r.blob(), text: clause, playbackRate: personaRate(persona), rate: personaRate(persona) };
         }
         if (canUseCloud) {
           const resp = await fetch('/api/tts', {
@@ -1980,12 +2005,13 @@
             if (resp.status >= 500) markCloudTtsOffline();
             throw new Error('cloud tts failed ' + resp.status);
           }
+          verifyVoice(resp, persona);
           const isNative = resp.headers.get('X-Echo-Tempo') === 'native';
           return {
             blob: await resp.blob(),
             text: clause,
-            playbackRate: isNative ? 1.0 : (persona === 'kurisu' ? 1.0 : 0.95),
-            rate: persona === 'kurisu' ? 1.0 : 0.95
+            playbackRate: isNative ? 1.0 : personaRate(persona),
+            rate: personaRate(persona)
           };
         }
         const headers = { 'Content-Type': 'application/json' };
@@ -2000,12 +2026,12 @@
         });
         if (!resp.ok) throw new Error('gsv tts failed ' + resp.status);
         const isNative = resp.headers.get('X-Echo-Tempo') === 'native';
-        const echoPersona = resp.headers.get('X-Echo-Persona');
+        const echoPersona = verifyVoice(resp, persona);
         return {
           blob: await resp.blob(),
           text: clause,
           playbackRate: isNative ? 1.0 : (echoPersona === 'claude' ? 0.95 : 1.0),
-          rate: echoPersona === 'claude' ? 0.95 : (voiceConfig.speed || 1.0)
+          rate: echoPersona ? personaRate(echoPersona) : (voiceConfig.speed || 1.0)
         };
       }
 
@@ -2061,7 +2087,7 @@
             rendered.push(clip);
             let levels = null;
             speechLevels(clip.blob, clip.playbackRate).then((res) => {
-              if (finished || generation !== voiceGeneration || !res) return;
+              if (finished || generation !== voiceGeneration || currentAudio !== audio || !res) return;
               levels = res;
               if (live2dBridge.mouthTrack && isTtsSpeaking) {
                 live2dBridge.mouthTrack.levels = levels;
@@ -2122,7 +2148,8 @@
         playback = null;
         job.controller.abort();
         if (job.audio) {
-          job.audio.onplaying = job.audio.onended = job.audio.onerror = null;
+          job.audio.ontimeupdate = job.audio.onplaying = job.audio.onended = job.audio.onerror = null;
+          updateSampleLabel();
           job.audio.pause();
         }
         if (job.url) URL.revokeObjectURL(job.url);
@@ -2347,11 +2374,23 @@
     }
 
     setTts(ttsEnabled, false);
-    const nextSample = new Map();
+    function updateSampleLabel(text = '') {
+      const lines = samples.get(activePersona);
+      const index = nextSample.get(activePersona) || 0;
+      const btn = document.getElementById('stage-sample');
+      btn.title = companion().name + ' · 下一条日语试听 ' + (index + 1) + ' / ' + lines.length;
+      const current = text ? lines.findIndex(l => l.replace(/\s+/g, ' ') === text.replace(/\s+/g, ' ')) : -1;
+      btn.classList.toggle('is-previewing', current >= 0);
+      btn.style.removeProperty('--sample-position');
+      btn.querySelector('span').textContent = current >= 0 ? '试听 ' + (current + 1) + '/' + lines.length : '日语试听';
+      return current >= 0 ? btn : null;
+    }
+    updateSampleLabel();
     document.getElementById('stage-sample').addEventListener('click', () => {
       const lines = samples.get(activePersona);
       const i = nextSample.get(activePersona) || 0;
       nextSample.set(activePersona, (i + 1) % lines.length);
+      updateSampleLabel();
       showWhisper(lines[i]);
       speak(lines[i], null, activePersona);
     });
@@ -2946,6 +2985,7 @@
         playCharacterTransition(next, prevPersona);
       }
       activePersona = next;
+      updateSampleLabel();
       document.getElementById('home-reply')?.classList.remove('is-visible');
       if (next !== prevPersona) {
         live2dBridge.stance = next === 'gpt' ? 'relaxed' : 'folded';

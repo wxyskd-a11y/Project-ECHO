@@ -1,4 +1,4 @@
-"""Lightweight local HTTP bridge for Project ECHO dual-persona Japanese TTS (Claude 0.95x native / Kurisu 1.0x).
+"""Lightweight local HTTP bridge for Project ECHO Japanese TTS (Claude 0.95x native, Kurisu and GPT 1.0x).
 
 Exposes GPT-SoVITS v2 (`POST /tts`), OpenAI TTS (`POST /v1/audio/speech`), and `GET /health`
 over localhost (127.0.0.1) with CORS + Private Network Access headers for https://project-echo-254.pages.dev,
@@ -95,12 +95,18 @@ def _resolve_persona(payload: dict) -> str:
 
 def _find_cached_wav(who: str, raw_text: str, clean_text: str) -> tuple[bytes | None, str]:
     lines_dir = ps.root / who / 'lines'
-    if not lines_dir.is_dir():
-        return None, ''
     seen = []
     for cand in (raw_text.strip(), clean_text.strip()):
         if cand and cand not in seen:
             seen.append(cand)
+    if who == 'gpt' and not os.environ.get('ECHO_PERSONA_VOICE_DIR'):
+        library = _THIS_DIR.parents[1] / 'runtime' / 'echo-voice' / 'builtin' / 'gpt'
+        for cand in seen:
+            normalized = re.sub(r'\s+', ' ', cand)
+            key = hashlib.sha256(normalized.encode('utf-8')).hexdigest()
+            wav = library / f'{key}.wav'
+            if wav.is_file() and wav.stat().st_size > 44:
+                return wav.read_bytes(), 'native'
     for cand in seen:
         h = hashlib.sha256(cand.encode('utf-8')).hexdigest()
         if who == 'claude':

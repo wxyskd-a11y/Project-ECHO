@@ -379,11 +379,21 @@ function Get-EchoPersonaLineHash([string]$Text) {
     } finally { $sha.Dispose() }
 }
 
-function Find-EchoPersonaCachedLine([string]$RootDir,[string]$PersonaId,[string]$RawText,[string]$CleanText='') {
+function Test-EchoDefaultVoiceRoot([string]$RootDir) {
+    if ($env:ECHO_PERSONA_VOICE_DIR) { return $false }
+    if (!$RootDir) { return $true }
+    $docs=[Environment]::GetFolderPath('MyDocuments')
+    if (!$docs) { return $false }
+    try {
+        $standard=Join-Path $docs 'ChatGPT\echo\voice-ja'
+        return [IO.Path]::GetFullPath($RootDir.Trim()).TrimEnd('\','/') -eq $standard
+    } catch { return $false }
+}
+
+function Find-EchoPersonaCachedLine([string]$RootDir,[string]$PersonaId,[string]$RawText,[string]$CleanText='',[switch]$UseBuiltIn) {
     $who=$PersonaId.Trim().ToLowerInvariant()
     if (!$RootDir -or $who -notin 'claude','kurisu','gpt') { return '' }
     $linesDir=Join-Path (Join-Path $RootDir $who) 'lines'
-    if (![IO.Directory]::Exists($linesDir)) { return '' }
     $rawMain=$RawText
     if ($rawMain) {
         $normRaw=$rawMain.Replace("`r`n","`n").Replace("`r","`n")
@@ -396,6 +406,18 @@ function Find-EchoPersonaCachedLine([string]$RootDir,[string]$PersonaId,[string]
             if (!$candidates.Contains($trimmed)) { [void]$candidates.Add($trimmed) }
         }
     }
+    # Only the default installed GPT voice can use the reviewed site recordings.
+    # Explicit voice packs retain their own clips and pronunciation.
+    if ($UseBuiltIn -and $who -eq 'gpt' -and !$env:ECHO_PERSONA_VOICE_DIR) {
+        $repoRoot=Split-Path (Split-Path $script:EchoVoiceScriptDir -Parent) -Parent
+        $builtIn=Join-Path $repoRoot 'runtime\echo-voice\builtin\gpt'
+        foreach ($candidate in $candidates) {
+            $normalized=($candidate -replace '\s+',' ').Trim()
+            $path=Join-Path $builtIn "$(Get-EchoPersonaLineHash $normalized).wav"
+            if ([IO.File]::Exists($path) -and [IO.FileInfo]::new($path).Length -gt 44) { return $path }
+        }
+    }
+    if (![IO.Directory]::Exists($linesDir)) { return '' }
     foreach ($candidate in $candidates) {
         $hash=Get-EchoPersonaLineHash $candidate
         $path=Join-Path $linesDir "v1-$hash.wav"
@@ -1056,7 +1078,7 @@ function Start-EchoSpeech($Session,[string]$Text,[switch]$Force,[string]$Emotion
                     return $result
                 }
                 $cacheRoot=if ($rootOverride) { $rootOverride } else { $Session.LocalWorkerRoot }
-                if ($cacheRoot) { $cached=Find-EchoPersonaCachedLine $cacheRoot $who $Text $clean }
+                if ($cacheRoot) { $cached=Find-EchoPersonaCachedLine $cacheRoot $who $Text $clean -UseBuiltIn:(Test-EchoDefaultVoiceRoot $rootOverride) }
             } else {
                 $pack=Resolve-EchoPersonaVoicePack -RootDir $rootOverride -PersonaId $who
                 if (!$pack.OK) {
@@ -1073,7 +1095,7 @@ function Start-EchoSpeech($Session,[string]$Text,[switch]$Force,[string]$Emotion
                     $result.Reason='persona_voice_unavailable'
                     return $result
                 }
-                $cached=Find-EchoPersonaCachedLine $pack.RootDir $who $Text $clean
+                $cached=Find-EchoPersonaCachedLine $pack.RootDir $who $Text $clean -UseBuiltIn:(Test-EchoDefaultVoiceRoot $rootOverride)
             }
             if ($Session.Backend -eq 'mock') {
                 [void]$Session.MockPersonaRequests.Add([pscustomobject]@{

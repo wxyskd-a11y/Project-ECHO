@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="preload" href="audio/manifest.json?v=20" as="fetch" crossorigin>
+  <link rel="preload" href="audio/manifest.json?v=23" as="fetch" crossorigin>
   <title>Project ECHO · 回响计划 — Windows 桌面个人陪伴助手</title>
   <meta name="description" content="Project ECHO（回响计划）是一款默认离线运行的 Windows 桌面陪伴助手，内置 Claude、牧濑红莉栖与 GPT 龙娘三位 Live2D 角色、专注计时与按角色隔离记忆。">
   <meta property="og:title" content="Project ECHO · 回响计划">
@@ -736,7 +736,7 @@ cd Project-ECHO
                 <div class="model-drawer-head">
                   <strong>语音引擎</strong>
                   <div class="byok-actions">
-                    <button type="button" class="preset-chip" id="web-gsv-preset-echo">本机双角色 GSV</button>
+                    <button type="button" class="preset-chip" id="web-gsv-preset-echo">本机三角色 GSV</button>
                     <button type="button" class="preset-chip" id="web-gsv-preset-hayami">早见沙织预设</button>
                   </div>
                 </div>
@@ -750,7 +750,7 @@ cd Project-ECHO
                   <label class="byok-field"><span>参考语言</span><select id="web-gsv-promptLang"><option value="ja">日语 · ja</option><option value="zh">中文 · zh</option><option value="en">英语 · en</option><option value="auto">自动</option></select></label>
                   <label class="byok-field"><span>朗读语言</span><select id="web-gsv-textLang"><option value="ja">日语 · ja</option><option value="zh">中文 · zh</option><option value="en">英语 · en</option><option value="auto">自动</option></select></label>
                   <label class="byok-field"><span>语速（0.5–2.0）</span><input id="web-gsv-speed" type="number" min="0.5" max="2" step="0.1"></label>
-                  <label class="byok-field"><span>OpenAI 音色</span><input id="web-gsv-voice" placeholder="hayami_saori"></label>
+                  <label class="byok-field"><span>OpenAI 音色</span><input id="web-gsv-voice" placeholder="自动跟随角色"></label>
                 </div>
                 <div class="byok-actions">
                   <button type="button" class="byok-btn is-primary" id="web-gsv-save">保存并启用</button>
@@ -758,7 +758,7 @@ cd Project-ECHO
                   <button type="button" class="byok-btn is-ghost" id="web-gsv-clear">清空密钥</button>
                   <span class="byok-status" id="web-gsv-status" role="status"></span>
                 </div>
-                <p class="byok-privacy">内置台词已自带 Claude / 牧濑红莉栖原声音频；如需自由回复原声合成可运行本机 <code>Start-EchoWebVoice.ps1</code>。密钥仅留当前标签页。</p>
+                <p class="byok-privacy">三位角色的内置日语台词都可直接试听。要用角色音色朗读自由回复，可在本机运行 <code>Start-EchoWebVoice.ps1</code>。密钥仅留当前标签页。</p>
               </div>
 
               <!-- Collapsible Model Settings Drawer -->
@@ -918,6 +918,6 @@ cd Project-ECHO
   </div>
   <script src="scenes.js?v=moongrass-21"></script>
   <script src="cursor-fx.js?v=moongrass-21"></script>
-  <script src="app.js?v=moongrass-21"></script>
+  <script src="app.js?v=moongrass-22"></script>
 </body>
 </html>
