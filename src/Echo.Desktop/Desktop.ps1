@@ -257,9 +257,27 @@ Update-CompanionView
 if (Get-Command Apply-EchoDesktopTheme -ErrorAction SilentlyContinue) { Apply-EchoDesktopTheme -Force }
 Set-Lounge $true
 
+# Independent launches (station and pet) share only the selected persona.
+# Do not submit a second message, save the preference back or replay speech.
+function Sync-EchoSelectedPersona {
+    if ($TestUI -or $PreviewPersona) { return }
+    $id=Read-EchoPreference $preferencePath
+    if (!$id -or $id -eq $state.Persona.id) { return }
+    $target=$state.Personas | Where-Object { $_.id -eq $id } | Select-Object -First 1
+    if (!$target) { return }
+    Interrupt-EchoVoice
+    $state.Persona=$target
+    $state.Text=if (!$state.Deadline) { $target.greeting }
+        elseif ($null -ne $ui.Paused) { '专注计时仍在暂停中。' }
+        else { '专注计时还在继续。' }
+    $state.Notify=$false
+    Update-CompanionView
+}
+
 $timer=[Windows.Threading.DispatcherTimer]::new()
 $timer.Interval=[TimeSpan]::FromMilliseconds(250)
 $timer.Add_Tick({
+    Sync-EchoSelectedPersona
     Receive-ModelReplies
     if (Get-Command Step-EchoVoiceTick -ErrorAction SilentlyContinue) { Step-EchoVoiceTick }
     $ui.EmotionTick=($ui.EmotionTick+1)%4

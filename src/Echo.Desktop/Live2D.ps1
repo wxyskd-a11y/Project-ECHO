@@ -239,6 +239,10 @@ function Initialize-EchoLive2DHost {
                 if ((Get-Variable -Name claudeLive -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath $claudeLive.Assets.RootDir)) {
                     $core.SetVirtualHostNameToFolderMapping('echo.claude',$claudeLive.Assets.RootDir,$access)
                 }
+                $rooms=Join-Path $PSScriptRoot '../../site/assets/wallpapers'
+                if (Test-Path -LiteralPath $rooms) {
+                    $core.SetVirtualHostNameToFolderMapping('echo.rooms',(Resolve-Path $rooms).Path,$access)
+                }
                 $wpDir=Join-Path (Join-Path $PSScriptRoot '..\..\runtime') 'wallpapers'
                 if (Test-Path -LiteralPath $wpDir) {
                     $core.SetVirtualHostNameToFolderMapping('echo.wallpapers',$wpDir,$access)

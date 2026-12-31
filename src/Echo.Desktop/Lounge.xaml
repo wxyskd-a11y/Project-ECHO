@@ -1,5 +1,7 @@
 <UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" FontFamily="Microsoft YaHei UI" Foreground="#FAEBD6" TextOptions.TextFormattingMode="Ideal">
 <UserControl.Resources>
+ <SolidColorBrush x:Key="Panel" Color="#382C22"/>
+ <SolidColorBrush x:Key="StageBase" Color="#131210"/>
  <SolidColorBrush x:Key="Gold" Color="#E9A466"/>
  <SolidColorBrush x:Key="Paper" Color="#F9E9D4"/>
  <SolidColorBrush x:Key="Faded" Color="#BEAB96"/>
@@ -7,12 +9,12 @@
  <FontFamily x:Key="Reading">Georgia, Noto Serif SC, STSong, SimSun</FontFamily>
  <Style x:Key="Caption" TargetType="TextBlock">
   <Setter Property="FontFamily" Value="Consolas"/>
-  <Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="{StaticResource Faded}"/>
+  <Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="{DynamicResource Faded}"/>
   <Setter Property="VerticalAlignment" Value="Center"/>
  </Style>
  <Style TargetType="Button">
   <Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-  <Setter Property="FontSize" Value="14"/><Setter Property="Foreground" Value="{StaticResource Paper}"/>
+  <Setter Property="FontSize" Value="14"/><Setter Property="Foreground" Value="{DynamicResource Paper}"/>
   <Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="10,6"/>
   <Setter Property="BorderThickness" Value="1"/><Setter Property="BorderBrush" Value="Transparent"/>
   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
@@ -24,13 +26,13 @@
    </Border>
    <ControlTemplate.Triggers>
     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Wash" Property="Opacity" Value="1"/></Trigger>
-    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Rim" Property="BorderBrush" Value="{StaticResource Gold}"/></Trigger>
+    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Rim" Property="BorderBrush" Value="{DynamicResource Gold}"/></Trigger>
     <Trigger Property="IsPressed" Value="True"><Setter TargetName="Wash" Property="Background" Value="#52453121"/></Trigger>
    </ControlTemplate.Triggers>
   </ControlTemplate></Setter.Value></Setter>
  </Style>
  <Style x:Key="Tool" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Width" Value="36"/><Setter Property="Height" Value="34"/><Setter Property="Padding" Value="0"/></Style>
- <Style x:Key="Icon" TargetType="Path"><Setter Property="Stroke" Value="{StaticResource Faded}"/><Setter Property="StrokeThickness" Value="1.4"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="StrokeLineJoin" Value="Round"/></Style>
+ <Style x:Key="Icon" TargetType="Path"><Setter Property="Stroke" Value="{DynamicResource Faded}"/><Setter Property="StrokeThickness" Value="1.4"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="StrokeLineJoin" Value="Round"/></Style>
 </UserControl.Resources>
 <Viewbox>
 <Grid Width="1000" Height="620" ClipToBounds="True">
@@ -46,7 +48,7 @@
    <Image Name="LoungeMark" Width="50" Height="50" Margin="-7,0,-4,0"/>
    <TextBlock Text="ECHO" FontFamily="Georgia" FontSize="23" Margin="11,0,18,0" VerticalAlignment="Center"/>
    <Border Height="17" Width="1" Background="#644A34"/>
-   <TextBlock Text="暮色电台" FontFamily="{StaticResource Reading}" FontSize="15" Margin="18,0" Foreground="{StaticResource Faded}" VerticalAlignment="Center"/>
+   <TextBlock Text="暮色电台" FontFamily="{StaticResource Reading}" FontSize="15" Margin="18,0" Foreground="{DynamicResource Faded}" VerticalAlignment="Center"/>
   </StackPanel>
  </Grid>
  <Viewbox Margin="272,0,12,0" HorizontalAlignment="Right" StretchDirection="DownOnly">
@@ -72,20 +74,20 @@
   <Button Name="Quit" Style="{StaticResource Tool}" ToolTip="退出"><Path Style="{StaticResource Icon}" Data="M0 0L12 12 M0 12L12 0"/></Button>
   </StackPanel>
  </Viewbox>
- <Border VerticalAlignment="Bottom" Height="1" Background="{StaticResource Rule}" Margin="30,0"/>
+ <Border VerticalAlignment="Bottom" Height="1" Background="{DynamicResource Rule}" Margin="30,0"/>
  <Grid Grid.Row="1" Margin="50,0,45,0">
   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="58"/><ColumnDefinition Width="306"/></Grid.ColumnDefinitions>
   <Grid>
    <Grid.RowDefinitions><RowDefinition Height="68"/><RowDefinition/><RowDefinition Height="88"/></Grid.RowDefinitions>
    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-    <Path Data="M0 5H4L7 1L10 10L13 4L15 6H22" Stroke="{StaticResource Gold}" StrokeThickness="1.6" VerticalAlignment="Center"/>
+    <Path Data="M0 5H4L7 1L10 10L13 4L15 6H22" Stroke="{DynamicResource Gold}" StrokeThickness="1.6" VerticalAlignment="Center"/>
     <TextBlock Name="Speaker" Text="Claude" FontFamily="{StaticResource Reading}" FontSize="18" Margin="10,0" VerticalAlignment="Center"/>
-    <TextBlock Name="ModelLabel" MaxWidth="252" TextTrimming="CharacterEllipsis" Text="·   本地对话" Foreground="{StaticResource Faded}" FontSize="12" VerticalAlignment="Center" Cursor="Hand"/>
+    <TextBlock Name="ModelLabel" MaxWidth="252" TextTrimming="CharacterEllipsis" Text="·   本地对话" Foreground="{DynamicResource Faded}" FontSize="12" VerticalAlignment="Center" Cursor="Hand"/>
    </StackPanel>
    <TextBlock Name="Date" HorizontalAlignment="Right" Style="{StaticResource Caption}"/>
    <Grid Grid.Row="1" Name="Welcome">
     <StackPanel VerticalAlignment="Center" Margin="0,0,0,36">
-     <TextBlock Name="Salute" FontSize="36" Foreground="{StaticResource Paper}" FontFamily="{StaticResource Reading}" Text="晚上好。"/>
+     <TextBlock Name="Salute" FontSize="36" Foreground="{DynamicResource Paper}" FontFamily="{StaticResource Reading}" Text="晚上好。"/>
      <TextBlock Name="Invitation" FontFamily="{StaticResource Reading}" FontSize="25" Foreground="#E0B78F" Margin="1,13,0,0" Text="今天想从哪里聊起？"/>
      <StackPanel Orientation="Horizontal" Margin="2,48,0,0">
       <Button Name="Study" BorderBrush="#58432E" Padding="14,10"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M0 1 Q4 -1 8 2 Q12 -1 16 1 V13 Q12 11 8 14 Q4 11 0 13 Z M8 2V14"/><TextBlock Margin="10,0,0,0">陪我学 C 语言</TextBlock></StackPanel></Button>
@@ -96,15 +98,15 @@
    <ScrollViewer Grid.Row="1" Name="Transcript" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,0,16" Focusable="False">
     <StackPanel Name="Messages"/>
    </ScrollViewer>
-   <Border Grid.Row="2" Background="#B825211D" CornerRadius="13" BorderThickness="1">
-    <Border.Style><Style TargetType="Border"><Setter Property="BorderBrush" Value="#64503D"/><Style.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="{StaticResource Gold}"/></Trigger></Style.Triggers></Style></Border.Style>
+   <Border Grid.Row="2" Background="{DynamicResource Panel}" CornerRadius="13" BorderThickness="1">
+    <Border.Style><Style TargetType="Border"><Setter Property="BorderBrush" Value="{DynamicResource Rule}"/><Style.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource Gold}"/></Trigger></Style.Triggers></Style></Border.Style>
     <Grid>
-     <TextBlock Name="Prompt" Margin="20,16,112,0" Foreground="#B29B81" FontSize="15" IsHitTestVisible="False"/>
-     <TextBox Name="Draft" AcceptsReturn="True" MaxLength="8000" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="16,13,112,12" Foreground="{StaticResource Paper}" CaretBrush="{StaticResource Gold}" Background="Transparent" BorderThickness="0" FontSize="16"/>
+     <TextBlock Name="Prompt" Margin="20,16,112,0" Foreground="{DynamicResource Faded}" FontSize="15" IsHitTestVisible="False"/>
+     <TextBox Name="Draft" AcceptsReturn="True" MaxLength="8000" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="16,13,112,12" Foreground="{DynamicResource Paper}" CaretBrush="{DynamicResource Gold}" Background="Transparent" BorderThickness="0" FontSize="16"/>
      <Button Name="VoicePtt" Width="38" Height="38" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,60,14" Padding="0" ToolTip="按键说话（默认关闭麦克风，点击或先在「语音」抽屉启用）">
       <Button.Template><ControlTemplate TargetType="Button">
        <Grid>
-        <Ellipse Name="MicRing" Fill="{TemplateBinding Background}" Stroke="{StaticResource Gold}"/>
+        <Ellipse Name="MicRing" Fill="{TemplateBinding Background}" Stroke="{DynamicResource Gold}"/>
         <Path HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.6" Data="M4 4A4 4 0 0 1 12 4V10A4 4 0 0 1 4 10Z M1 9V10A7 7 0 0 0 15 10V9 M8 17V21 M4 21H12"/>
        </Grid>
        <ControlTemplate.Triggers>
@@ -114,7 +116,7 @@
       </ControlTemplate></Button.Template>
      </Button>
      <Button Name="Post" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="14" Padding="0" ToolTip="发送 · Enter">
-      <Grid Width="38" Height="38"><Ellipse Fill="{StaticResource Gold}"/><Path HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="#321F12" StrokeThickness="2" Data="M0 7L7 0L14 7 M7 0V16"/></Grid>
+      <Grid Width="38" Height="38"><Ellipse Fill="{DynamicResource Gold}"/><Path HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="#321F12" StrokeThickness="2" Data="M0 7L7 0L14 7 M7 0V16"/></Grid>
      </Button>
     </Grid>
    </Border>
@@ -122,59 +124,59 @@
   <Grid Grid.Column="2" Margin="0,17,0,0">
    <Grid.RowDefinitions><RowDefinition Height="373"/><RowDefinition Height="18"/><RowDefinition/></Grid.RowDefinitions>
    <Path Data="M10.00,153.00L2.00,153.00 M10.14,146.76L7.14,146.63 M10.54,140.54L7.56,140.28 M11.22,134.33L8.25,133.94 M12.17,128.17L9.22,127.65 M13.39,122.05L10.46,121.40 M14.87,115.99L7.15,113.92 M16.62,110.00L13.76,109.10 M18.62,104.09L15.80,103.07 M20.89,98.28L18.11,97.13 M23.40,92.57L20.68,91.30 M26.16,86.97L23.50,85.58 M29.16,81.50L22.23,77.50 M32.40,76.17L29.86,74.55 M35.86,70.98L33.40,69.26 M39.55,65.95L37.17,64.12 M43.46,61.08L41.16,59.15 M47.57,56.39L45.36,54.36 M51.88,51.88L46.23,46.23 M56.39,47.57L54.36,45.36 M61.08,43.46L59.15,41.16 M65.95,39.55L64.12,37.17 M70.98,35.86L69.26,33.40 M76.17,32.40L74.55,29.86 M81.50,29.16L77.50,22.23 M86.97,26.16L85.58,23.50 M92.57,23.40L91.30,20.68 M98.28,20.89L97.13,18.11 M104.09,18.62L103.07,15.80 M110.00,16.62L109.10,13.76 M115.99,14.87L113.92,7.15 M122.05,13.39L121.40,10.46 M128.17,12.17L127.65,9.22 M134.33,11.22L133.94,8.25 M140.54,10.54L140.28,7.56 M146.76,10.14L146.63,7.14 M153.00,10.00L153.00,2.00 M159.24,10.14L159.37,7.14 M165.46,10.54L165.72,7.56 M171.67,11.22L172.06,8.25 M177.83,12.17L178.35,9.22 M183.95,13.39L184.60,10.46 M190.01,14.87L192.08,7.15 M196.00,16.62L196.90,13.76 M201.91,18.62L202.93,15.80 M207.72,20.89L208.87,18.11 M213.43,23.40L214.70,20.68 M219.03,26.16L220.42,23.50 M224.50,29.16L228.50,22.23 M229.83,32.40L231.45,29.86 M235.02,35.86L236.74,33.40 M240.05,39.55L241.88,37.17 M244.92,43.46L246.85,41.16 M249.61,47.57L251.64,45.36 M254.12,51.88L259.77,46.23 M258.43,56.39L260.64,54.36 M262.54,61.08L264.84,59.15 M266.45,65.95L268.83,64.12 M270.14,70.98L272.60,69.26 M273.60,76.17L276.14,74.55 M276.84,81.50L283.77,77.50 M279.84,86.97L282.50,85.58 M282.60,92.57L285.32,91.30 M285.11,98.28L287.89,97.13 M287.38,104.09L290.20,103.07 M289.38,110.00L292.24,109.10 M291.13,115.99L298.85,113.92 M292.61,122.05L295.54,121.40 M293.83,128.17L296.78,127.65 M294.78,134.33L297.75,133.94 M295.46,140.54L298.44,140.28 M295.86,146.76L298.86,146.63 M296.00,153.00L304.00,153.00" Stroke="#A17950" Opacity=".7" StrokeThickness="1.1"/>
-   <Grid Name="Portal" Width="272" Height="355" VerticalAlignment="Bottom">
-    <Grid.Background><RadialGradientBrush Center=".5,.24" GradientOrigin=".5,.24" RadiusX=".78" RadiusY=".86"><GradientStop Color="#7A4C2C"/><GradientStop Offset=".56" Color="#3E271A"/><GradientStop Offset="1" Color="#1A130F"/></RadialGradientBrush></Grid.Background>
+   <Grid Background="{DynamicResource StageBase}" Name="Portal" Width="272" Height="355" VerticalAlignment="Bottom">
+
     <Grid.Clip><PathGeometry Figures="M0 355V136 A136 136 0 0 1 272 136 V355Z"/></Grid.Clip>
     <Grid Name="Scenery" ClipToBounds="True"/>
     <Grid Name="Figure"/>
     <Rectangle IsHitTestVisible="False"><Rectangle.Fill><LinearGradientBrush StartPoint=".5,0" EndPoint=".5,1"><GradientStop Color="#00000000"/><GradientStop Offset=".62" Color="#00000000"/><GradientStop Offset="1" Color="#EB160F0A"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
-    <TextBlock Name="Signature" FontFamily="{StaticResource Reading}" Foreground="#FFF3DB" FontStyle="Italic" FontSize="30" VerticalAlignment="Bottom" Margin="18,0,0,13"/>
+    <TextBlock Name="Signature" FontFamily="{StaticResource Reading}" Foreground="{DynamicResource Paper}" FontStyle="Italic" FontSize="30" VerticalAlignment="Bottom" Margin="18,0,0,13"/>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,9,14">
-     <Button Name="StagePick" Style="{StaticResource Tool}" ToolTip="切换角色形象与背景"><Path Style="{StaticResource Icon}" Stroke="#FFEED5" Data="M0 1H15V13H0Z M1 11L5 6L9 10L12 7L15 10 M10 4H12V6H10Z"/></Button>
-     <Button Name="Film" Style="{StaticResource Tool}" ToolTip="播放或暂停"><Path Name="FilmIcon" Fill="#FFEED5" Data="M0 0H4V14H0Z M8 0H12V14H8Z"/></Button>
-     <Button Name="Change" Style="{StaticResource Tool}" ToolTip="切换角色"><Path Style="{StaticResource Icon}" Stroke="#FFEED5" Data="M0 4H15L11 0 M15 11H0L4 15"/></Button>
+     <Button Name="StagePick" Style="{StaticResource Tool}" ToolTip="切换角色形象与背景"><Path Style="{StaticResource Icon}" Stroke="{DynamicResource Paper}" Data="M0 1H15V13H0Z M1 11L5 6L9 10L12 7L15 10 M10 4H12V6H10Z"/></Button>
+     <Button Name="Film" Style="{StaticResource Tool}" ToolTip="播放或暂停"><Path Name="FilmIcon" Fill="{DynamicResource Paper}" Data="M0 0H4V14H0Z M8 0H12V14H8Z"/></Button>
+     <Button Name="Change" Style="{StaticResource Tool}" ToolTip="切换角色"><Path Style="{StaticResource Icon}" Stroke="{DynamicResource Paper}" Data="M0 4H15L11 0 M15 11H0L4 15"/></Button>
     </StackPanel>
    </Grid>
-   <Path Name="Halo" Data="M17 373V154 A136 136 0 0 1 289 154 V373Z" Stroke="{StaticResource Gold}" Opacity=".48" IsHitTestVisible="False"/>
+   <Path Name="Halo" Data="M17 373V154 A136 136 0 0 1 289 154 V373Z" Stroke="{DynamicResource Gold}" Opacity=".48" IsHitTestVisible="False"/>
    <Grid Grid.Row="2" Margin="17,2,17,0">
     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left">
-     <TextBlock Name="TimerLabel" Foreground="{StaticResource Faded}" FontSize="13">专注计时</TextBlock>
+     <TextBlock Name="TimerLabel" Foreground="{DynamicResource Faded}" FontSize="13">专注计时</TextBlock>
      <TextBlock Name="Time" FontSize="37" FontFamily="Georgia" Text="25:00" Margin="0,3,0,0"/>
     </StackPanel>
     <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal">
-     <Button Name="TimerAction" BorderBrush="#8D6744" Foreground="{StaticResource Gold}" Padding="14,11" Content="开始专注"/>
-     <Button Name="Stop" Visibility="Collapsed" ToolTip="结束计时" Style="{StaticResource Tool}"><Rectangle Width="11" Height="11" Fill="{StaticResource Faded}"/></Button>
+     <Button Name="TimerAction" BorderBrush="{DynamicResource Gold}" Foreground="{DynamicResource Gold}" Padding="14,11" Content="开始专注"/>
+     <Button Name="Stop" Visibility="Collapsed" ToolTip="结束计时" Style="{StaticResource Tool}"><Rectangle Width="11" Height="11" Fill="{DynamicResource Faded}"/></Button>
     </StackPanel>
    </Grid>
   </Grid>
  </Grid>
  <TextBlock Grid.Row="2" Text="Enter 发送    /    Shift + Enter 换行" Margin="53,0" Foreground="#A2917F" VerticalAlignment="Center" FontSize="11"/>
- <Button Grid.Row="2" Name="AbortReply" HorizontalAlignment="Left" Margin="288,3,0,3" Visibility="Collapsed" Foreground="{StaticResource Gold}" FontSize="13" Content="停止生成"/>
- <Button Grid.Row="2" Name="RetryReply" HorizontalAlignment="Left" Margin="288,3,0,3" Visibility="Collapsed" Foreground="{StaticResource Gold}" FontSize="12" Content="重试上一条" ToolTip="重新请求上一条模型回复"/>
- <Button Grid.Row="2" Name="VoiceStopBar" HorizontalAlignment="Left" Margin="390,3,0,3" Visibility="Collapsed" Foreground="{StaticResource Gold}" FontSize="12" Content="停止朗读" ToolTip="立即中断当前语音朗读（Esc）"/>
- <TextBlock Grid.Row="2" Name="VoiceLiveBar" Margin="600,0,28,0" VerticalAlignment="Center" Visibility="Collapsed" Foreground="{StaticResource Gold}" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
- <Button Grid.Row="2" Name="Commands" HorizontalAlignment="Left" Margin="500,3,0,3" Foreground="{StaticResource Faded}" FontSize="12" Content="指令帮助"/>
- <Border Name="Shelf" Grid.Row="1" Grid.RowSpan="2" Width="288" HorizontalAlignment="Left" Background="#FF181511" BorderBrush="{StaticResource Rule}" BorderThickness="0,0,1,0" Visibility="Collapsed">
+ <Button Grid.Row="2" Name="AbortReply" HorizontalAlignment="Left" Margin="288,3,0,3" Visibility="Collapsed" Foreground="{DynamicResource Gold}" FontSize="13" Content="停止生成"/>
+ <Button Grid.Row="2" Name="RetryReply" HorizontalAlignment="Left" Margin="288,3,0,3" Visibility="Collapsed" Foreground="{DynamicResource Gold}" FontSize="12" Content="重试上一条" ToolTip="重新请求上一条模型回复"/>
+ <Button Grid.Row="2" Name="VoiceStopBar" HorizontalAlignment="Left" Margin="390,3,0,3" Visibility="Collapsed" Foreground="{DynamicResource Gold}" FontSize="12" Content="停止朗读" ToolTip="立即中断当前语音朗读（Esc）"/>
+ <TextBlock Grid.Row="2" Name="VoiceLiveBar" Margin="600,0,28,0" VerticalAlignment="Center" Visibility="Collapsed" Foreground="{DynamicResource Gold}" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
+ <Button Grid.Row="2" Name="Commands" HorizontalAlignment="Left" Margin="500,3,0,3" Foreground="{DynamicResource Faded}" FontSize="12" Content="指令帮助"/>
+ <Border Name="Shelf" Grid.Row="1" Grid.RowSpan="2" Width="288" HorizontalAlignment="Left" Background="#FF181511" BorderBrush="{DynamicResource Rule}" BorderThickness="0,0,1,0" Visibility="Collapsed">
   <DockPanel Margin="16,10,16,20">
-   <Button DockPanel.Dock="Top" Name="DismissShelf" Content="本次会话                         ×" Foreground="{StaticResource Gold}" HorizontalContentAlignment="Left" Height="46"/>
-   <TextBlock DockPanel.Dock="Bottom" Foreground="{StaticResource Faded}" FontSize="12" Text="退出应用后不保留对话。" Margin="10,12,0,0"/>
+   <Button DockPanel.Dock="Top" Name="DismissShelf" Content="本次会话                         ×" Foreground="{DynamicResource Gold}" HorizontalContentAlignment="Left" Height="46"/>
+   <TextBlock DockPanel.Dock="Bottom" Foreground="{DynamicResource Faded}" FontSize="12" Text="退出应用后不保留对话。" Margin="10,12,0,0"/>
    <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Name="Sessions"/></ScrollViewer>
   </DockPanel>
  </Border>
- <Border Name="PlanShelf" Grid.Row="1" Grid.RowSpan="2" Width="346" HorizontalAlignment="Left" Background="#FF181511" BorderBrush="{StaticResource Rule}" BorderThickness="0,0,1,0" Visibility="Collapsed">
+ <Border Name="PlanShelf" Grid.Row="1" Grid.RowSpan="2" Width="346" HorizontalAlignment="Left" Background="#FF181511" BorderBrush="{DynamicResource Rule}" BorderThickness="0,0,1,0" Visibility="Collapsed">
   <DockPanel Margin="16,10,16,16">
    <Grid DockPanel.Dock="Top" Height="42">
     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-     <TextBlock Text="今日计划表" Foreground="{StaticResource Gold}" FontFamily="{StaticResource Reading}" FontSize="17" VerticalAlignment="Center"/>
-     <TextBlock Name="PlanStats" Foreground="{StaticResource Faded}" FontSize="12" Margin="10,2,0,0" VerticalAlignment="Center"/>
+     <TextBlock Text="今日计划表" Foreground="{DynamicResource Gold}" FontFamily="{StaticResource Reading}" FontSize="17" VerticalAlignment="Center"/>
+     <TextBlock Name="PlanStats" Foreground="{DynamicResource Faded}" FontSize="12" Margin="10,2,0,0" VerticalAlignment="Center"/>
     </StackPanel>
-    <Button Name="DismissPlan" HorizontalAlignment="Right" Content="×" FontSize="18" Padding="8,2" Foreground="{StaticResource Faded}" ToolTip="关闭计划表"/>
+    <Button Name="DismissPlan" HorizontalAlignment="Right" Content="×" FontSize="18" Padding="8,2" Foreground="{DynamicResource Faded}" ToolTip="关闭计划表"/>
    </Grid>
    <Border DockPanel.Dock="Top" Background="#231D18" BorderBrush="#4C3D2E" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,4,0,10">
     <StackPanel>
      <Grid Height="30">
       <TextBlock Name="PlanTitleHint" Text="添加今日计划，如：复习 C 语言指针" Foreground="#8E7B67" FontSize="12" VerticalAlignment="Center" Margin="6,0,0,0" IsHitTestVisible="False"/>
-      <TextBox Name="PlanTitle" MaxLength="120" Background="Transparent" Foreground="{StaticResource Paper}" CaretBrush="{StaticResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" Padding="4,0" FontSize="13"/>
+      <TextBox Name="PlanTitle" MaxLength="120" Background="Transparent" Foreground="{DynamicResource Paper}" CaretBrush="{DynamicResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" Padding="4,0" FontSize="13"/>
      </Grid>
      <Border Height="1" Background="#3B2F24" Margin="0,4,0,6"/>
      <Grid>
@@ -182,31 +184,31 @@
       <Border Background="#1B1612" BorderBrush="#47382B" BorderThickness="1" CornerRadius="5" Height="28">
        <Grid>
         <TextBlock Name="PlanTimeHint" Text="20:30 可选" Foreground="#7D6C5A" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0" IsHitTestVisible="False"/>
-        <TextBox Name="PlanTime" MaxLength="12" Background="Transparent" Foreground="{StaticResource Paper}" CaretBrush="{StaticResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" Padding="5,0" FontSize="12"/>
+        <TextBox Name="PlanTime" MaxLength="12" Background="Transparent" Foreground="{DynamicResource Paper}" CaretBrush="{DynamicResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" Padding="5,0" FontSize="12"/>
        </Grid>
       </Border>
       <Border Grid.Column="2" Background="#1B1612" BorderBrush="#47382B" BorderThickness="1" CornerRadius="5" Height="28">
-       <TextBox Name="PlanMinutes" Text="25" MaxLength="3" Background="Transparent" Foreground="{StaticResource Paper}" CaretBrush="{StaticResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" HorizontalContentAlignment="Center" FontSize="12"/>
+       <TextBox Name="PlanMinutes" Text="25" MaxLength="3" Background="Transparent" Foreground="{DynamicResource Paper}" CaretBrush="{DynamicResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" HorizontalContentAlignment="Center" FontSize="12"/>
       </Border>
-      <TextBlock Grid.Column="3" Text="分钟" Foreground="{StaticResource Faded}" FontSize="11" VerticalAlignment="Center" Margin="5,0,0,0"/>
-      <Button Grid.Column="5" Name="PlanAdd" Background="{StaticResource Gold}" Foreground="#25190F" Padding="12,4" FontSize="12" Content="添加"/>
+      <TextBlock Grid.Column="3" Text="分钟" Foreground="{DynamicResource Faded}" FontSize="11" VerticalAlignment="Center" Margin="5,0,0,0"/>
+      <Button Grid.Column="5" Name="PlanAdd" Background="{DynamicResource Gold}" Foreground="#25190F" Padding="12,4" FontSize="12" Content="添加"/>
      </Grid>
-     <TextBlock Name="PlanFeedback" Foreground="{StaticResource Gold}" FontSize="11" Margin="2,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+     <TextBlock Name="PlanFeedback" Foreground="{DynamicResource Gold}" FontSize="11" Margin="2,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
     </StackPanel>
    </Border>
-   <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Rule}" BorderThickness="0,1,0,0" Padding="0,10,0,0" Margin="0,10,0,0">
+   <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Rule}" BorderThickness="0,1,0,0" Padding="0,10,0,0" Margin="0,10,0,0">
     <StackPanel>
      <Grid Margin="0,0,0,8">
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-       <TextBlock Text="主动陪伴" Foreground="{StaticResource Faded}" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
+       <TextBlock Text="主动陪伴" Foreground="{DynamicResource Faded}" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
        <Button Name="ProSilent" Padding="8,3" FontSize="11" Content="静默"/>
        <Button Name="ProGentle" Padding="8,3" FontSize="11" Content="柔和" Margin="3,0,0,0"/>
        <Button Name="ProActive" Padding="8,3" FontSize="11" Content="活跃" Margin="3,0,0,0"/>
       </StackPanel>
-      <Button Name="ProPing" HorizontalAlignment="Right" Padding="9,3" FontSize="11" BorderBrush="#5A4532" Foreground="{StaticResource Gold}" Content="搭话" ToolTip="让角色现在主动打个招呼"/>
+      <Button Name="ProPing" HorizontalAlignment="Right" Padding="9,3" FontSize="11" BorderBrush="#5A4532" Foreground="{DynamicResource Gold}" Content="搭话" ToolTip="让角色现在主动打个招呼"/>
      </Grid>
      <Grid>
-      <CheckBox Name="ProUseApi" Content="主动搭话调用 API" Foreground="{StaticResource Faded}" FontSize="11" VerticalContentAlignment="Center" ToolTip="关闭时使用零费用本地主动问候；开启后在 API 模式下由模型生成"/>
+      <CheckBox Name="ProUseApi" Content="主动搭话调用 API" Foreground="{DynamicResource Faded}" FontSize="11" VerticalContentAlignment="Center" ToolTip="关闭时使用零费用本地主动问候；开启后在 API 模式下由模型生成"/>
       <TextBlock Name="ProQuiet" HorizontalAlignment="Right" Foreground="#988673" FontSize="11" VerticalAlignment="Center" Text="免打扰 23:30–07:30"/>
      </Grid>
     </StackPanel>
@@ -219,26 +221,26 @@
    </Grid>
   </DockPanel>
  </Border>
- <Border Name="MemoryShelf" Grid.Row="1" Grid.RowSpan="2" Width="356" HorizontalAlignment="Left" Background="#FF181511" BorderBrush="{StaticResource Rule}" BorderThickness="0,0,1,0" Visibility="Collapsed">
+ <Border Name="MemoryShelf" Grid.Row="1" Grid.RowSpan="2" Width="356" HorizontalAlignment="Left" Background="#FF181511" BorderBrush="{DynamicResource Rule}" BorderThickness="0,0,1,0" Visibility="Collapsed">
   <DockPanel Margin="16,10,16,16">
    <Grid DockPanel.Dock="Top" Height="42">
     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-     <TextBlock Text="长期记忆" Foreground="{StaticResource Gold}" FontFamily="{StaticResource Reading}" FontSize="17" VerticalAlignment="Center"/>
-     <TextBlock Name="MemoryStats" Foreground="{StaticResource Faded}" FontSize="12" Margin="10,2,0,0" VerticalAlignment="Center"/>
+     <TextBlock Text="长期记忆" Foreground="{DynamicResource Gold}" FontFamily="{StaticResource Reading}" FontSize="17" VerticalAlignment="Center"/>
+     <TextBlock Name="MemoryStats" Foreground="{DynamicResource Faded}" FontSize="12" Margin="10,2,0,0" VerticalAlignment="Center"/>
     </StackPanel>
-    <Button Name="DismissMemory" HorizontalAlignment="Right" Content="×" FontSize="18" Padding="8,2" Foreground="{StaticResource Faded}" ToolTip="关闭长期记忆"/>
+    <Button Name="DismissMemory" HorizontalAlignment="Right" Content="×" FontSize="18" Padding="8,2" Foreground="{DynamicResource Faded}" ToolTip="关闭长期记忆"/>
    </Grid>
    <Border DockPanel.Dock="Top" Background="#1D1813" BorderBrush="#47382B" BorderThickness="1" CornerRadius="7" Height="30" Margin="0,2,0,8">
     <Grid>
      <TextBlock Name="MemorySearchHint" Text="搜索当前角色的记忆内容或标签…" Foreground="#7D6C5A" FontSize="11.5" VerticalAlignment="Center" Margin="9,0,0,0" IsHitTestVisible="False"/>
-     <TextBox Name="MemorySearch" MaxLength="80" Background="Transparent" Foreground="{StaticResource Paper}" CaretBrush="{StaticResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" Padding="7,0" FontSize="12"/>
+     <TextBox Name="MemorySearch" MaxLength="80" Background="Transparent" Foreground="{DynamicResource Paper}" CaretBrush="{DynamicResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" Padding="7,0" FontSize="12"/>
     </Grid>
    </Border>
    <Border DockPanel.Dock="Top" Background="#231D18" BorderBrush="#4C3D2E" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,10">
     <StackPanel>
      <Grid MinHeight="38">
       <TextBlock Name="MemoryContentHint" Text="添加一条长期记忆，如：我正在复习 C 语言指针" Foreground="#8E7B67" FontSize="12" VerticalAlignment="Top" Margin="6,5,0,0" IsHitTestVisible="False"/>
-      <TextBox Name="MemoryContent" MaxLength="300" TextWrapping="Wrap" MaxHeight="76" VerticalScrollBarVisibility="Auto" Background="Transparent" Foreground="{StaticResource Paper}" CaretBrush="{StaticResource Gold}" BorderThickness="0" Padding="4,4" FontSize="12.5"/>
+      <TextBox Name="MemoryContent" MaxLength="300" TextWrapping="Wrap" MaxHeight="76" VerticalScrollBarVisibility="Auto" Background="Transparent" Foreground="{DynamicResource Paper}" CaretBrush="{DynamicResource Gold}" BorderThickness="0" Padding="4,4" FontSize="12.5"/>
      </Grid>
      <Border Height="1" Background="#3B2F24" Margin="0,4,0,6"/>
      <Grid>
@@ -246,18 +248,18 @@
       <Border Background="#1B1612" BorderBrush="#47382B" BorderThickness="1" CornerRadius="5" Height="28">
        <Grid>
         <TextBlock Name="MemoryTagHint" Text="标签 可选" Foreground="#7D6C5A" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0" IsHitTestVisible="False"/>
-        <TextBox Name="MemoryTag" MaxLength="24" Background="Transparent" Foreground="{StaticResource Paper}" CaretBrush="{StaticResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" Padding="5,0" FontSize="12"/>
+        <TextBox Name="MemoryTag" MaxLength="24" Background="Transparent" Foreground="{DynamicResource Paper}" CaretBrush="{DynamicResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" Padding="5,0" FontSize="12"/>
        </Grid>
       </Border>
-      <Button Grid.Column="2" Name="MemoryCancelEdit" Padding="9,4" FontSize="12" Foreground="{StaticResource Faded}" Content="取消" Margin="0,0,4,0" Visibility="Collapsed"/>
-      <Button Grid.Column="3" Name="MemorySave" Background="{StaticResource Gold}" Foreground="#25190F" Padding="12,4" FontSize="12" Content="保存"/>
+      <Button Grid.Column="2" Name="MemoryCancelEdit" Padding="9,4" FontSize="12" Foreground="{DynamicResource Faded}" Content="取消" Margin="0,0,4,0" Visibility="Collapsed"/>
+      <Button Grid.Column="3" Name="MemorySave" Background="{DynamicResource Gold}" Foreground="#25190F" Padding="12,4" FontSize="12" Content="保存"/>
      </Grid>
-     <TextBlock Name="MemoryFeedback" Foreground="{StaticResource Gold}" FontSize="11" Margin="2,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+     <TextBlock Name="MemoryFeedback" Foreground="{DynamicResource Gold}" FontSize="11" Margin="2,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
     </StackPanel>
    </Border>
-   <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Rule}" BorderThickness="0,1,0,0" Padding="0,10,0,0" Margin="0,10,0,0">
+   <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Rule}" BorderThickness="0,1,0,0" Padding="0,10,0,0" Margin="0,10,0,0">
     <Grid>
-     <CheckBox Name="MemoryInjectApi" Content="对话时注入模型上下文" Foreground="{StaticResource Faded}" FontSize="11" VerticalContentAlignment="Center" ToolTip="仅注入当前角色的已保存记忆，关闭后不会随 API 请求发送"/>
+     <CheckBox Name="MemoryInjectApi" Content="对话时注入模型上下文" Foreground="{DynamicResource Faded}" FontSize="11" VerticalContentAlignment="Center" ToolTip="仅注入当前角色的已保存记忆，关闭后不会随 API 请求发送"/>
      <Button Name="MemoryClear" HorizontalAlignment="Right" Padding="8,2" FontSize="11" Foreground="#988673" Content="清空" ToolTip="清空当前角色的长期记忆"/>
     </Grid>
    </Border>
@@ -269,66 +271,66 @@
    </Grid>
   </DockPanel>
  </Border>
- <Border Name="BridgeShelf" Grid.Row="1" Grid.RowSpan="2" Width="374" HorizontalAlignment="Left" Background="#FF181511" BorderBrush="{StaticResource Rule}" BorderThickness="0,0,1,0" Visibility="Collapsed">
+ <Border Name="BridgeShelf" Grid.Row="1" Grid.RowSpan="2" Width="374" HorizontalAlignment="Left" Background="#FF181511" BorderBrush="{DynamicResource Rule}" BorderThickness="0,0,1,0" Visibility="Collapsed">
   <DockPanel Margin="16,10,16,14">
    <Grid DockPanel.Dock="Top" Height="42">
     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-     <TextBlock Text="QQ · AstrBot 桥接" Foreground="{StaticResource Gold}" FontFamily="{StaticResource Reading}" FontSize="17" VerticalAlignment="Center"/>
-     <TextBlock Name="BridgeStatusText" Text="未连接" Foreground="{StaticResource Faded}" FontSize="11.5" Margin="10,2,0,0" VerticalAlignment="Center"/>
+     <TextBlock Text="QQ · AstrBot 桥接" Foreground="{DynamicResource Gold}" FontFamily="{StaticResource Reading}" FontSize="17" VerticalAlignment="Center"/>
+     <TextBlock Name="BridgeStatusText" Text="未连接" Foreground="{DynamicResource Faded}" FontSize="11.5" Margin="10,2,0,0" VerticalAlignment="Center"/>
     </StackPanel>
-    <Button Name="DismissBridge" HorizontalAlignment="Right" Content="×" FontSize="18" Padding="8,2" Foreground="{StaticResource Faded}" ToolTip="关闭 QQ 桥接面板"/>
+    <Button Name="DismissBridge" HorizontalAlignment="Right" Content="×" FontSize="18" Padding="8,2" Foreground="{DynamicResource Faded}" ToolTip="关闭 QQ 桥接面板"/>
    </Grid>
-   <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Rule}" BorderThickness="0,1,0,0" Padding="0,10,0,0" Margin="0,8,0,0">
+   <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Rule}" BorderThickness="0,1,0,0" Padding="0,10,0,0" Margin="0,8,0,0">
     <StackPanel>
      <Grid>
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-       <Button Name="BridgeConnectBtn" Background="{StaticResource Gold}" Foreground="#25190F" Padding="14,5" FontSize="12" Content="连接"/>
-       <Button Name="BridgeSyncBtn" BorderBrush="#5A4532" Foreground="{StaticResource Gold}" Padding="11,5" FontSize="12" Margin="6,0,0,0" Content="同步记忆" ToolTip="拉取 AstrBot 记忆并同步 Echo 本地记忆"/>
+       <Button Name="BridgeConnectBtn" Background="{DynamicResource Gold}" Foreground="#25190F" Padding="14,5" FontSize="12" Content="连接"/>
+       <Button Name="BridgeSyncBtn" BorderBrush="#5A4532" Foreground="{DynamicResource Gold}" Padding="11,5" FontSize="12" Margin="6,0,0,0" Content="同步记忆" ToolTip="拉取 AstrBot 记忆并同步 Echo 本地记忆"/>
       </StackPanel>
-      <Button Name="BridgeSaveBtn" HorizontalAlignment="Right" Padding="10,5" FontSize="12" Foreground="{StaticResource Faded}" Content="保存配置"/>
+      <Button Name="BridgeSaveBtn" HorizontalAlignment="Right" Padding="10,5" FontSize="12" Foreground="{DynamicResource Faded}" Content="保存配置"/>
      </Grid>
-     <TextBlock Name="BridgeFeedback" Foreground="{StaticResource Gold}" FontSize="11" Margin="2,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+     <TextBlock Name="BridgeFeedback" Foreground="{DynamicResource Gold}" FontSize="11" Margin="2,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
     </StackPanel>
    </Border>
    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <StackPanel Margin="0,2,2,0">
      <Border Background="#231D18" BorderBrush="#4C3D2E" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,8">
       <StackPanel>
-       <TextBlock Text="桥接地址与协作模式" Foreground="{StaticResource Faded}" FontSize="11.5" Margin="0,0,0,6"/>
+       <TextBlock Text="桥接地址与协作模式" Foreground="{DynamicResource Faded}" FontSize="11.5" Margin="0,0,0,6"/>
        <Border Background="#1B1612" BorderBrush="#47382B" BorderThickness="1" CornerRadius="5" Height="28" Margin="0,0,0,6">
         <Grid>
          <TextBlock Name="BridgeUrlHint" Text="http://127.0.0.1:6189" Foreground="#7D6C5A" FontSize="11.5" VerticalAlignment="Center" Margin="6,0,0,0" IsHitTestVisible="False"/>
-         <TextBox Name="BridgeUrl" MaxLength="200" Background="Transparent" Foreground="{StaticResource Paper}" CaretBrush="{StaticResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" Padding="5,0" FontSize="12" FontFamily="Consolas"/>
+         <TextBox Name="BridgeUrl" MaxLength="200" Background="Transparent" Foreground="{DynamicResource Paper}" CaretBrush="{DynamicResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" Padding="5,0" FontSize="12" FontFamily="Consolas"/>
         </Grid>
        </Border>
        <Border Background="#1B1612" BorderBrush="#47382B" BorderThickness="1" CornerRadius="5" Height="28" Margin="0,0,0,8">
         <Grid>
          <TextBlock Name="BridgeTokenHint" Text="令牌（留空自动读取本机 AstrBot 令牌，不落盘）" Foreground="#7D6C5A" FontSize="10.5" VerticalAlignment="Center" Margin="6,0,0,0" IsHitTestVisible="False"/>
-         <PasswordBox Name="BridgeToken" MaxLength="128" Background="Transparent" Foreground="{StaticResource Paper}" CaretBrush="{StaticResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" Padding="5,0" FontSize="11.5" FontFamily="Consolas"/>
+         <PasswordBox Name="BridgeToken" MaxLength="128" Background="Transparent" Foreground="{DynamicResource Paper}" CaretBrush="{DynamicResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" Padding="5,0" FontSize="11.5" FontFamily="Consolas"/>
         </Grid>
        </Border>
        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-        <TextBlock Text="回复协作" Foreground="{StaticResource Faded}" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,8,0"/>
+        <TextBlock Text="回复协作" Foreground="{DynamicResource Faded}" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,8,0"/>
         <Button Name="BridgeModeCoexist" Padding="9,3" FontSize="11.5" Content="共存联动" ToolTip="AstrBot 继续在 QQ 回复，Echo 同步展示聊天并触发 Live2D 反馈"/>
         <Button Name="BridgeModeTakeover" Padding="9,3" FontSize="11.5" Margin="4,0,0,0" Content="Echo 接管" ToolTip="白名单私聊/群内 @机器人 由 Echo 接管回复并拦截 AstrBot 原回复；关闭 Echo 自动恢复"/>
        </StackPanel>
-       <CheckBox Name="BridgeSyncQQ" Content="同步 QQ 聊天流到暮色电台并联动 Live2D" Foreground="{StaticResource Faded}" FontSize="11.5" Margin="0,2,0,3" VerticalContentAlignment="Center"/>
-       <CheckBox Name="BridgeGroupRequireAt" Content="群聊仅在 @机器人 时联动/回复" Foreground="{StaticResource Faded}" FontSize="11.5" VerticalContentAlignment="Center"/>
+       <CheckBox Name="BridgeSyncQQ" Content="同步 QQ 聊天流到暮色电台并联动 Live2D" Foreground="{DynamicResource Faded}" FontSize="11.5" Margin="0,2,0,3" VerticalContentAlignment="Center"/>
+       <CheckBox Name="BridgeGroupRequireAt" Content="群聊仅在 @机器人 时联动/回复" Foreground="{DynamicResource Faded}" FontSize="11.5" VerticalContentAlignment="Center"/>
       </StackPanel>
      </Border>
      <Border Background="#231D18" BorderBrush="#4C3D2E" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,8">
       <StackPanel>
-       <TextBlock Text="QQ 白名单（留空 = 全部私聊 / 全部群 @机器人）" Foreground="{StaticResource Faded}" FontSize="11.5" Margin="0,0,0,6"/>
+       <TextBlock Text="QQ 白名单（留空 = 全部私聊 / 全部群 @机器人）" Foreground="{DynamicResource Faded}" FontSize="11.5" Margin="0,0,0,6"/>
        <Border Background="#1B1612" BorderBrush="#47382B" BorderThickness="1" CornerRadius="5" Height="27" Margin="0,0,0,6">
         <Grid>
          <TextBlock Name="BridgeAllowUsersHint" Text="私聊 QQ 号，逗号分隔，例如 100001" Foreground="#7D6C5A" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0" IsHitTestVisible="False"/>
-         <TextBox Name="BridgeAllowUsers" MaxLength="400" Background="Transparent" Foreground="{StaticResource Paper}" CaretBrush="{StaticResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" Padding="5,0" FontSize="11.5" FontFamily="Consolas"/>
+         <TextBox Name="BridgeAllowUsers" MaxLength="400" Background="Transparent" Foreground="{DynamicResource Paper}" CaretBrush="{DynamicResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" Padding="5,0" FontSize="11.5" FontFamily="Consolas"/>
         </Grid>
        </Border>
        <Border Background="#1B1612" BorderBrush="#47382B" BorderThickness="1" CornerRadius="5" Height="27">
         <Grid>
          <TextBlock Name="BridgeAllowGroupsHint" Text="群号，逗号分隔，例如 200001" Foreground="#7D6C5A" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0" IsHitTestVisible="False"/>
-         <TextBox Name="BridgeAllowGroups" MaxLength="400" Background="Transparent" Foreground="{StaticResource Paper}" CaretBrush="{StaticResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" Padding="5,0" FontSize="11.5" FontFamily="Consolas"/>
+         <TextBox Name="BridgeAllowGroups" MaxLength="400" Background="Transparent" Foreground="{DynamicResource Paper}" CaretBrush="{DynamicResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" Padding="5,0" FontSize="11.5" FontFamily="Consolas"/>
         </Grid>
        </Border>
       </StackPanel>
@@ -336,18 +338,18 @@
      <Border Background="#231D18" BorderBrush="#4C3D2E" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,8">
       <StackPanel>
        <Grid Margin="0,0,0,5">
-        <TextBlock Text="双向记忆同步（AstrBot ↔ Echo）" Foreground="{StaticResource Faded}" FontSize="11.5" VerticalAlignment="Center"/>
+        <TextBlock Text="双向记忆同步（AstrBot ↔ Echo）" Foreground="{DynamicResource Faded}" FontSize="11.5" VerticalAlignment="Center"/>
         <TextBlock Name="BridgeMemoryStats" HorizontalAlignment="Right" Text="尚未同步" Foreground="#988673" FontSize="10.5" VerticalAlignment="Center"/>
        </Grid>
-       <CheckBox Name="BridgeSyncCompanion" Content="拉取「我会永远陪着你」长期记忆" Foreground="{StaticResource Faded}" FontSize="11.5" Margin="0,1,0,3" VerticalContentAlignment="Center"/>
-       <CheckBox Name="BridgeSyncNotebook" Content="拉取「Amadeus 手记本」记录" Foreground="{StaticResource Faded}" FontSize="11.5" Margin="0,0,0,3" VerticalContentAlignment="Center"/>
-       <CheckBox Name="BridgePushEcho" Content="将 Echo 新增记忆同步回 AstrBot（双向）" Foreground="{StaticResource Faded}" FontSize="11.5" Margin="0,0,0,3" VerticalContentAlignment="Center"/>
+       <CheckBox Name="BridgeSyncCompanion" Content="拉取「我会永远陪着你」长期记忆" Foreground="{DynamicResource Faded}" FontSize="11.5" Margin="0,1,0,3" VerticalContentAlignment="Center"/>
+       <CheckBox Name="BridgeSyncNotebook" Content="拉取「Amadeus 手记本」记录" Foreground="{DynamicResource Faded}" FontSize="11.5" Margin="0,0,0,3" VerticalContentAlignment="Center"/>
+       <CheckBox Name="BridgePushEcho" Content="将 Echo 新增记忆同步回 AstrBot（双向）" Foreground="{DynamicResource Faded}" FontSize="11.5" Margin="0,0,0,3" VerticalContentAlignment="Center"/>
        <CheckBox Name="BridgeInjectGroups" Content="允许在 QQ 群注入 Echo 记忆（默认仅私聊）" Foreground="#988673" FontSize="11" VerticalContentAlignment="Center"/>
       </StackPanel>
      </Border>
      <Border Background="#231D18" BorderBrush="#4C3D2E" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,4">
       <StackPanel>
-       <TextBlock Text="从 Echo 主动发送 QQ 消息" Foreground="{StaticResource Faded}" FontSize="11.5" Margin="0,0,0,6"/>
+       <TextBlock Text="从 Echo 主动发送 QQ 消息" Foreground="{DynamicResource Faded}" FontSize="11.5" Margin="0,0,0,6"/>
        <Grid Margin="0,0,0,6">
         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="6"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
         <StackPanel Orientation="Horizontal">
@@ -357,7 +359,7 @@
         <Border Grid.Column="2" Background="#1B1612" BorderBrush="#47382B" BorderThickness="1" CornerRadius="5" Height="27">
          <Grid>
           <TextBlock Name="BridgeTargetIdHint" Text="目标 QQ 号或群号" Foreground="#7D6C5A" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0" IsHitTestVisible="False"/>
-          <TextBox Name="BridgeTargetId" MaxLength="24" Background="Transparent" Foreground="{StaticResource Paper}" CaretBrush="{StaticResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" Padding="5,0" FontSize="11.5" FontFamily="Consolas"/>
+          <TextBox Name="BridgeTargetId" MaxLength="24" Background="Transparent" Foreground="{DynamicResource Paper}" CaretBrush="{DynamicResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" Padding="5,0" FontSize="11.5" FontFamily="Consolas"/>
          </Grid>
         </Border>
        </Grid>
@@ -367,10 +369,10 @@
         <Border Background="#1B1612" BorderBrush="#47382B" BorderThickness="1" CornerRadius="5" Height="29">
          <Grid>
           <TextBlock Name="BridgeSendTextHint" Text="输入要发送到 QQ 的消息…" Foreground="#7D6C5A" FontSize="11.5" VerticalAlignment="Center" Margin="6,0,0,0" IsHitTestVisible="False"/>
-          <TextBox Name="BridgeSendText" MaxLength="2000" Background="Transparent" Foreground="{StaticResource Paper}" CaretBrush="{StaticResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" Padding="5,0" FontSize="12"/>
+          <TextBox Name="BridgeSendText" MaxLength="2000" Background="Transparent" Foreground="{DynamicResource Paper}" CaretBrush="{DynamicResource Gold}" BorderThickness="0" VerticalContentAlignment="Center" Padding="5,0" FontSize="12"/>
          </Grid>
         </Border>
-        <Button Grid.Column="2" Name="BridgeSendBtn" Background="{StaticResource Gold}" Foreground="#25190F" Padding="12,4" FontSize="12" Content="发送"/>
+        <Button Grid.Column="2" Name="BridgeSendBtn" Background="{DynamicResource Gold}" Foreground="#25190F" Padding="12,4" FontSize="12" Content="发送"/>
        </Grid>
       </StackPanel>
      </Border>
@@ -378,23 +380,23 @@
    </ScrollViewer>
   </DockPanel>
  </Border>
- <Border Name="VoiceShelf" Grid.Row="1" Grid.RowSpan="2" Width="356" HorizontalAlignment="Left" Background="#FF181511" BorderBrush="{StaticResource Rule}" BorderThickness="0,0,1,0" Visibility="Collapsed">
+ <Border Name="VoiceShelf" Grid.Row="1" Grid.RowSpan="2" Width="356" HorizontalAlignment="Left" Background="#FF181511" BorderBrush="{DynamicResource Rule}" BorderThickness="0,0,1,0" Visibility="Collapsed">
   <DockPanel Margin="16,10,16,14">
    <DockPanel.Resources>
     <Style TargetType="CheckBox">
-     <Setter Property="Foreground" Value="{StaticResource Paper}"/>
+     <Setter Property="Foreground" Value="{DynamicResource Paper}"/>
      <Setter Property="Margin" Value="0,4"/>
      <Setter Property="FontSize" Value="12"/>
     </Style>
    </DockPanel.Resources>
    <Grid DockPanel.Dock="Top" Height="42">
     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-     <TextBlock Text="语音与按键说话" Foreground="{StaticResource Gold}" FontFamily="{StaticResource Reading}" FontSize="17"/>
-     <TextBlock Name="VoiceHeaderStatus" Foreground="{StaticResource Faded}" FontSize="11.5" Margin="10,2,0,0" VerticalAlignment="Center"/>
+     <TextBlock Text="语音与按键说话" Foreground="{DynamicResource Gold}" FontFamily="{StaticResource Reading}" FontSize="17"/>
+     <TextBlock Name="VoiceHeaderStatus" Foreground="{DynamicResource Faded}" FontSize="11.5" Margin="10,2,0,0" VerticalAlignment="Center"/>
     </StackPanel>
     <Button Name="DismissVoice" HorizontalAlignment="Right" Content="×" FontSize="18" Padding="8,2" ToolTip="关闭语音面板"/>
    </Grid>
-   <TextBlock DockPanel.Dock="Bottom" Name="VoiceFeedback" Visibility="Collapsed" TextWrapping="Wrap" Foreground="{StaticResource Gold}" Margin="0,8,0,0"/>
+   <TextBlock DockPanel.Dock="Bottom" Name="VoiceFeedback" Visibility="Collapsed" TextWrapping="Wrap" Foreground="{DynamicResource Gold}" Margin="0,8,0,0"/>
    <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel>
      <Border Background="#231D18" CornerRadius="10" Padding="14,10">
@@ -411,51 +413,51 @@
         <Button Name="VoiceProviderOpenAi" Content="OpenAI TTS" FontSize="11" Padding="1,5"/>
        </UniformGrid>
        <StackPanel Name="VoicePersonaPanel" Visibility="Collapsed" Margin="0,2,0,4">
-        <TextBlock Name="VoicePersonaInfo" TextWrapping="Wrap" Foreground="{StaticResource Gold}" FontSize="11.5" LineHeight="18"/>
-        <TextBlock Name="VoicePersonaHint" TextWrapping="Wrap" Foreground="{StaticResource Faded}" FontSize="11" LineHeight="17" Margin="0,3,0,0" Text="两套模型通过本地进程运行，不开网络端口；切换角色时自动停播并换音色。"/>
+        <TextBlock Name="VoicePersonaInfo" TextWrapping="Wrap" Foreground="{DynamicResource Gold}" FontSize="11.5" LineHeight="18"/>
+        <TextBlock Name="VoicePersonaHint" TextWrapping="Wrap" Foreground="{DynamicResource Faded}" FontSize="11" LineHeight="17" Margin="0,3,0,0" Text="两套模型通过本地进程运行，不开网络端口；切换角色时自动停播并换音色。"/>
        </StackPanel>
        <StackPanel Name="VoiceGsvPanel" Visibility="Collapsed">
-        <Button Name="VoiceGsvPresetHayami" Content="早见沙织（中日跨语）" Foreground="{StaticResource Gold}" Background="#362A1F"/>
-        <TextBlock Text="服务地址 · 路径需在服务端可读" Margin="0,8,0,0" Foreground="{StaticResource Faded}" FontSize="12"/>
+        <Button Name="VoiceGsvPresetHayami" Content="早见沙织（中日跨语）" Foreground="{DynamicResource Gold}" Background="#362A1F"/>
+        <TextBlock Text="服务地址 · 路径需在服务端可读" Margin="0,8,0,0" Foreground="{DynamicResource Faded}" FontSize="12"/>
         <Grid>
-         <TextBox Name="VoiceGsvUrl" ToolTip="http://127.0.0.1:9880" Background="#181511" Foreground="{StaticResource Paper}" BorderBrush="{StaticResource Rule}" CaretBrush="{StaticResource Gold}" Padding="6,5" FontSize="12" Margin="0,3"/>
+         <TextBox Name="VoiceGsvUrl" ToolTip="http://127.0.0.1:9880" Background="#181511" Foreground="{DynamicResource Paper}" BorderBrush="{DynamicResource Rule}" CaretBrush="{DynamicResource Gold}" Padding="6,5" FontSize="12" Margin="0,3"/>
          <TextBlock Name="VoiceGsvUrlHint" Text="http://127.0.0.1:9880" Foreground="#AE957C" Margin="8,0" VerticalAlignment="Center" FontSize="11.5" IsHitTestVisible="False"/>
         </Grid>
         <DockPanel Name="VoiceGsvRefRow">
           <Button DockPanel.Dock="Right" Name="VoiceGsvBrowseRef" Content="浏览" Padding="6,3"/>
           <Grid>
-           <TextBox Name="VoiceGsvRefAudio" ToolTip="早见沙织参考音频路径 (.wav)" Background="#181511" Foreground="{StaticResource Paper}" BorderBrush="{StaticResource Rule}" CaretBrush="{StaticResource Gold}" Padding="6,5" FontSize="12" Margin="0,3"/>
+           <TextBox Name="VoiceGsvRefAudio" ToolTip="早见沙织参考音频路径 (.wav)" Background="#181511" Foreground="{DynamicResource Paper}" BorderBrush="{DynamicResource Rule}" CaretBrush="{DynamicResource Gold}" Padding="6,5" FontSize="12" Margin="0,3"/>
            <TextBlock Name="VoiceGsvRefAudioHint" Text="早见沙织参考音频路径 (.wav)" Foreground="#AE957C" Margin="8,0" VerticalAlignment="Center" FontSize="11.5" IsHitTestVisible="False"/>
           </Grid>
          </DockPanel>
         <Grid Name="VoiceGsvPromptRow">
          <Grid>
-          <TextBox Name="VoiceGsvPromptText" ToolTip="参考音频对应台词（日文/中文）" Background="#181511" Foreground="{StaticResource Paper}" BorderBrush="{StaticResource Rule}" CaretBrush="{StaticResource Gold}" Padding="6,5" FontSize="12" Margin="0,3"/>
+          <TextBox Name="VoiceGsvPromptText" ToolTip="参考音频对应台词（日文/中文）" Background="#181511" Foreground="{DynamicResource Paper}" BorderBrush="{DynamicResource Rule}" CaretBrush="{DynamicResource Gold}" Padding="6,5" FontSize="12" Margin="0,3"/>
           <TextBlock Name="VoiceGsvPromptTextHint" Text="参考音频对应台词（日文/中文）" Foreground="#AE957C" Margin="8,0" VerticalAlignment="Center" FontSize="11.5" IsHitTestVisible="False"/>
          </Grid>
         </Grid>
         <UniformGrid Name="VoiceGsvLangRow" Columns="2" Margin="0,4">
          <StackPanel Margin="0,0,4,0">
-          <TextBlock Text="参考语言" Foreground="{StaticResource Faded}"/>
+          <TextBlock Text="参考语言" Foreground="{DynamicResource Faded}"/>
           <ComboBox Name="VoiceGsvPromptLang" Padding="5,3"/>
          </StackPanel>
          <StackPanel>
-          <TextBlock Text="朗读语言" Foreground="{StaticResource Faded}"/>
+          <TextBlock Text="朗读语言" Foreground="{DynamicResource Faded}"/>
           <ComboBox Name="VoiceGsvTextLang" Padding="5,3"/>
          </StackPanel>
         </UniformGrid>
         <UniformGrid Name="VoiceOpenAiRow" Columns="2">
          <Grid>
-          <TextBox Name="VoiceGsvModel" ToolTip="gpt-sovits" Background="#181511" Foreground="{StaticResource Paper}" BorderBrush="{StaticResource Rule}" CaretBrush="{StaticResource Gold}" Padding="6,5" FontSize="12" Margin="0,3"/>
+          <TextBox Name="VoiceGsvModel" ToolTip="gpt-sovits" Background="#181511" Foreground="{DynamicResource Paper}" BorderBrush="{DynamicResource Rule}" CaretBrush="{DynamicResource Gold}" Padding="6,5" FontSize="12" Margin="0,3"/>
           <TextBlock Name="VoiceGsvModelHint" Text="gpt-sovits" Foreground="#AE957C" Margin="8,0" VerticalAlignment="Center" FontSize="11.5" IsHitTestVisible="False"/>
          </Grid>
          <Grid>
-          <TextBox Name="VoiceGsvVoice" ToolTip="hayami_saori" Background="#181511" Foreground="{StaticResource Paper}" BorderBrush="{StaticResource Rule}" CaretBrush="{StaticResource Gold}" Padding="6,5" FontSize="12" Margin="0,3"/>
+          <TextBox Name="VoiceGsvVoice" ToolTip="hayami_saori" Background="#181511" Foreground="{DynamicResource Paper}" BorderBrush="{DynamicResource Rule}" CaretBrush="{DynamicResource Gold}" Padding="6,5" FontSize="12" Margin="0,3"/>
           <TextBlock Name="VoiceGsvVoiceHint" Text="hayami_saori" Foreground="#AE957C" Margin="8,0" VerticalAlignment="Center" FontSize="11.5" IsHitTestVisible="False"/>
          </Grid>
         </UniformGrid>
         <Grid>
-         <TextBlock Text="语速" VerticalAlignment="Center" Foreground="{StaticResource Faded}"/>
+         <TextBlock Text="语速" VerticalAlignment="Center" Foreground="{DynamicResource Faded}"/>
          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
           <Button Name="VoiceGsvSpeedLess" Content="−" Style="{StaticResource Tool}"/>
           <TextBlock Name="VoiceGsvSpeedValue" Width="52" TextAlignment="Center" VerticalAlignment="Center" Text="1.0x"/>
@@ -463,34 +465,34 @@
          </StackPanel>
         </Grid>
         <Grid>
-         <PasswordBox Name="VoiceGsvKey" ToolTip="可选 API Key（仅留当前内存，不落盘）" Background="#181511" Foreground="{StaticResource Paper}" BorderBrush="{StaticResource Rule}" CaretBrush="{StaticResource Gold}" Padding="6,5" FontSize="12" Margin="0,3"/>
+         <PasswordBox Name="VoiceGsvKey" ToolTip="可选 API Key（仅留当前内存，不落盘）" Background="#181511" Foreground="{DynamicResource Paper}" BorderBrush="{DynamicResource Rule}" CaretBrush="{DynamicResource Gold}" Padding="6,5" FontSize="12" Margin="0,3"/>
          <TextBlock Name="VoiceGsvKeyHint" Text="可选 API Key（仅留当前内存，不落盘）" Foreground="#AE957C" Margin="8,0" VerticalAlignment="Center" FontSize="11.5" IsHitTestVisible="False"/>
         </Grid>
         <StackPanel Name="VoiceGsvWeightsRow">
          <DockPanel Name="VoiceGsvGptRow">
           <Button DockPanel.Dock="Right" Name="VoiceGsvBrowseGpt" Content="浏览" Padding="6,3"/>
           <Grid>
-           <TextBox Name="VoiceGsvGptWeights" ToolTip="GPT 权重 (.ckpt) 可选" Background="#181511" Foreground="{StaticResource Paper}" BorderBrush="{StaticResource Rule}" CaretBrush="{StaticResource Gold}" Padding="6,5" FontSize="12" Margin="0,3"/>
+           <TextBox Name="VoiceGsvGptWeights" ToolTip="GPT 权重 (.ckpt) 可选" Background="#181511" Foreground="{DynamicResource Paper}" BorderBrush="{DynamicResource Rule}" CaretBrush="{DynamicResource Gold}" Padding="6,5" FontSize="12" Margin="0,3"/>
            <TextBlock Name="VoiceGsvGptWeightsHint" Text="GPT 权重 (.ckpt) 可选" Foreground="#AE957C" Margin="8,0" VerticalAlignment="Center" FontSize="11.5" IsHitTestVisible="False"/>
           </Grid>
          </DockPanel>
          <DockPanel Name="VoiceGsvSovitsRow">
           <Button DockPanel.Dock="Right" Name="VoiceGsvBrowseSovits" Content="浏览" Padding="6,3"/>
           <Grid>
-           <TextBox Name="VoiceGsvSovitsWeights" ToolTip="SoVITS 权重 (.pth) 可选" Background="#181511" Foreground="{StaticResource Paper}" BorderBrush="{StaticResource Rule}" CaretBrush="{StaticResource Gold}" Padding="6,5" FontSize="12" Margin="0,3"/>
+           <TextBox Name="VoiceGsvSovitsWeights" ToolTip="SoVITS 权重 (.pth) 可选" Background="#181511" Foreground="{DynamicResource Paper}" BorderBrush="{DynamicResource Rule}" CaretBrush="{DynamicResource Gold}" Padding="6,5" FontSize="12" Margin="0,3"/>
            <TextBlock Name="VoiceGsvSovitsWeightsHint" Text="SoVITS 权重 (.pth) 可选" Foreground="#AE957C" Margin="8,0" VerticalAlignment="Center" FontSize="11.5" IsHitTestVisible="False"/>
           </Grid>
          </DockPanel>
-         <Button Name="VoiceGsvApplyWeights" Content="切换模型权重" BorderBrush="{StaticResource Rule}"/>
+         <Button Name="VoiceGsvApplyWeights" Content="切换模型权重" BorderBrush="{DynamicResource Rule}"/>
         </StackPanel>
-        <TextBlock Name="VoiceGsvEmotionInfo" Foreground="{StaticResource Faded}" FontSize="11" Margin="0,3"/>
+        <TextBlock Name="VoiceGsvEmotionInfo" Foreground="{DynamicResource Faded}" FontSize="11" Margin="0,3"/>
         <CheckBox Name="VoiceGsvParallelInfer" Content="启用并行推理（仅推荐独立显卡）" FontSize="11" Margin="0,3"/>
-        <Button Name="VoiceGsvSaveBtn" Content="保存语音配置" Foreground="{StaticResource Gold}" Background="#362A1F" Margin="0,3"/>
+        <Button Name="VoiceGsvSaveBtn" Content="保存语音配置" Foreground="{DynamicResource Gold}" Background="#362A1F" Margin="0,3"/>
        </StackPanel>
        <CheckBox Name="VoiceFallbackSystem" Content="不可用时回退本机语音" Visibility="Collapsed"/>
        <ComboBox Name="VoiceSelect" Margin="0,6" Padding="6,4" Background="#F9E9D4" Foreground="#181511" ToolTip="朗读声音"/>
        <Grid Name="VoiceRateRow">
-        <TextBlock Text="语速" VerticalAlignment="Center" Foreground="{StaticResource Faded}"/>
+        <TextBlock Text="语速" VerticalAlignment="Center" Foreground="{DynamicResource Faded}"/>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
          <Button Name="VoiceRateLess" Content="−" Style="{StaticResource Tool}"/>
          <TextBlock Name="VoiceRateValue" Width="52" TextAlignment="Center" VerticalAlignment="Center"/>
@@ -498,7 +500,7 @@
         </StackPanel>
        </Grid>
        <Grid>
-        <TextBlock Text="音量" VerticalAlignment="Center" Foreground="{StaticResource Faded}"/>
+        <TextBlock Text="音量" VerticalAlignment="Center" Foreground="{DynamicResource Faded}"/>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
          <Button Name="VoiceVolumeLess" Content="−" Style="{StaticResource Tool}"/>
          <TextBlock Name="VoiceVolumeValue" Width="52" TextAlignment="Center" VerticalAlignment="Center"/>
@@ -506,21 +508,21 @@
         </StackPanel>
        </Grid>
        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-        <Button Name="VoiceTestBtn" Content="试听" Background="{StaticResource Gold}" Foreground="#181511"/>
+        <Button Name="VoiceTestBtn" Content="试听" Background="{DynamicResource Gold}" Foreground="#181511"/>
         <Button Name="VoiceStopBtn" Content="停止朗读" Margin="6,0,0,0"/>
        </StackPanel>
       </StackPanel>
      </Border>
      <Border Background="#231D18" CornerRadius="10" Padding="14,10" Margin="0,10,0,0">
       <StackPanel>
-       <TextBlock Text="麦克风默认关闭。仅在下方启用且按住/开启「按键说话」期间短暂聆听，绝不保存录音文件。" TextWrapping="Wrap" Foreground="{StaticResource Faded}" LineHeight="19" Margin="0,0,0,6"/>
+       <TextBlock Text="麦克风默认关闭。仅在下方启用且按住/开启「按键说话」期间短暂聆听，绝不保存录音文件。" TextWrapping="Wrap" Foreground="{DynamicResource Faded}" LineHeight="19" Margin="0,0,0,6"/>
        <CheckBox Name="VoiceMicEnabled" Content="允许麦克风（按键说话）" IsChecked="False"/>
        <CheckBox Name="VoicePttAutoSend" Content="识别完成后自动发送（取消则填入输入框）"/>
        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-        <Button Name="VoiceDrawerPtt" Content="开始按键说话" Foreground="{StaticResource Gold}" BorderBrush="{StaticResource Rule}"/>
+        <Button Name="VoiceDrawerPtt" Content="开始按键说话" Foreground="{DynamicResource Gold}" BorderBrush="{DynamicResource Rule}"/>
         <Button Name="VoiceCancelPttBtn" Content="取消" Visibility="Collapsed" Margin="6,0,0,0"/>
        </StackPanel>
-       <TextBlock Name="VoicePartialText" Visibility="Collapsed" TextWrapping="Wrap" Foreground="{StaticResource Gold}" Margin="0,8,0,0"/>
+       <TextBlock Name="VoicePartialText" Visibility="Collapsed" TextWrapping="Wrap" Foreground="{DynamicResource Gold}" Margin="0,8,0,0"/>
       </StackPanel>
      </Border>
     </StackPanel>

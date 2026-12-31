@@ -24,28 +24,21 @@ if(Test-Path -LiteralPath $bg.SnowCover) {
 }
 $poster.Source=$bg.Still
 
-function Sync-GptStageBackdrop {
+function Sync-EchoStageBackdrop {
     if (!(Get-Variable -Name live2d -ErrorAction SilentlyContinue) -or !$live2d.Control -or !$live2d.Control.CoreWebView2) { return }
-    if ($live2d.Kind -ne 'gpt-mesh' -or !$live2d.Enabled -or !$live2d.Ready) { return }
-    if ($bg.CustomWallpaper) { return }
-    $eff=if ((Get-Variable -Name theme -ErrorAction SilentlyContinue) -and $theme.Effective) { $theme.Effective } else { $null }
-    $desc=$null
-    if ($eff -and $eff.WallpaperMode -eq 'none') {
-        $desc=@{ kind='none' }
-    } elseif ($eff -and $eff.WallpaperKind -eq 'video' -and (Test-Path -LiteralPath $bg.SnowFile)) {
-        $desc=@{
-            kind='video'
-            src='https://echo.wallpapers/gpt-snowbound.mp4'
-            poster=if (Test-Path -LiteralPath $bg.SnowCover) {'https://echo.wallpapers/gpt-snowbound.jpg'} else {''}
-            paused=([bool]$bg.Stopped -or $window.WindowState -eq 'Minimized' -or !(Test-MotionAllowed))
-        }
-    } elseif (Test-Path -LiteralPath $bg.SnowCover) {
-        $desc=@{ kind='image'; src='https://echo.wallpapers/gpt-snowbound.jpg' }
+    if (!$live2d.Enabled -or !$live2d.Ready -or $bg.CustomWallpaper) { return }
+    $rooms=@{claude='claude-study.webp';kurisu='kurisu-lab.webp';gpt='gpt-observatory.webp'}
+    $room=$rooms[$state.Persona.id]
+    $desc=@{kind='none'}
+    # Snowbound includes a painted character. Reserve it for standalone playback.
+    if ($room -and $theme.Effective.WallpaperMode -eq 'auto' -and
+        ($live2d.Kind -eq 'gpt-mesh' -or (Test-ClaudeCubism)) -and
+        (Test-Path -LiteralPath (Join-Path $PSScriptRoot "../../site/assets/wallpapers/$room"))) {
+        $desc=@{kind='image';src="https://echo.rooms/$room"}
     }
-    if ($desc) {
-        $json=$desc | ConvertTo-Json -Depth 4 -Compress
-        try { [void]$live2d.Control.CoreWebView2.ExecuteScriptAsync("window.echoStage && window.echoStage.setBackdrop && window.echoStage.setBackdrop($json);") } catch {}
-    }
+    if ($theme.Effective.WallpaperMode -eq 'custom' -and $live2d.WallpaperUrl) { return }
+    $json=$desc | ConvertTo-Json -Compress
+    [void]$live2d.Control.CoreWebView2.ExecuteScriptAsync("window.echoStage && window.echoStage.setBackdrop($json);")
 }
 
 function Update-Backdrop {
@@ -79,9 +72,8 @@ function Update-Backdrop {
         $bg.VariantFile
     } else { $bg.File }
 
-    $gptWebVideo=($l2dActive -and $live2d.Kind -eq 'gpt-mesh' -and !$bg.CustomWallpaper -and (Test-Path -LiteralPath $bg.SnowFile))
     $possible=($hero -and !$bg.Failed -and (Test-Path -LiteralPath $activeVideo) -and (Test-MotionAllowed))
-    $motion.Visibility=if($possible -or ($gptWebVideo -and (Test-MotionAllowed))){'Visible'}else{'Collapsed'}
+    $motion.Visibility=if($possible){'Visible'}else{'Collapsed'}
     $play=$possible -and !$bg.Stopped -and $window.WindowState -ne 'Minimized'
     if ($play) {
         $targetUri=[uri](Resolve-Path -LiteralPath $activeVideo).Path
@@ -101,7 +93,7 @@ function Update-Backdrop {
     }
     $motion.ToolTip=if($bg.Stopped){'播放背景'}else{'暂停背景'}
     $window.FindName('MovieIcon').Data=if($bg.Stopped){'M0 0L11 7L0 14Z'}else{'M0 0H4V13H0ZM8 0H12V13H8Z'}
-    if (Get-Command Sync-GptStageBackdrop -ErrorAction SilentlyContinue) { Sync-GptStageBackdrop }
+    if (Get-Command Sync-EchoStageBackdrop -ErrorAction SilentlyContinue) { Sync-EchoStageBackdrop }
     if (Get-Command Sync-Live2DState -ErrorAction SilentlyContinue) { Sync-Live2DState }
     if (Get-Command Sync-LoungeFigureLayout -ErrorAction SilentlyContinue) { Sync-LoungeFigureLayout }
 }
@@ -120,7 +112,15 @@ function Add-BackgroundOption([string]$Label,[scriptblock]$Action) {
     [void]$menu.Items.Add($item)
 }
 if ($bg.Still) { Add-BackgroundOption '麦田视讯' {if (Get-Command Enable-EchoLive2D -ErrorAction SilentlyContinue) {[void](Enable-EchoLive2D $false)}; if (Get-Command Enable-ClaudeLiveStage -ErrorAction SilentlyContinue) {[void](Enable-ClaudeLiveStage $false)}; $bg.CustomWallpaper=$false; $poster.Source=$bg.Still; $bg.Chibi=$false; Update-Backdrop} }
-if ($bg.SnowStill) { Add-BackgroundOption '月下拾光动态壁纸（GPT 龙娘）' { $bg.CustomWallpaper=$false; $bg.Chibi=$false; $bg.Stopped=$false; $poster.Source=$bg.SnowStill; if (Get-Variable -Name theme -ErrorAction SilentlyContinue) { $theme.Config.wallpaper.mode='auto'; $theme.Config.wallpaper.paused=$false; Save-EchoThemeSettings }; Update-Backdrop } }
+Add-BackgroundOption '跟随角色场景' {
+    $bg.CustomWallpaper=$false
+    $theme.Config.wallpaper.mode='auto'
+    Save-EchoThemeSettings
+    Set-Live2DCustomWallpaper ''
+    Apply-EchoDesktopTheme -Force
+    Update-Backdrop
+}
+if ($bg.SnowStill) { Add-BackgroundOption '月下拾光动态壁纸（GPT 龙娘）' { [void](Enable-EchoLive2D $false); $bg.CustomWallpaper=$false; $bg.Chibi=$false; $bg.Stopped=$false; $poster.Source=$bg.SnowStill; if (Get-Variable -Name theme -ErrorAction SilentlyContinue) { $theme.Config.wallpaper.mode='auto'; $theme.Config.wallpaper.paused=$false; Save-EchoThemeSettings }; Update-Backdrop } }
 Add-BackgroundOption '显示 Q 版立绘' {if (Get-Command Enable-EchoLive2D -ErrorAction SilentlyContinue) {[void](Enable-EchoLive2D $false)}; if (Get-Command Enable-ClaudeLiveStage -ErrorAction SilentlyContinue) {[void](Enable-ClaudeLiveStage $false)}; $bg.Chibi=$true; Update-Backdrop; if (Get-Command Update-CompanionView -ErrorAction SilentlyContinue) {Update-CompanionView}}
 Add-BackgroundOption '选择本机图片…' {
     $dialog=[Microsoft.Win32.OpenFileDialog]::new()

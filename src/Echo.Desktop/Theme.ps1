@@ -13,6 +13,15 @@ $script:EchoThemes = @{
         PetBg='#EB1B1612'; PetBorder='#9C744A'; PetSpeaker='#E9A466'; PetText='#F9E9D4'; PetZh='#C9B59C'
         WebViewBg=[System.Drawing.Color]::FromArgb(255,48,32,22)
     }
+    lab = @{
+        Id='lab'; Name='未来实验室'
+        Gold='#FF9F50'; Paper='#F2F6F3'; Faded='#A5C5C4'; Rule='#36565B'
+        Ink='#081619'; Cream='#F2F6F3'; Amber='#FF9F50'; Muted='#A5C5C4'; Line='#36565B'
+        BgStop0='#17393F'; BgStop1='#0E252B'; BgStop2='#051115'
+        Invitation='#87E2DC'; UserBubble='#153337'; ZhColor='#B4CFCF'
+        PetBg='#EB0E252B'; PetBorder='#427E81'; PetSpeaker='#FF9F50'; PetText='#F2F6F3'; PetZh='#A5C5C4'
+        WebViewBg=[System.Drawing.Color]::FromArgb(255,8,22,25)
+    }
     snowbound = @{
         Id='snowbound'; Name='月下拾光'
         Gold='#CBBEFF'; Paper='#F6F8FF'; Faded='#C6CFE0'; Rule='#42516D'
@@ -94,7 +103,7 @@ function Write-EchoThemeConfig([string]$Path="$env:LOCALAPPDATA\EchoDesktop\them
 
 function Resolve-EchoTheme([string]$PersonaId,$ThemeConfig,[string]$RuntimeDir='') {
     $cfg=if ($ThemeConfig) { $ThemeConfig } else { New-EchoThemeConfig }
-    $defaultTheme=if ($PersonaId -eq 'gpt') { 'snowbound' } else { 'warm' }
+    $defaultTheme=if ($PersonaId -eq 'gpt') { 'snowbound' } elseif ($PersonaId -eq 'kurisu') { 'lab' } else { 'warm' }
     $effectiveTheme=$defaultTheme
 
     # 1. Global explicit theme override (respects user pinning warm or snowbound!)
@@ -179,6 +188,8 @@ function Apply-EchoDesktopTheme([switch]$Force) {
             $lounge.Resources['Paper']=New-EchoFrozenBrush $pal.Paper
             $lounge.Resources['Faded']=New-EchoFrozenBrush $pal.Faded
             $lounge.Resources['Rule']=New-EchoFrozenBrush $pal.Rule
+            $lounge.Resources['Panel']=New-EchoFrozenBrush $pal.UserBubble
+            $lounge.Resources['StageBase']=New-EchoFrozenBrush $pal.BgStop2
             $lounge.Foreground=$lounge.Resources['Paper']
 
             # Update Lounge root radial gradient cleanly

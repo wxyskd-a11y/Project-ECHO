@@ -36,6 +36,9 @@
     object-position: 6% 48%;
     filter: blur(1.4px) saturate(1.02) brightness(0.78);
   }
+  #backdropPoster[src$="/gpt-observatory.webp"] { object-position:36% 48%; }
+  #backdropPoster[src$="/kurisu-lab.webp"] { object-position:78% 53%; }
+  #backdropPoster[src$="/claude-study.webp"] { object-position:72% 48%; }
   #backdropScrim {
     position: absolute;
     inset: 0;
@@ -891,6 +894,7 @@
       layer.style.display = 'none';
       return;
     }
+    if (desc.kind === 'image' && backdropState.kind === 'image' && backdropState.src === desc.src && img.naturalWidth) return;
     backdropState = Object.assign({}, desc);
     layer.style.display = 'block';
     if (desc.poster) {
