@@ -179,6 +179,35 @@ html[data-theme="warm"] .arch-frame::after { border-radius:inherit; inset:9px; b
 html[data-theme="warm"] .stage-rail { border-top:2px solid var(--accent); }
 html[data-theme="warm"] .rail-title { font:italic 35px/1.15 Georgia,serif; }
 
+/* Keep the pendant lamp clear of the character's silhouette on wide displays. */
+@media (min-width: 961px) {
+  html[data-theme="crimson"] .scene-plate {
+    background-position: 0 34%;
+    background-size: max(116%, 170svh) auto;
+  }
+}
+
+/* The counter follows the playing line. Use the media time, never a second timer. */
+#stage-sample { position: relative; overflow: hidden; }
+#stage-sample.is-previewing { color: var(--lit); border-color: var(--line); }
+#stage-sample.is-previewing::after {
+  content: "";
+  position: absolute;
+  inset: auto 12% 2px;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--lit));
+  transform-origin: left;
+  transform: scaleX(var(--sample-position, 0));
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.sky-still) #stage-sample.is-previewing::after { transition: transform .22s linear; }
+}
+html.sky-still #stage-sample.is-previewing::after { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  #stage-sample.is-previewing::after { display: none; }
+}
+
 /* Night lab. The seven-segment-like backing wires are drawn behind six clock digits. */
 html[data-theme="crimson"] .scene-light {
   background:linear-gradient(90deg,#030b0ebd 0%,#0010124d 38%,transparent 66%),

@@ -36,6 +36,7 @@
     object-position: 6% 48%;
     filter: blur(1.4px) saturate(1.02) brightness(0.78);
   }
+  #backdropPoster[src^="https://echo.rooms/"] { filter:none; }
   #backdropPoster[src$="/gpt-observatory.webp"] { object-position:36% 48%; }
   #backdropPoster[src$="/kurisu-lab.webp"] { object-position:78% 53%; }
   #backdropPoster[src$="/claude-study.webp"] { object-position:72% 48%; }
@@ -44,6 +45,13 @@
     inset: 0;
     background: linear-gradient(180deg, rgba(16, 21, 34, 0.30) 0%, rgba(16, 21, 34, 0.18) 48%, rgba(16, 21, 34, 0.46) 100%);
   }
+  #backdropLayer[data-room] #backdropScrim {
+    background:linear-gradient(0deg,var(--plate-ink),transparent 40%,#06071120 95%);
+    opacity:.58;
+  }
+  #backdropLayer[data-room="claude-study.webp"] { --plate-ink:#170f0b; }
+  #backdropLayer[data-room="kurisu-lab.webp"] { --plate-ink:#031214; }
+  #backdropLayer[data-room="gpt-observatory.webp"] { --plate-ink:#0e1129; }
   canvas {
     position: relative;
     z-index: 1;
@@ -886,6 +894,9 @@
     const img = document.getElementById('backdropPoster');
     const vid = document.getElementById('backdropVideo');
     if (!layer || !img || !vid) return;
+    if (desc?.kind === 'image' && desc.src?.startsWith('https://echo.rooms/')) {
+      layer.dataset.room = desc.src.split('/').pop();
+    } else delete layer.dataset.room;
     if (!desc || !desc.kind || desc.kind === 'none') {
       backdropState = { kind: '', src: '', poster: '', paused: false };
       try { vid.pause(); vid.removeAttribute('src'); vid.load(); } catch (_) {}

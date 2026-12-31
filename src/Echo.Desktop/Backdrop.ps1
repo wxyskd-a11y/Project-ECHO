@@ -25,10 +25,30 @@ if(Test-Path -LiteralPath $bg.SnowCover) {
 $poster.Source=$bg.Still
 
 function Sync-EchoStageBackdrop {
-    if (!(Get-Variable -Name live2d -ErrorAction SilentlyContinue) -or !$live2d.Control -or !$live2d.Control.CoreWebView2) { return }
-    if (!$live2d.Enabled -or !$live2d.Ready -or $bg.CustomWallpaper) { return }
     $rooms=@{claude='claude-study.webp';kurisu='kurisu-lab.webp';gpt='gpt-observatory.webp'}
     $room=$rooms[$state.Persona.id]
+    # The WPF room belongs to the active persona, even when the palette is pinned.
+    if ((Get-Variable -Name lounge -ErrorAction SilentlyContinue) -and $lounge -and
+        (Get-Variable -Name theme -ErrorAction SilentlyContinue) -and $theme.Effective) {
+        $scene=$lounge.FindName('RoomScene')
+        $key=if (!$bg.CustomWallpaper -and $theme.Effective.WallpaperMode -eq 'auto') { $room } else { '' }
+        if ($scene -and $scene.Tag -ne $key) {
+            $baseLayer=$lounge.FindName('RoomBase')
+            $baseLayer.Fill=$null
+            $scene.Source=$null
+            $scene.Tag=$key
+            if ($key) {
+                try {
+                    $scene.Source=Read-Backdrop (Join-Path $PSScriptRoot "../../site/assets/wallpapers/$key")
+                    $canvas=@{claude='#0C0B0A';kurisu='#050D0E';gpt='#0B101C'}
+                    $baseLayer.Fill=New-EchoFrozenBrush $canvas[$state.Persona.id]
+                }
+                catch { Write-Verbose "Room unavailable, retaining theme gradient: $_" }
+            }
+        }
+    }
+    if (!(Get-Variable -Name live2d -ErrorAction SilentlyContinue) -or !$live2d.Control -or !$live2d.Control.CoreWebView2) { return }
+    if (!$live2d.Enabled -or !$live2d.Ready -or $bg.CustomWallpaper) { return }
     $desc=@{kind='none'}
     # Snowbound includes a painted character. Reserve it for standalone playback.
     if ($room -and $theme.Effective.WallpaperMode -eq 'auto' -and

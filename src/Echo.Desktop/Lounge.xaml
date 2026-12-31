@@ -39,7 +39,16 @@
  <Grid.Background><RadialGradientBrush Center=".8,.28" GradientOrigin=".8,.28" RadiusX=".85" RadiusY=".9"><GradientStop Color="#39291E"/><GradientStop Offset=".51" Color="#201B16"/><GradientStop Offset="1" Color="#131210"/></RadialGradientBrush></Grid.Background>
 
  <Grid.RowDefinitions><RowDefinition Height="64"/><RowDefinition/><RowDefinition Height="42"/></Grid.RowDefinitions>
- <Rectangle Grid.RowSpan="3" Name="Grain" IsHitTestVisible="False" Opacity=".038"/>
+ <Rectangle Name="RoomBase" Grid.RowSpan="3" IsHitTestVisible="False"/>
+ <Image Name="RoomScene" Grid.RowSpan="3" Stretch="UniformToFill" IsHitTestVisible="False" Opacity=".27">
+  <Image.OpacityMask>
+   <LinearGradientBrush StartPoint="0,.46" EndPoint="1,.54">
+    <GradientStop Offset="0" Color="White"/>
+    <GradientStop Offset=".92" Color="Transparent"/>
+   </LinearGradientBrush>
+  </Image.OpacityMask>
+ </Image>
+ <Rectangle Grid.RowSpan="3" Name="Grain" IsHitTestVisible="False" Opacity=".012"/>
  <Grid Grid.RowSpan="3" Name="Dust" IsHitTestVisible="False"/>
  <Grid Grid.RowSpan="3" Name="WelcomeDust" IsHitTestVisible="False" Visibility="{Binding Visibility, ElementName=Welcome}"/>
  <Border Grid.RowSpan="3" BorderBrush="#534033" BorderThickness="1" IsHitTestVisible="False"/>
