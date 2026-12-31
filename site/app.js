@@ -605,7 +605,7 @@
       this.emotion = activePersona === 'gpt' ? 'daily' : 'smile';
       this.chatTurn = { id: ++this.chatSequence, user: text.slice(0, 600), done: false };
     },
-    stance: 'folded',
+    stance: activePersona === 'gpt' ? 'relaxed' : 'folded',
     speaking: false,
     thinking: false,
     speakTimer: null,
@@ -3054,6 +3054,8 @@
       if (live2dBridge.frame) live2dBridge.frame.title = `${profile.name} Live2D 交互舞台`;
       const foldedBtn = document.querySelector('[data-stance="folded"]');
       if (foldedBtn) foldedBtn.textContent = profile.foldedLabel;
+      const relaxedBtn = document.querySelector('[data-stance=relaxed]');
+      if (relaxedBtn) relaxedBtn.textContent = activePersona === 'gpt' ? '托云' : '垂手';
       const welcomeLine = profile.moodWhispers.gentle[0];
       const welcomeSub = resolveSubtitle(welcomeLine);
       const welcomeP = document.querySelector('.chat-welcome p');

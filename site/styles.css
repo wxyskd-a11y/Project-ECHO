@@ -2171,3 +2171,23 @@ html :focus-visible {outline:2px solid var(--letter); outline-offset:3px; box-sh
 .site-footer {background:linear-gradient(120deg,var(--panel),var(--bg-canvas));border-top:1px solid var(--line)}
 .chat-msg small {gap:8px 14px; flex-wrap:wrap; margin-bottom:9px}
 .chat-msg .msg-mini-btn {min-height:28px;padding-inline:10px}
+
+/* Touch screens keep the performer and voice controls together. */
+@media (max-width:720px), (max-width:1024px) and (max-height:540px) {
+  #stage-rail { padding:12px; gap:12px; }
+  #stage-rail .rail-header, #stage-rail .rail-header + .rail-block .rail-label { display:none; }
+  #stage-rail .rail-quickbar { display:grid; grid-template-columns:1fr 1.2fr 1fr; gap:4px; }
+  #stage-rail .rail-chip { padding-inline:2px; min-height:44px; font-size:12px; }
+  body[data-view="stage"] .arch-frame { min-height:225px; height:46dvh; }
+  body[data-view="radio"] .arch-frame { height:clamp(180px,26dvh,270px); }
+  .radio-window .quick-prompts { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; }
+  .quick-prompts .prompt-chip { flex:none; }
+  .workspace-shell { padding-bottom:calc(20px + env(safe-area-inset-bottom)); }
+}
+@media (min-width:640px) and (max-width:1024px) and (max-height:540px) {
+  body[data-view="stage"] .workspace-inner { grid-template-columns:minmax(0,1fr) minmax(300px,42%); gap:12px; align-items:start; }
+  body[data-view="stage"] .stage-column { position:sticky; top:calc(var(--header-h) + 8px); }
+  body[data-view="stage"] .whisper-slot { display:none; }
+  body[data-view="stage"] .arch-frame { height:calc(100dvh - var(--header-h) - 32px); min-height:210px; }
+  .workspace-shell { padding-top:10px; }
+}
